@@ -1,0 +1,78 @@
+// Example 04 - Background Jobs
+// .NET 8, C# 12, nullable enabled.
+// The API enqueues fast. The worker runs slow work in the background.
+// In-memory queue: jobs are lost if the app restarts. Use Hangfire or a
+// message queue for money-critical work in production.
+
+using System.Threading.Channels;
+
+public sealed record EmailJob(int OrderId, string Email);
+
+public sealed class JobQueue
+{
+    private readonly Channel<EmailJob> _channel =
+        Channel.CreateUnbounded<EmailJob>();
+
+    public async Task EnqueueAsync(EmailJob job)
+    {
+        await _channel.Writer.WriteAsync(job);
+    }
+
+    public async Task<EmailJob> DequeueAsync(CancellationToken token)
+    {
+        return await _channel.Reader.ReadAsync(token);
+    }
+}
+
+public sealed class EmailWorker : BackgroundService
+{
+    private readonly JobQueue _queue;
+    private readonly ILogger<EmailWorker> _logger;
+
+    public EmailWorker(JobQueue queue, ILogger<EmailWorker> logger)
+    {
+        _queue = queue;
+        _logger = logger;
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            var job = await _queue.DequeueAsync(stoppingToken);
+            await ProcessWithRetryAsync(job, stoppingToken);
+        }
+    }
+
+    private async Task ProcessWithRetryAsync(EmailJob job, CancellationToken token)
+    {
+        for (var attempt = 1; attempt <= 3; attempt++)
+        {
+            try
+            {
+                // Replace this line with a real email call.
+                await Task.Delay(500, token);
+                _logger.LogInformation("Email sent for order {OrderId}", job.OrderId);
+                return;
+            }
+            catch (Exception ex) when (attempt < 3)
+            {
+                _logger.LogWarning(ex, "Email failed for order {OrderId}, try {Attempt}",
+                    job.OrderId, attempt);
+                await Task.Delay(TimeSpan.FromSeconds(2 * attempt), token);
+            }
+        }
+
+        _logger.LogError("Email failed for order {OrderId} after 3 tries", job.OrderId);
+    }
+}
+
+public static class JobSetup
+{
+    // Call this from Program.cs: JobSetup.AddJobs(builder);
+    public static void AddJobs(WebApplicationBuilder builder)
+    {
+        builder.Services.AddSingleton<JobQueue>();
+        builder.Services.AddHostedService<EmailWorker>();
+    }
+}

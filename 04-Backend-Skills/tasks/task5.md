@@ -1,0 +1,40 @@
+# Task 5 — Safe Product Image Upload
+
+**Note:** `notes/05-file-upload.md`
+**Example:** `examples/05-file-upload.cs`
+**Time:** 45-60 minutes
+
+## Goal
+
+Add a safe image upload endpoint. Only Admin can upload. Only JPG and PNG files under 2 MB are accepted. The real file bytes are checked, the file is renamed, and it is stored outside `wwwroot`.
+
+## Steps
+
+1. Start from your store API with Admin auth from Task 2.
+2. Add `POST /products/{id}/image` with an `IFormFile` parameter. Protect it with `AdminOnly`.
+3. Check, in this order: file is not null and not empty, size is 2 MB or less, extension is `.jpg`, `.jpeg`, or `.png`.
+4. Check the magic bytes: JPEG starts with `FF D8 FF`, PNG starts with `89 50 4E 47`. Reject anything else.
+5. Save the file with a new GUID name plus the checked extension, in an `uploads` folder outside `wwwroot`.
+6. Return `200` with the new file name. Do not return the user-supplied file name.
+7. Test with curl and a real small image, a text file renamed to `.png`, a 3 MB file, and no file. Only the real small image must pass.
+8. Add `GET /products/{id}/image` that serves the file with the correct content type, only after checking the file exists.
+
+## Acceptance Criteria
+
+- [ ] Real JPG/PNG under 2 MB uploads and returns a GUID file name.
+- [ ] A text file renamed to `.png` is rejected.
+- [ ] A file over 2 MB is rejected.
+- [ ] A file with no auth, or with a User token, is rejected (`401` / `403`).
+- [ ] The saved file name is a GUID. The user file name is never used in the path.
+- [ ] The file is stored outside `wwwroot`.
+- [ ] The download endpoint sets the correct image content type.
+
+## Senior Review Checklist
+
+- [ ] Is the extension check an allow list, not a block list?
+- [ ] Are magic bytes checked, or only the extension?
+- [ ] Is the user file name used anywhere in a path? It must not be.
+- [ ] Is there a size limit and a total quota? Who cleans old files?
+- [ ] Is the upload endpoint protected by auth?
+- [ ] Is there a virus scan plan before serving files in production?
+- [ ] Would a file named `../../evil.exe` escape the folder? Prove it cannot.
