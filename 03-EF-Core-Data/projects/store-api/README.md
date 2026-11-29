@@ -80,7 +80,7 @@ dotnet ef migrations remove
 | `StoreDbContext.cs` | `DbContext`, `DbSet`s, and the relationship rule |
 | `SeedData.cs` | Seed data: runs once, only when the database is empty |
 
-## 3 Senior Decisions
+## 3 Decisions I Made
 
 ### 1. Read-only lists use `Select` into a DTO, not entities
 

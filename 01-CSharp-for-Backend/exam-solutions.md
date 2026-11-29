@@ -28,13 +28,13 @@ The query is lazy. It does not run when it is created. It runs inside the `forea
 
 `50` matches `_` because it is not over 100. `200` matches `> 100`. `600` matches `> 500`. The arms are checked from top to bottom, so the most specific arm must come first.
 
-## Q8. Senior fix
+## Q8. My fix
 
 Mark the email as `string?` in the model, because the business says it is optional. Then handle the null case where it matters: use a default, skip the email step, or return a clear message. Adding `?.` at the crash line hides the bug. It stops the crash but does not answer the real question: what should happen when the email is missing? The fix must decide that, and the type must say the value can be null so the next developer sees it too.
 
 ## Q9. Gain and risk
 
-The senior gains short code that reads like the business question: filter paid orders, group by customer, sum, sort. A reader sees the intent in one line instead of tracing three loops. The risk is lazy evaluation: the query runs again each time it is used, and it runs only when it is used. The senior calls `ToList()` once, at the end, after the filter, so the result is computed once and the data is not loaded before it is filtered.
+I gain short code that reads like the business question: filter paid orders, group by customer, sum, sort. A reader sees the intent in one line instead of tracing three loops. The risk is lazy evaluation: the query runs again each time it is used, and it runs only when it is used. I call `ToList()` once, at the end, after the filter, so the result is computed once and the data is not loaded before it is filtered.
 
 ## Q10. Faster, and the risk
 

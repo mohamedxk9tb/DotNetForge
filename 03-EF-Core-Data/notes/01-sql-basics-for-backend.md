@@ -10,15 +10,15 @@ A store page takes 12 seconds to load. The API code looks fine. The real cause i
 
 **Option B: Write raw SQL for everything.** This gives full control. You write every query by hand. But it is slow to write, easy to make typos in, and you lose EF Core change tracking and type safety.
 
-**Option C: Learn SQL, write LINQ, and read the SQL EF Core makes.** This is the normal senior path. You use LINQ for daily work, but you know what SQL it should make. When it makes bad SQL, you fix the LINQ or drop to raw SQL for that one query.
+**Option C: Learn SQL, write LINQ, and read the SQL EF Core makes.** This is the path I take. You use LINQ for daily work, but you know what SQL it should make. When it makes bad SQL, you fix the LINQ or drop to raw SQL for that one query.
 
 ## Trade-offs
 
 Option A is simple but risky. You ship fast, then you pay later with slow pages you cannot explain. Option B is powerful but slow. A big app has hundreds of queries, and hand-writing all of them wastes time and adds bugs. Option C costs a little learning time now, but it saves hours later. You get the speed of LINQ and the control of SQL. The cost is that you must practise reading SQL, not just writing C#.
 
-## The senior decision and why
+## My decision and why
 
-Choose Option C. Learn the six SQL ideas that cover 90 percent of backend work: `SELECT`, `WHERE`, `JOIN`, `GROUP BY`, `ORDER BY`, and `LIMIT`. Read the SQL for every query that touches a list page or a report. If the SQL scans the whole table, fix it before you ship. A senior does not guess about the database. A senior checks.
+Choose Option C. Learn the six SQL ideas that cover 90 percent of backend work: `SELECT`, `WHERE`, `JOIN`, `GROUP BY`, `ORDER BY`, and `LIMIT`. Read the SQL for every query that touches a list page or a report. If the SQL scans the whole table, fix it before you ship. I do not guess about the database. I check.
 
 ## Code
 
@@ -62,9 +62,9 @@ var cheap = await db.Products
 
 First, look at the SQL EF Core runs. Turn on logging with `LogTo(Console.WriteLine)` in development, or use `ToQueryString()` on an `IQueryable` to print the SQL without running it. Second, read the SQL. Ask: does it filter early? Does it take only what it needs? Third, run the SQL by hand in a SQLite tool with `EXPLAIN QUERY PLAN` in front of it. If you see `SCAN Products`, the database reads the whole table. That means you need an index or a better filter. Fix the LINQ, print the SQL again, and check that it changed.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
-A senior reads the query and asks four questions. Does it filter in the database, not in memory? Does it select only the columns it needs? Is there a `Take` or a page size on every list query? Is there an index for the `WHERE` and `ORDER BY` columns? If the answer to any question is no, the PR gets a comment, not an approval. The senior also checks that the query is tested with more than five rows, because a bad query looks fine on five rows and fails on fifty thousand.
+I read the query and asks four questions. Does it filter in the database, not in memory? Does it select only the columns it needs? Is there a `Take` or a page size on every list query? Is there an index for the `WHERE` and `ORDER BY` columns? If the answer to any question is no, the PR gets a comment, not an approval. I also check that the query is tested with more than five rows, because a bad query looks fine on five rows and fails on fifty thousand.
 
 ## Common mistakes
 

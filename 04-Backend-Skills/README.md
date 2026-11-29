@@ -4,7 +4,7 @@ Welcome to Level 4. This level is about the skills that make an API safe, fast, 
 
 Levels 1 to 3 taught you C#, ASP.NET Core, and EF Core. Now you learn what happens after the basic API works. Real users log in. Real users try to break things. Real traffic is heavy. Real data must stay safe.
 
-This level is practical. Every note starts with a real production problem. You will see options, trade-offs, and a senior decision. Then you will write code, test it, and review it like a senior engineer.
+This level is practical. Every note starts with a real production problem. You will see options, trade-offs, and my decision. Then you will write code, test it, and review it the way I do.
 
 ## Contents
 
@@ -108,4 +108,4 @@ The code in this level uses demo secrets and demo users. It is for learning only
 
 Plan about one week. One note and one task per day. Then one day for the project, and one day for the exam and review.
 
-Good luck. Build slow, build safe, and think like a senior.
+Good luck. Build slow, build safe, and think the way I do.

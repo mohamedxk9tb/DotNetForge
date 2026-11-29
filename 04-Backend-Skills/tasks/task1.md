@@ -32,7 +32,7 @@ Add a working login endpoint to a Minimal API. A user logs in with a name and pa
 - [ ] No secret is written in code. The secret comes from config / User Secrets.
 - [ ] The token contains only id, name, and role. No password, no secret data.
 
-## Senior Review Checklist
+## My Review Checklist
 
 - [ ] Is the secret long and random, and is it outside the code?
 - [ ] Is the token life short? Is there a plan for refresh tokens later?

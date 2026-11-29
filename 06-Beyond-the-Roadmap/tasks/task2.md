@@ -28,7 +28,7 @@ Build a small pricing service with gRPC and call it from a shop API. The shop as
 - [ ] Adding a new field with a new number does not break the old client.
 - [ ] `dotnet build` succeeds on both projects.
 
-## Senior review checklist
+## My review checklist
 
 - [ ] Is there a deadline on every call? A call without one can hang the request.
 - [ ] Is the `.proto` change backward compatible? No field was removed or renumbered.

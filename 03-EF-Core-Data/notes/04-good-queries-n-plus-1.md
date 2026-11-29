@@ -16,9 +16,9 @@ The store page lists 50 products with their category names. The page takes 8 sec
 
 Option A is simple to write and terrible to run. It scales badly: double the products, double the queries. Option B is a one-word fix and solves the N+1 problem, but it can load more columns than you need, and the entities stay tracked, which costs memory. Option C is the fastest and the lightest, but it returns DTOs, not entities, so you cannot update them and save. That is fine for a list page, which never updates. Use B when you need the entity to edit later. Use C when the page only reads.
 
-## The senior decision and why
+## My decision and why
 
-For a read-only list, choose Option C: `Select` into a DTO, with `AsNoTracking`. For a page that will edit the data, choose Option B: `Include`. Never choose Option A. The senior rule is simple: a list endpoint runs a small, fixed number of queries, no matter how many rows it returns. If the query count grows with the row count, the code is wrong. Count the queries in development, before the users count the seconds.
+For a read-only list, choose Option C: `Select` into a DTO, with `AsNoTracking`. For a page that will edit the data, choose Option B: `Include`. Never choose Option A. My rule is simple: a list endpoint runs a small, fixed number of queries, no matter how many rows it returns. If the query count grows with the row count, the code is wrong. Count the queries in development, before the users count the seconds.
 
 ## Code
 
@@ -60,9 +60,9 @@ N+1 is the most common cause of a slow list page, and it hides on small test dat
 
 Turn on query logging in development and count the queries for one page load. One page should run a handful of queries, not hundreds. If you see the same `SELECT` repeated with a different id each time, that is N+1. Fix it with `Include` or `Select`, then count again. Use `ToQueryString()` to print the SQL for a query without running it, and read it. Check for a `JOIN` where you expect one. If a query throws a translation error, the error message names the method EF Core could not turn into SQL. Move that work out of the query, after `ToListAsync`, or rewrite it in a form SQL understands.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
-A senior asks for the query count on every list endpoint. If the PR adds a loop that touches a navigation property, the senior asks where the `Include` is. If the endpoint only reads, the senior asks why it is not `AsNoTracking` and why it returns entities instead of a DTO. If the query has no `Take`, the senior asks for a page size. The senior also checks the SQL, not just the LINQ, because LINQ that looks short can make SQL that is very long. A PR that adds a list without a query count is not ready.
+I ask for the query count on every list endpoint. If the PR adds a loop that touches a navigation property, I ask where the `Include` is. If the endpoint only reads, I ask why it is not `AsNoTracking` and why it returns entities instead of a DTO. If the query has no `Take`, I ask for a page size. I also check the SQL, not just the LINQ, because LINQ that looks short can make SQL that is very long. A PR that adds a list without a query count is not ready.
 
 ## Common mistakes
 

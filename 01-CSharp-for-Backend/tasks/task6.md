@@ -36,7 +36,7 @@ A console app with an `Order` record and a `Describe` method.
 - [ ] `CheckValue` handles null before the `_` arm.
 - [ ] The output is correct for all test values.
 
-## Senior review checklist
+## My review checklist
 
 - [ ] Are the arms ordered from specific to general?
 - [ ] Does the default arm hide a new case, or is it a safe fallback?

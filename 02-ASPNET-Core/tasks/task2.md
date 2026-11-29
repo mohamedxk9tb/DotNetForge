@@ -23,7 +23,7 @@ Build a pipeline with two custom middlewares: one that adds a request ID, and on
 - [ ] `GET /boom` returns 500 with a JSON error, not a stack trace.
 - [ ] The error handler is registered before the other middlewares.
 
-## Senior Review Checklist
+## My Review Checklist
 
 - [ ] Does every middleware call `await next(context)`?
 - [ ] Is the order right: error handling first, then request ID, then timing?

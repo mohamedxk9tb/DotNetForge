@@ -79,7 +79,7 @@ You should get 400 with:
 | `Todo.cs` | The `Todo` record and the two request records with validation rules |
 | `TodoStore.cs` | The in-memory store, thread-safe with `ConcurrentDictionary` |
 
-## 3 Senior Decisions
+## 3 Decisions I Made
 
 1. **One error shape everywhere.** Every failure returns `{ "error": "..." }`, and validation adds an `errors` list. A client writes one error handler, not five. A stack trace never reaches a client — the error middleware logs the full exception on the server and sends only a short message.
 

@@ -21,7 +21,7 @@ In-memory cache is free and simple, but it does not scale across servers. Redis 
 
 A cache also adds stale data risk. Every cached item needs a clear expiry and a clear invalidation rule.
 
-## The senior decision and why
+## My decision and why
 
 Use `IDistributedCache` in code. Use in-memory cache locally for learning, and Redis in production. The code stays the same. Only the setup changes. That is the power of an interface.
 
@@ -130,13 +130,13 @@ Test in order: first request is a miss, second is a hit, update a product, next 
 
 Check Redis with `redis-cli`. Run `KEYS products:*` to see your keys. If the key is not there, the write never happened.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
-A senior would ask: what is the key? What is the expiry? What clears this cache? What happens if Redis is down? Is private data in a shared key?
+I would ask: what is the key? What is the expiry? What clears this cache? What happens if Redis is down? Is private data in a shared key?
 
-A senior would check that the write path clears the cache, and that the cache does not store a huge object.
+I would check that the write path clears the cache, and that the cache does not store a huge object.
 
-A senior would reject a PR that caches without an expiry, caches a secret, or uses a vague key such as `data`.
+I would reject a PR that caches without an expiry, caches a secret, or uses a vague key such as `data`.
 
 ## Common mistakes
 

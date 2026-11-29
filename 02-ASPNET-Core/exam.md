@@ -117,7 +117,7 @@ D. The endpoint should return 201 instead of 200.
 
 ### Q8
 
-Your `Program.cs` has grown to 900 lines with 25 endpoints, validation copied in each one, and three different error shapes. A senior asks you to fix it. What do you change, and in what order? Name at least three concrete steps.
+Your `Program.cs` has grown to 900 lines with 25 endpoints, validation copied in each one, and three different error shapes. I ask you to fix it. What do you change, and in what order? Name at least three concrete steps.
 
 ### Q9
 

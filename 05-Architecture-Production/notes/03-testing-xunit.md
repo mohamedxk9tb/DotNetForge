@@ -12,15 +12,15 @@ You fix a price bug by hand, test it once, and ship it. Two weeks later, another
 
 **Option B: Only integration tests, with a real database.** They prove the whole flow works, but they are slow, need a database, and fail for many reasons. When one fails, you do not know which part broke.
 
-**Option C: The test pyramid — many unit tests, some integration tests, few end-to-end tests.** Unit tests check one rule fast, with no database. Integration tests check the real database for the main flows. End-to-end tests check the full journey, only for critical paths. This is the senior choice.
+**Option C: The test pyramid — many unit tests, some integration tests, few end-to-end tests.** Unit tests check one rule fast, with no database. Integration tests check the real database for the main flows. End-to-end tests check the full journey, only for critical paths. This is my choice.
 
 ## Trade-offs
 
 Tests cost time. YAGNI applies: test the rules, the edge cases, and the code that breaks often, not trivial getters. Unit tests are fast but miss a wrong SQL query; integration tests catch that, but are slow and flaky. If a test fails randomly, developers stop trusting all tests. When NOT to test heavily: a throwaway prototype. A bug found by a test costs minutes. A bug found by a customer costs trust.
 
-## The senior decision and why
+## My decision and why
 
-A senior picks Option C. Each layer catches a different bug: unit tests catch rule bugs, integration tests catch wiring bugs, end-to-end tests catch user-facing bugs. Test behavior, not implementation: test "a negative price is rejected", not "the method calls Save once". If you test implementation, every refactor breaks the tests. A test must be fast, independent, and clear: the name says what it proves.
+I pick Option C. Each layer catches a different bug: unit tests catch rule bugs, integration tests catch wiring bugs, end-to-end tests catch user-facing bugs. Test behavior, not implementation: test "a negative price is rejected", not "the method calls Save once". If you test implementation, every refactor breaks the tests. A test must be fast, independent, and clear: the name says what it proves.
 
 ## Code
 
@@ -88,7 +88,7 @@ Run with: `dotnet test`. The test project needs the `xunit` and `xunit.runner.vi
 
 Run one test: `dotnet test --filter "TotalWithDiscount"`. When a test fails, read the name first, then the assertion: expected vs actual. If it fails only on the build server, check time zone, culture, or a missing variable; money and dates are the usual suspects. If it passes alone but fails with others, the tests share state: give each test its own data. Use `ITestOutputHelper` for debug output, because `Console.WriteLine` is swallowed by the runner.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
 - Does every new rule have a test? A new rule without a test is not done.
 - Are names clear? `Test1` is not a name. `TotalWithDiscount_ReducesPrice` is.

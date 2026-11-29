@@ -23,7 +23,7 @@ Build a `PlaceOrder` method that creates an order and reduces stock in one atomi
 - [ ] The broken two-save version is tested and its result is recorded.
 - [ ] The fixed version (one save, or explicit transaction) passes the same failure test with no partial save.
 
-## Senior Review Checklist
+## My Review Checklist
 
 - [ ] Is one business action one transaction, with no middle state?
 - [ ] Does the error path roll back and tell the caller the order failed?

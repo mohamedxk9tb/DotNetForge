@@ -24,7 +24,7 @@ Take a small API with three lifetime bugs, find them, and fix them. You will lea
 - [ ] The transient test shows two different IDs in one request.
 - [ ] You can explain, in one sentence each, when to use scoped, singleton, and transient.
 
-## Senior Review Checklist
+## My Review Checklist
 
 - [ ] Is any scoped service injected into a singleton? (The app should refuse this.)
 - [ ] Does any service hold user data while registered as singleton?

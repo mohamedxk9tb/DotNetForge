@@ -28,7 +28,7 @@ Find a slow endpoint with measurement, not guessing. Fix an N+1 query, add pagin
 - [ ] The paging test passes.
 - [ ] No endpoint returns an unbounded list.
 
-## Senior review checklist
+## My review checklist
 
 - [ ] Did you measure before you changed anything? A fix without a before number is a guess.
 - [ ] Is there a query inside a loop anywhere? Search for it.

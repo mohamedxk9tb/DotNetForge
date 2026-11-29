@@ -75,8 +75,8 @@ Console.WriteLine(Describe(600));
 
 ## Design / trade-off questions
 
-### Q8. Your API returns a 500 error when a user sends an order with no email. The email field is optional in the business rules. What is the senior fix, and why is adding a `?.` at the crash line not enough?
+### Q8. Your API returns a 500 error when a user sends an order with no email. The email field is optional in the business rules. What is the fix I would use, and why is adding a `?.` at the crash line not enough?
 
-### Q9. You need a report: total paid sales per customer, sorted from largest to smallest. A junior writes three loops and a dictionary. A senior writes one LINQ chain. What does the senior gain, and what must they be careful about with lazy evaluation?
+### Q9. You need a report: total paid sales per customer, sorted from largest to smallest. A junior writes three loops and a dictionary. I write one LINQ chain. What do I gain, and what must I be careful about with lazy evaluation?
 
 ### Q10. Your code calls a payment API and a shipping API for the same order. The two calls do not depend on each other. You run them one after another, and the request takes 4 seconds. How would you make it faster with async, and what is the risk if you start too many parallel calls at once?

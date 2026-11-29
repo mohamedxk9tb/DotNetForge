@@ -28,7 +28,7 @@ Put a small .NET 8 API into a Docker container with a multi-stage build, run it,
 - [ ] `/health` and `/products` both answer from inside the container.
 - [ ] No secret is baked into the image. Check with `docker history` or by reading the Dockerfile.
 
-## Senior review checklist
+## My review checklist
 
 - [ ] Is `dotnet restore` cached? The `COPY *.csproj` step must come before `COPY . ./`.
 - [ ] Are secrets in environment variables, not in the Dockerfile or in `appsettings.json`?

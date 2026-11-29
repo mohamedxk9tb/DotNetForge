@@ -19,7 +19,7 @@ Read the notes in order. Each note has a matching task and example.
 
 ## What This Level Is About
 
-Most backend bugs live in the data layer. A slow page, a lost order, a broken deploy — the cause is often a bad query, a missing transaction, or a careless migration. This level teaches you how to work with data the way a senior backend engineer does: with SQL you can read, EF Core you can control, and habits that keep production safe.
+Most backend bugs live in the data layer. A slow page, a lost order, a broken deploy — the cause is often a bad query, a missing transaction, or a careless migration. This level shows you how I work with data: with SQL you can read, EF Core you can control, and habits that keep production safe.
 
 You will learn by building. Every note starts with a real production problem, compares real options, and ends with code you can run.
 
@@ -33,7 +33,7 @@ By the end of this level, you will be able to:
 - Spot and fix the N+1 query problem, and choose between `Include`, `Select`, and `AsNoTracking`.
 - Use transactions so an order is never half saved.
 - Build pagination and filtering that stays fast when the table grows to 100,000 rows.
-- Debug slow queries and review data code in a pull request like a senior.
+- Debug slow queries and review data code in a pull request the way I do.
 
 ## How to Use This Level
 

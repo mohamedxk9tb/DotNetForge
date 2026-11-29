@@ -20,9 +20,9 @@ Use RabbitMQ when each message is a job for one worker: send this email, resize 
 
 Do not use either when a simple database table would do. A queue adds a new server to run, monitor, and debug. If the work must happen now and the user waits for the result, a direct call is better than a queue. A queue is for "do it soon", not "do it now".
 
-## The senior decision and why
+## My decision and why
 
-A senior picks RabbitMQ for task queues and Kafka for event streams, and a plain database outbox table when the team is small. The key question is: who needs this message, and when? One worker, soon: RabbitMQ. Many readers, forever: Kafka. And a senior never trusts the network: every consumer must be idempotent, meaning handling the same message twice is safe. Queues deliver at least once, not exactly once, so duplicates will happen.
+I pick RabbitMQ for task queues and Kafka for event streams, and a plain database outbox table when the team is small. The key question is: who needs this message, and when? One worker, soon: RabbitMQ. Many readers, forever: Kafka. And I never trust the network: every consumer must be idempotent, meaning handling the same message twice is safe. Queues deliver at least once, not exactly once, so duplicates will happen.
 
 ## Code
 
@@ -77,7 +77,7 @@ public sealed class OrderPlacedConsumer(IConnection connection)
 
 Check the queue first: is the message in the queue, or did it never arrive? The RabbitMQ management UI shows queue depth and consumer count. If the queue grows, the consumer is slow or dead — check its logs. If messages arrive but nothing happens, check the ack: a consumer that never acks looks busy while doing nothing. If one message blocks everything, look for a poison message and move it to the dead-letter queue by hand.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
 - Is the consumer idempotent? Show what happens if the same message arrives twice.
 - Is the message durable and persistent? If not, ask what happens on a broker restart.

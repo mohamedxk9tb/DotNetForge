@@ -28,7 +28,7 @@ Build a small test suite for a price calculator using xUnit. Cover the happy pat
 - [ ] Breaking the formula makes at least one test fail (you tried it in step 9).
 - [ ] Test names follow the pattern Method_Scenario_ExpectedResult.
 
-## Senior review checklist
+## My review checklist
 
 - [ ] Do the tests check behavior, not implementation? A test should not check how many times a method was called.
 - [ ] Are edge cases covered: zero, negative, max discount, max quantity?

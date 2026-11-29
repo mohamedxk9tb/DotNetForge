@@ -27,7 +27,7 @@ Design and build a small REST API for a library: books and authors. Practice nou
 - [ ] v1 still works after v2 is added, with the old shape unchanged.
 - [ ] Delete returns 204 with an empty body.
 
-## Senior Review Checklist
+## My Review Checklist
 
 - [ ] Are the routes nouns, with verbs in the HTTP method?
 - [ ] Does every list endpoint paginate?

@@ -20,9 +20,9 @@ Use rotation with reuse detection for any app where accounts matter: shops, bank
 
 Rotation costs a database write on every refresh, and it needs the client to store the newest token. If two requests refresh at the same time with the same token, one of them looks like reuse. You need a short grace period or a retry, or users get logged out for no reason.
 
-## The senior decision and why
+## My decision and why
 
-A senior picks Option C for real products. The rule is simple: a refresh token is single-use. Use it once, get a new one, and the old one is dead. If a dead token ever comes back, assume theft and kill the whole family. A senior also keeps access tokens short, stores refresh tokens hashed in the database, and never puts a refresh token in a URL or a log. And the refresh endpoint is rate limited, because it is a favorite target for attackers.
+I pick Option C for real products. The rule is simple: a refresh token is single-use. Use it once, get a new one, and the old one is dead. If a dead token ever comes back, assume theft and kill the whole family. I also keep access tokens short, store refresh tokens hashed in the database, and never put a refresh token in a URL or a log. And the refresh endpoint is rate limited, because it is a favorite target for attackers.
 
 ## Code
 
@@ -87,7 +87,7 @@ public sealed class TokenService(ShopDbContext db, IJwtService jwt)
 
 If a user is logged out for no reason, check the token chain: find their family, and look at `RevokedAt` and `ReplacedById`. A double refresh shows two refreshes at the same second. If refresh always fails, check the hash: is the client sending the raw token, and is the server hashing it the same way? If reuse detection fires for everyone, the client is probably retrying the same token, or two tabs are refreshing at once. Log the family Id, never the token.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
 - Are tokens hashed in the database? Plain text storage is a fail.
 - Is rotation atomic? The old token revoke and the new token save must be one transaction.

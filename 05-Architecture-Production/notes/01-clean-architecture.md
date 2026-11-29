@@ -24,9 +24,9 @@ Clean Architecture costs more files and more thinking at the start. For a tiny a
 
 Use YAGNI: You Are Not Going to Need It. Do not build 4 layers if the app will stay small. Add a layer only when a real change hurts. But when the app has real rules and a long life, the cost pays off: you can change the database without touching the rules, and test the rules without a database.
 
-## The senior decision and why
+## My decision and why
 
-A senior picks Option C for a real product, and A or B for a small demo. The business rules are the most valuable part. The database is a detail. The web framework is a detail. Details change. Rules stay.
+I pick Option C for a real product, and A or B for a small demo. The business rules are the most valuable part. The database is a detail. The web framework is a detail. Details change. Rules stay.
 
 If the Domain is clean, you can swap a detail in one day. If it is mixed with details, a swap takes weeks. The rule is simple: the Domain must not know about SQL, HTTP, or email.
 
@@ -96,7 +96,7 @@ Folders: `Shop.Domain` (rules only), `Shop.Application` (use cases), `Shop.Infra
 
 Ask first: is it a rule bug, a use case bug, or a database bug? If the total is wrong, look at the Domain and write a unit test for `AddLine` with no database. If the order is built right but not saved, look at the Infrastructure repository and check the connection string. If the API returns 500, check the controller input and the first exception in the logs, not the last one. Swap the real repository for a fake one: if the bug disappears, it is in Infrastructure, not in the rules.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
 - Does the Domain reference any database, web, or email package? It must not.
 - Does the controller contain business rules? It must not. It only maps HTTP to a use case.

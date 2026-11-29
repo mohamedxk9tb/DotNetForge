@@ -25,7 +25,7 @@ Write the SQL for a small store report, run it on a real SQLite database, and pr
 - [ ] `task1-report.md` has the SQL, the result, and one explanation line per query.
 - [ ] The `EXPLAIN QUERY PLAN` result is recorded, with an index added if a full scan was found.
 
-## Senior Review Checklist
+## My Review Checklist
 
 - [ ] Does every query filter in SQL, not in code?
 - [ ] Does every list query have a `LIMIT`?

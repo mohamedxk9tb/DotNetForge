@@ -25,7 +25,7 @@ Build a product list method with paging, search, and category filtering that sta
 - [ ] The printed SQL shows the filter, the order, and the limit in the database query.
 - [ ] The total-count timing note is written.
 
-## Senior Review Checklist
+## My Review Checklist
 
 - [ ] Is the page size capped, and is the page validated?
 - [ ] Does the filter run in the database, before `Skip` / `Take`?

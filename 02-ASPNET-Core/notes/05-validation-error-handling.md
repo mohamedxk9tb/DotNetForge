@@ -18,7 +18,7 @@ The real problem is trust. Never trust input from outside. Check it at the door.
 
 Hand checks are clear for one or two fields, but they spread across endpoints and drift apart. Data annotations are quick and built in, but complex rules get awkward. FluentValidation is clean for complex rules, but it adds a library and a new class per model. All three beat no validation at all.
 
-## The senior decision and why
+## My decision and why
 
 Validate at the edge, in the endpoint, before any business logic runs. Use data annotations for simple rules and FluentValidation when rules get complex. Return one error shape for all endpoints: a status code, a short message, and a list of field errors. Never leak a stack trace or an internal message to the client. Log the full error on the server.
 
@@ -77,9 +77,9 @@ First, you validate in the endpoint but not in the service, so another caller sk
 
 Send a bad request with `curl` and read the response. If you get 400, read the error list: it names the field and the rule. If you get 500, read the server log, not the client response. The log has the exception and the stack trace. If validation passes but should not, check that `validateAllProperties` is true and that the attribute is on the right property. Add a log line with the received values before validation runs.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
-A senior sends bad input to every endpoint in the PR. Empty strings, huge numbers, missing fields. They check that every failure returns 400 with the same error shape. They check that no stack trace reaches the client. They check that validation happens before any database call. They ask: is there a test for each rule?
+I send bad input to every endpoint in the PR. Empty strings, huge numbers, missing fields. I check that every failure returns 400 with the same error shape. I check that no stack trace reaches the client. I check that validation happens before any database call. I ask: is there a test for each rule?
 
 ## Common mistakes
 

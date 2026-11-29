@@ -2,7 +2,7 @@
 
 Welcome to the last level of DotNetForge. Levels 1 to 4 taught you how to write C#, build APIs, and work with data. This level teaches you how to build software that survives real users: clean structure, tests, fast performance, safe deploys, and a checklist before launch.
 
-Think like a senior engineer, not just a coder. A senior asks: what breaks in production? What happens when the team grows? What happens when the load grows? This level answers those questions with small, practical steps.
+Think the way I do, not just like a coder. I ask: what breaks in production? What happens when the team grows? What happens when the load grows? This level answers those questions with small, practical steps.
 
 ## Contents
 
@@ -32,8 +32,8 @@ Read the notes in order. Each note has a matching task and example.
 
 ## How to use this level
 
-1. Read the notes in order, 01 to 06. Each note is 800 to 1100 words, in simple English. Each one starts with a real production problem, then options, trade-offs, the senior decision, code, and what can go wrong.
-2. Do the task that matches each note. Each task has a goal, steps, an acceptance checklist, and a senior review checklist. Do not skip the acceptance checklist.
+1. Read the notes in order, 01 to 06. Each note is 800 to 1100 words, in simple English. Each one starts with a real production problem, then options, trade-offs, my decision, code, and what can go wrong.
+2. Do the task that matches each note. Each task has a goal, steps, an acceptance checklist, and my review checklist. Do not skip the acceptance checklist.
 3. Read the example file for each note. The examples are short, valid C# 12 for .NET 8. For Docker, the example is a small `Program.cs` with a health check; the real Dockerfile is in `projects/ecommerce-api/Dockerfile`.
 4. Solve the problems in `problems/`. Easy first, then medium. Use the hints, not a full solution.
 5. Build the capstone project in `projects/ecommerce-api/`. It is a full e-commerce API in structure: products, orders, validation, logging, health check, and paging.

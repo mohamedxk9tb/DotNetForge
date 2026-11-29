@@ -1,6 +1,6 @@
 # Code Review Checklist
 
-Use this before you open a pull request, and when you review someone else's code. A senior checks all of these. Tick each box only when it is true.
+Use this before you open a pull request, and when you review someone else's code. I check all of these. Tick each box only when it is true.
 
 ## Correctness
 
@@ -56,7 +56,7 @@ Use this before you open a pull request, and when you review someone else's code
 - [ ] Tests use a test database or fakes, never the real production database.
 - [ ] All tests pass: `dotnet test`.
 
-## The Senior Question
+## My Question
 
 Before you approve, answer this out loud:
 

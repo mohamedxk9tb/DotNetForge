@@ -18,7 +18,7 @@ The real problem is not code. It is a contract. An API is a promise to its clien
 
 REST is simple, well known, and easy to cache. It can be chatty: a client may need three calls to get one screen of data. RPC is easy to start, but every team invents its own style, so the API becomes a mess of verbs. GraphQL fixes over-fetching, but it needs more skill and more care with performance.
 
-## The senior decision and why
+## My decision and why
 
 Use REST for this level and for most small APIs. Resources are nouns. Verbs live in HTTP methods, not in the URL. Use the right status code. Use the same response shape everywhere. Version the API when you must change it: `/api/v1/todos` today, `/api/v2/todos` when the shape changes. Never break v1 without warning.
 
@@ -80,9 +80,9 @@ First, you change a field name and a mobile app breaks. Second, you return 200 f
 
 Read the API like a client. Call each endpoint with `curl`. Check the status code, not just the body. A 200 with an error inside is a design bug. Check the shape: does every endpoint return the same error object? If a client breaks after a change, compare the old and new response field by field. Add a contract test that checks the shape of each response.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
-A senior reads the routes first. Are they nouns? Are verbs in the HTTP method? Are status codes right? Is there pagination on list endpoints? Is the version in the URL? Does the response hide internal details? If the PR adds `/getTodoById`, the senior asks for `GET /todos/{id}` instead.
+I read the routes first. Are they nouns? Are verbs in the HTTP method? Are status codes right? Is there pagination on list endpoints? Is the version in the URL? Does the response hide internal details? If the PR adds `/getTodoById`, I ask for `GET /todos/{id}` instead.
 
 ## Common mistakes
 

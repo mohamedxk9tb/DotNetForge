@@ -20,7 +20,7 @@ Option 2 costs a small change in thinking. You cannot just set a property. You g
 
 Option 3 gives you the same safety as Option 2, but you write more code. More code means more places to make a mistake, and you must keep equality and copying correct by hand.
 
-## The senior decision and why
+## My decision and why
 
 Use Option 2 for data that moves through your system: orders, requests, results, and messages. Use a `record` with init-only properties. When a value must change, create a new record with `with`. You can see where a new version is created. You never wonder who changed the old one, because nobody can. Immutability removes a whole class of bugs from a service that handles many requests at once.
 
@@ -76,9 +76,9 @@ A record is only shallowly immutable. If a property holds a list, code can still
 
 If a value looks wrong, do not search for who changed it. With a record, nobody changed it. Search for where the wrong version was created. Log the record at creation and at each `with` step. Print the full record, not just one field. Since records print their values nicely with `ToString()`, a single log line often shows the whole story. If a list inside a record changed, check who holds a reference to that list. The fix is usually to copy the list at creation or expose it as read-only.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
-A senior checks that the type fits the job. Is this data, or is it behavior with changing state? Data belongs in a record. A senior also checks for mutable collections inside a record. A `List<T>` property is a warning sign. They check that `with` is used instead of a cast or a hack to change a value. They also check that the record is `sealed` unless there is a real reason to inherit from it. Finally, they check that equality is used on purpose, not by accident.
+I check that the type fits the job. Is this data, or is it behavior with changing state? Data belongs in a record. I also check for mutable collections inside a record. A `List<T>` property is a warning sign. I check that `with` is used instead of a cast or a hack to change a value. I also check that the record is `sealed` unless there is a real reason to inherit from it. Finally, I check that equality is used on purpose, not by accident.
 
 ## Common mistakes
 

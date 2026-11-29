@@ -116,7 +116,7 @@ In Visual Studio Code, the REST Client extension can run this file. In Visual St
 - **Cache is not a database.** The product list in memory is demo data. The cache is only a fast copy. The real data source must be a database in production.
 - **No rate limiting in this project.** Add the limiter from note 06 before you expose login to the internet.
 
-## 3 Senior Decisions
+## 3 Decisions I Made
 
 1. **JWT with a 15-minute life, secret from config only.** A stateless token works across many servers, and a short life limits the damage if a token leaks. The secret is never in code, so it can change per environment without a code change.
 

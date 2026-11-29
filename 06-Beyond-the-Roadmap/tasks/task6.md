@@ -30,7 +30,7 @@ Add refresh token rotation with reuse detection to a small auth API. Every refre
 - [ ] The refresh endpoint is rate limited.
 - [ ] `dotnet build` succeeds.
 
-## Senior review checklist
+## My review checklist
 
 - [ ] Are tokens hashed? Plain text storage is a fail.
 - [ ] Is rotation atomic? The old token revoke and the new token save must be one transaction.

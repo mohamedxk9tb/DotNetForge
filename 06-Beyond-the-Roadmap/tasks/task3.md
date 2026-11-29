@@ -28,7 +28,7 @@ Move order confirmation emails out of the web request and into a RabbitMQ queue.
 - [ ] A bad message ends up in the dead-letter queue instead of blocking the queue.
 - [ ] `dotnet build` succeeds on both projects.
 
-## Senior review checklist
+## My review checklist
 
 - [ ] Is the consumer idempotent? Show what happens if the same message arrives twice.
 - [ ] Is the message durable and persistent? What happens on a broker restart?

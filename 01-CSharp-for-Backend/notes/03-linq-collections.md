@@ -20,9 +20,9 @@ Option 2 is short and clear. You gain code that matches the business question. Y
 
 Option 3 is the same as Option 2 under the hood. The compiler turns it into method calls. You gain a familiar shape for people who know SQL. You lose nothing, but most backend code uses method syntax, so mixing both styles in one codebase can look messy.
 
-## The senior decision and why
+## My decision and why
 
-Use Option 2, LINQ method syntax, for most collection work in a backend. Use a manual loop only when you need early exit, complex state, or clear performance control. A LINQ chain that says `Where(...).GroupBy(...).Select(...)` tells the reader the intent in one line. A loop hides the intent inside the steps. The senior also knows LINQ is lazy, so they call `ToList()` once, at the end.
+Use Option 2, LINQ method syntax, for most collection work in a backend. Use a manual loop only when you need early exit, complex state, or clear performance control. A LINQ chain that says `Where(...).GroupBy(...).Select(...)` tells the reader the intent in one line. A loop hides the intent inside the steps. I also know LINQ is lazy, so I call `ToList()` once, at the end.
 
 ## Code
 
@@ -84,9 +84,9 @@ The biggest trap is lazy evaluation. If you pass a LINQ query around without `To
 
 Break the chain. Run one step at a time and print the count after each step. If the final result is wrong, the bug is in the step where the count first goes wrong. If the query is slow, check where `ToList()` is called. If it is called before the filter, move the filter before it. If the same query runs twice, store the result in a variable once. Use a small test list with known values.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
-A senior reads the chain from left to right and asks: does this match the business question? They check that `ToList()` is called once, at the right place. They check for `FirstOrDefault` without a null check, and for `First()` where no match would crash. They look for `Count() > 0` and suggest `Any()`. They check that the query does not run inside a loop. If it does, they ask for the result to be computed once outside the loop. They also check that the code does not mix query syntax and method syntax without a reason.
+I read the chain from left to right and ask: does this match the business question? I check that `ToList()` is called once, at the right place. I check for `FirstOrDefault` without a null check, and for `First()` where no match would crash. I look for `Count() > 0` and suggest `Any()`. I check that the query does not run inside a loop. If it does, I ask for the result to be computed once outside the loop. I also check that the code does not mix query syntax and method syntax without a reason.
 
 ## Common mistakes
 

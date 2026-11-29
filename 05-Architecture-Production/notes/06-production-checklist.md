@@ -4,7 +4,7 @@ Production Checklist: what to check before real users touch your API.
 
 ## The real problem
 
-You finish the API. It works on your laptop. You deploy on Friday evening. On Saturday, users cannot log in, orders fail, and the logs are empty. Errors leak the connection string, because the developer exception page is still on. The admin password is `admin123`, in the code. You try to roll back, but there is no version tag. You try to restore the database, but there is no backup; the last one was never tested. A checklist is boring, but it is the difference between a bad weekend and a quiet launch. A senior runs it before every release.
+You finish the API. It works on your laptop. You deploy on Friday evening. On Saturday, users cannot log in, orders fail, and the logs are empty. Errors leak the connection string, because the developer exception page is still on. The admin password is `admin123`, in the code. You try to roll back, but there is no version tag. You try to restore the database, but there is no backup; the last one was never tested. A checklist is boring, but it is the difference between a bad weekend and a quiet launch. I run it before every release.
 
 ## Options
 
@@ -18,9 +18,9 @@ You finish the API. It works on your laptop. You deploy on Friday evening. On Sa
 
 A checklist costs time before every release. A long one slows the team down; a short one that misses the important items gives false confidence. A checklist with 100 items will be skipped. One with 15 real items will be used. YAGNI applies: a small internal tool does not need the same checklist as a public shop that takes payments. Match it to the risk. Even then, keep secrets out of the code. That rule is never optional.
 
-## The senior decision and why
+## My decision and why
 
-A senior starts with Option B, then automates items into Option C. The most expensive failures are boring and preventable: a missing backup, a secret in the code, no health check, no rollback plan. No release without a green checklist. If an item fails, the release stops.
+I start with Option B, then automate items into Option C. The most expensive failures are boring and preventable: a missing backup, a secret in the code, no health check, no rollback plan. No release without a green checklist. If an item fails, the release stops.
 
 ## Code
 
@@ -86,7 +86,7 @@ RELEASE: tests pass on CI; version tag set, e.g. 1.4.0; someone is on call and k
 
 When a deploy fails, check the startup logs first. When the app works locally but not in production, list the differences: environment variables, connection string, HTTPS, file paths, ports. The bug is almost always in a difference, not in the code. When an error page shows a stack trace, check `ASPNETCORE_ENVIRONMENT`: if it says `Development` on the server, the config is wrong. Keep a runbook with the rollback command and restore steps.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
 - Does the PR add a secret to the code or `appsettings.json`? Reject it. Secrets go to environment variables or a secret manager.
 - Does the PR change the database? Is there a migration that runs on deploy? A manual step is a smell.

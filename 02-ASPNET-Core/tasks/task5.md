@@ -29,7 +29,7 @@ Take an API with messy errors and give it one error shape. Every failure returns
 - [ ] The server log for `/crash` contains the exception.
 - [ ] A valid product returns 201.
 
-## Senior Review Checklist
+## My Review Checklist
 
 - [ ] Does validation run before any database or storage call?
 - [ ] Is the error shape the same in every endpoint? Compare them side by side.

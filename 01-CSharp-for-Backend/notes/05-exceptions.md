@@ -20,9 +20,9 @@ Option 2 costs more thought. You must know which exceptions each call can throw.
 
 Option 3 is clean for expected failures like "user not found" or "out of stock". You gain code that shows failure in the type system. You lose simplicity, because every caller must check the result. For a small codebase, that can feel heavy.
 
-## The senior decision and why
+## My decision and why
 
-Use Option 2 as the default, and use Option 3 for expected business failures that happen often. Catch what you can handle. Log what you cannot. Never swallow an exception. A senior writes a catch block that does one of three things: retries with a limit, returns a clear error to the caller, or logs and rethrows. If a catch block does none of these, it should not exist.
+Use Option 2 as the default, and use Option 3 for expected business failures that happen often. Catch what you can handle. Log what you cannot. Never swallow an exception. I write a catch block that does one of three things: retries with a limit, returns a clear error to the caller, or logs and rethrows. If a catch block does none of these, it should not exist.
 
 ## Code
 
@@ -98,9 +98,9 @@ A silent catch is the most dangerous bug. It turns a failure into wrong data. A 
 
 Read the full stack trace, not just the message. The stack trace shows the exact line and the path the code took. Check the exception type first. It tells you the category of the problem. Check the inner exception if there is one. The real cause is often one level down. Add the input values to the log. An error without its input is hard to reproduce. Reproduce the bug with the smallest input that fails. Then fix the cause, not the catch. If you find an empty catch block, treat it as a bug even if nothing is broken right now.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
-A senior searches for empty catch blocks and for `catch (Exception)` that returns success. Both are rejected. They check that catch blocks go from specific to general. They check that `throw;` is used, not `throw ex;`. They check that a custom exception has a clear name and a useful message. They check that bad input is handled with `TryParse` or a guard instead of a try block. They also check that retries have a limit and a delay, and that the log includes the input and the exception type.
+I search for empty catch blocks and for `catch (Exception)` that returns success. Both are rejected. I check that catch blocks go from specific to general. I check that `throw;` is used, not `throw ex;`. I check that a custom exception has a clear name and a useful message. I check that bad input is handled with `TryParse` or a guard instead of a try block. I also check that retries have a limit and a delay, and that the log includes the input and the exception type.
 
 ## Common mistakes
 

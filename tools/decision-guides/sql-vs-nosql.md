@@ -37,7 +37,7 @@ Note: Redis is not a database for your real data. It is a cache. If Redis dies, 
 - **"NoSQL is easier, no schema."** No schema in the database means the schema lives in your code, in five places, with no one checking it.
 - **"We will need to scale."** You will not need to scale on day one. A single SQL Server handles millions of rows. Learn to use it well first.
 
-## The Senior Decision
+## My Decision
 
 1. **Default to SQL.** Start with SQL Server (or SQLite while learning).
 2. **Add Redis as a cache** when reads are slow and the data rarely changes. Never as the only copy.

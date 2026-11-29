@@ -20,7 +20,7 @@ Option 2 is more readable than Option 1. You gain a clear list of cases. You sti
 
 Option 3 costs a little learning: switch expressions, property patterns, and relational patterns. You gain safety and clarity. The code reads as a table of rules.
 
-## The senior decision and why
+## My decision and why
 
 Use Option 3 for decisions that depend on state, type, or shape. Use a switch expression that returns a value. Keep each case short. Put the rules in one place so a reader can see all of them at once. When the business adds a new status, the compiler should point at the switch and say "you missed this".
 
@@ -89,9 +89,9 @@ The most common bug is arm order. A general arm placed before a specific arm hid
 
 When the wrong arm runs, print the full object before the switch. Check each property against the arm you expected. The bug is usually one property with a value you did not expect, or an arm order problem. Move the specific arm above the general arm and test again. If a new status is not handled, search for every switch on that status. Add a test for each status value, including the new one. If the pattern is hard to read, use an enum instead of a string for the status. An enum lets the compiler warn you about a missing case.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
-A senior reads the arms from top to bottom and checks the order: specific before general. They check that the default arm is safe and does not hide a new case silently. They suggest an enum or a constant if the same string appears twice. They check that each arm is short and returns a value, not a block of logic.
+I read the arms from top to bottom and check the order: specific before general. I check that the default arm is safe and does not hide a new case silently. I suggest an enum or a constant if the same string appears twice. I check that each arm is short and returns a value, not a block of logic.
 
 ## Common mistakes
 

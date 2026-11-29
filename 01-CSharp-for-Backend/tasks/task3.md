@@ -34,7 +34,7 @@ A console app with a list of at least 8 orders and a report.
 - [ ] `Any` is used for the unpaid check.
 - [ ] `ToList()` is called once, at the end of the chain, after the filter.
 
-## Senior review checklist
+## My review checklist
 
 - [ ] Does the chain read like the business question?
 - [ ] Is `ToList()` in the right place, after the filter?

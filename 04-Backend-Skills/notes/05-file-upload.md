@@ -21,7 +21,7 @@ Local disk is fast to build, but it does not scale. Cloud storage scales, but it
 
 For this level, use local disk with safe rules. Learn the checks first. The checks are the same in every option. The storage place can change later.
 
-## The senior decision and why
+## My decision and why
 
 Accept only images: JPEG and PNG. Max size: 2 MB. Check the real file signature, called magic bytes, not only the extension. Rename every file with a new GUID. Store it outside `wwwroot`. Serve it through a controlled endpoint, not as a direct static file.
 
@@ -108,13 +108,13 @@ Check the `uploads` folder after a good upload. Is the name a GUID? Is the size 
 
 ASP.NET Core has a default request size limit. For 2 MB, the default is fine.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
-A senior would ask: what is the max size? What types are allowed? Do you check magic bytes or only the extension? Do you use the user file name in the path? Where is the file stored? Who can download it? Is there a virus scan? Is there a quota?
+I would ask: what is the max size? What types are allowed? Do you check magic bytes or only the extension? Do you use the user file name in the path? Where is the file stored? Who can download it? Is there a virus scan? Is there a quota?
 
-A senior would check that the upload endpoint requires Admin, or at least login. A public upload with no auth is an open door.
+I would check that the upload endpoint requires Admin, or at least login. A public upload with no auth is an open door.
 
-A senior would reject a PR that saves `file.FileName` directly, stores files in `wwwroot`, or has no size limit.
+I would reject a PR that saves `file.FileName` directly, stores files in `wwwroot`, or has no size limit.
 
 ## Common mistakes
 

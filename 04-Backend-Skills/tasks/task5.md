@@ -29,7 +29,7 @@ Add a safe image upload endpoint. Only Admin can upload. Only JPG and PNG files 
 - [ ] The file is stored outside `wwwroot`.
 - [ ] The download endpoint sets the correct image content type.
 
-## Senior Review Checklist
+## My Review Checklist
 
 - [ ] Is the extension check an allow list, not a block list?
 - [ ] Are magic bytes checked, or only the extension?

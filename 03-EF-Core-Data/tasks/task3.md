@@ -24,7 +24,7 @@ Model a one-to-many relationship between categories and products, load it correc
 - [ ] Deleting a category with products fails with a recorded error.
 - [ ] The DTO query works with `Select` and returns only the four DTO fields.
 
-## Senior Review Checklist
+## My Review Checklist
 
 - [ ] Does the relationship match the business rule: one category, many products?
 - [ ] Is the delete behavior chosen on purpose, not left as a default?

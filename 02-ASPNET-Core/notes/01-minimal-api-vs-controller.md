@@ -22,11 +22,11 @@ Controllers are structured. They group related endpoints in one class. They work
 
 Minimal APIs can become messy in `Program.cs` if you put everything there. Controllers can become messy too, when one controller grows to 500 lines with ten actions.
 
-## The senior decision and why
+## My decision and why
 
 For this level, use Minimal APIs. The reason is simple: you learn the core ideas faster. You see routing, binding, and responses without extra layers. You can still move to controllers later. The ideas transfer.
 
-For a big team with many endpoints and shared filters, a senior may choose controllers. That is a valid choice. The senior decision is not "one style always wins." It is "pick the style that fits the size of the app and the size of the team."
+For a big team with many endpoints and shared filters, I may choose controllers. That is a valid choice. My decision is not "one style always wins." It is "pick the style that fits the size of the app and the size of the team."
 
 ## Code
 
@@ -70,9 +70,9 @@ First, `Program.cs` grows to 1,000 lines. Nobody can find anything. Second, you 
 
 Start with the route. Run the app and call the endpoint with `curl`. If you get 404, the route is wrong or the app did not map it. Check the order of `Map` calls and the exact path. If you get 400, the JSON body does not match the model. Print the model or log the request. If the endpoint works locally but not in production, check the port, the URL, and the reverse proxy settings.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
-A senior asks: is `Program.cs` small? Are endpoints grouped in small files? Is validation in one place? Are status codes correct (201 for create, 400 for bad input)? Is the response shape the same across endpoints? If the PR adds a fifth endpoint to `Program.cs`, the senior asks for a separate endpoint file.
+I ask: is `Program.cs` small? Are endpoints grouped in small files? Is validation in one place? Are status codes correct (201 for create, 400 for bad input)? Is the response shape the same across endpoints? If the PR adds a fifth endpoint to `Program.cs`, I ask for a separate endpoint file.
 
 ## Common mistakes
 

@@ -5,11 +5,15 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-b91c1c.svg)](LICENSE)
 [![Levels: 5](https://img.shields.io/badge/Levels-5-1a1a2e.svg)](#the-5-levels)
 
-> A backend roadmap with a senior mindset. Not a language course.
+> A backend roadmap with the mindset I use when I build real systems. Not a language course.
 
-DotNetForge teaches you how to build real backend systems with .NET. You will not only learn C# syntax. You will learn how a senior backend engineer thinks: how to design an API, how to protect data, how to find a slow query, and how to ship code that other people can trust.
+## Who Made This
 
-This roadmap is for Arab students who want a clear path from zero backend skills to a production-ready API. All content is in simple English. Short sentences. Simple words. Real code.
+Hi, I'm Mohamed Kotb, a third-year computer science student on the Full Stack .NET track. I built this roadmap while learning backend myself, because I wanted one clear path from my first API to a production-ready system — the path I wish I had when I started. Everything here is what I tried, what broke for me, and what I would do next time.
+
+In DotNetForge, I show you how to build real backend systems with .NET. You will not only learn C# syntax. You will learn how I think: how to design an API, how to protect data, how to find a slow query, and how to ship code that other people can trust.
+
+I made this for students like me — Arab students who want a clear path from zero backend skills to a production-ready API. All content is in simple English. Short sentences. Simple words. Real code.
 
 ## Who Is This For?
 
@@ -33,7 +37,7 @@ No paid service is needed. No cloud account is needed. Everything runs on your o
 
 Each level follows the same rhythm. Follow it in order. Do not skip steps.
 
-1. **Read the notes.** Each note starts with a real production problem, compares real options, and ends with a senior decision.
+1. **Read the notes.** Each note starts with a real production problem, compares real options, and ends with my decision.
 2. **Run the examples.** Open the matching file in `examples/`. Read it line by line. Change one thing and see what breaks.
 3. **Do the tasks.** Each task has a clear goal and an acceptance checklist. A task is done only when every item is true.
 4. **Solve the problems.** Start with easy, then medium. Use the hints. Do not look for a full solution first.
@@ -53,7 +57,7 @@ flowchart LR
     E --> F[Final Project<br/>Full Store API]
 ```
 
-Level 1 gives you the language. Level 2 gives you the API. Level 3 gives you the data. Level 4 makes it safe and fast. Level 5 teaches you how to design and ship it like a professional.
+Level 1 gives you the language. Level 2 gives you the API. Level 3 gives you the data. Level 4 makes it safe and fast. Level 5 shows you how I design and ship a real API.
 
 ## The 5 Levels
 
@@ -67,14 +71,13 @@ Level 1 gives you the language. Level 2 gives you the API. Level 3 gives you the
 
 After Level 5, there is an optional appendix: [06 — Beyond the Roadmap](06-Beyond-the-Roadmap/README.md) — SignalR, gRPC, messaging, Azure deployment, integration testing with Testcontainers, and refresh-token rotation. It is not a full level. Read a note only when you need it.
 
-When you want to go deeper, see [resources.md](resources.md): verified Microsoft Learn paths, free courses, and 5 senior backend books.
+When you want to go deeper, see [resources.md](resources.md): verified Microsoft Learn paths, free courses, and 5 backend books I recommend.
 
 ## What Is Inside
 
 ```text
 DotNetForge/
   README.md                  Main guide (this file)
-  COMMIT_PLAN.md             How this repo was built, commit by commit
   LICENSE                    MIT License
   .gitignore                 Standard .NET ignore rules
   .editorconfig              Code style rules
@@ -102,11 +105,11 @@ The `tools/` folder holds things you will use again and again:
 - **Cheat sheets** — short tables for C#, EF Core, HTTP status codes, and JWT.
 - **API testing** — ready `.http` files for the Todo API, Store API, and Auth API. Open them in VS Code with the REST Client extension.
 - **Docker** — SQL Server 2022 and Redis in one command. See `tools/docker/README.md`.
-- **Code review checklist** — what a senior checks before they approve your pull request.
+- **Code review checklist** — what I check before I approve your pull request.
 - **Decision guides** — Minimal API vs controller, SQL vs NoSQL, and when to cache.
 - **Interview questions** — 30 questions with short model answers, grouped by level.
 - **Glossary** — `tools/glossary.md`: every hard English term in the repo, one simple line each.
-- **Books and courses** — `resources.md` and `tools/resources/`: verified Microsoft Learn paths, free courses, and 5 senior backend books.
+- **Books and courses** — `resources.md` and `tools/resources/`: verified Microsoft Learn paths, free courses, and 5 backend books I recommend.
 
 The `assets/` folder holds 10 static diagrams that explain the hard ideas with pictures: the request lifecycle, the middleware pipeline, DI lifetimes, the N+1 problem, the JWT flow, clean architecture, caching, CQRS, Docker deployment, and the testing pyramid. The `assets/animated/` folder holds 6 animated versions of the hardest flows (middleware pipeline, JWT flow, N+1, DI lifetimes, caching, CQRS), and `assets/icons/` holds one icon per level plus one for tools.
 
@@ -149,7 +152,7 @@ If a project needs a database, read its own `README.md` first. Level 3 uses SQLi
 
 ## Contributing
 
-This roadmap grows with its students. If you find a mistake, a bad example, or a hard sentence, you can help:
+I keep growing this roadmap with everyone who uses it. If you find a mistake, a bad example, or a hard sentence, you can help:
 
 1. Open an issue and describe the problem in simple words.
 2. Or fork the repo, fix it, and open a pull request.
@@ -163,4 +166,4 @@ DotNetForge is open source under the MIT License. See [LICENSE](LICENSE). You ca
 
 ---
 
-**Build slow. Build safe. Think like a senior.**
+**Build slow. Build safe. Think the way I do.**

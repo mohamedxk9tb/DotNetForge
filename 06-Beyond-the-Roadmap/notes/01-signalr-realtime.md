@@ -20,9 +20,9 @@ Use SignalR when the user must see a change now: chat, live order status, notifi
 
 SignalR adds state: the server must remember who is connected. That makes scaling harder. One server is easy. Ten servers need a backplane, like Redis, so a message sent on server 1 reaches a client connected to server 7. That is real cost and real work.
 
-## The senior decision and why
+## My decision and why
 
-A senior picks SignalR for real-time features and polling for the rest. The rule is simple: push only what must be live. Everything else stays a normal request. A senior also plans for scale from day one: keep hub methods tiny, send small messages, and never store big data in the hub. The hub is a postman, not a database.
+I pick SignalR for real-time features and polling for the rest. The rule is simple: push only what must be live. Everything else stays a normal request. I also plan for scale from day one: keep hub methods tiny, send small messages, and never store big data in the hub. The hub is a postman, not a database.
 
 ## Code
 
@@ -70,7 +70,7 @@ public sealed class OrderNotifier(IHubContext<OrdersHub> hub)
 
 First, check the browser console: is the connection state `Connected` or `Disconnected`? If it never connects, check the hub URL and CORS. If it connects but no message arrives, check the group name on both sides: `order-42` and `order-42 ` are not the same. Add logging in the hub method and in the send call. If it works with one server but not with two, the backplane is missing or wrong.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
 - Is the hub method tiny? Business rules belong in a service, not in the hub.
 - Are messages sent to a group, not to everyone? `Clients.All` needs a strong reason.

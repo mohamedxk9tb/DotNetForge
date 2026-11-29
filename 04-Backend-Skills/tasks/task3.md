@@ -29,7 +29,7 @@ Make `GET /products` fast with a cache. First request reads the database. Second
 - [ ] No private user data is stored under a shared key.
 - [ ] If you switch to Redis, the endpoint code does not change.
 
-## Senior Review Checklist
+## My Review Checklist
 
 - [ ] What clears this cache? Is it called on every write path?
 - [ ] What is the expiry, and why that number?

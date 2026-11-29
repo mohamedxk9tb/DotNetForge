@@ -28,7 +28,7 @@ Protect the API from abuse. Login allows 5 tries per minute per IP. The general 
 - [ ] A normal user flow does not hit the limit by mistake.
 - [ ] `UseRateLimiter()` runs before the endpoints.
 
-## Senior Review Checklist
+## My Review Checklist
 
 - [ ] Why 5 per minute for login? Why 100 for the general API? Is the reason written down?
 - [ ] Is the limit per IP or per user? What happens behind a proxy or NAT?

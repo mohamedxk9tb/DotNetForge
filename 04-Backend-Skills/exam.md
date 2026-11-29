@@ -77,7 +77,7 @@ Your product list is cached for 60 seconds. At noon, the cache expires and 200 u
 
 ### Q9. JWT vs session
 
-Your team builds a new API for a mobile app and a web app, with three servers behind a load balancer. A senior suggests JWT. A junior suggests a session stored in server memory. Which do you pick, and why? What is the main risk of your choice, and how do you reduce it?
+Your team builds a new API for a mobile app and a web app, with three servers behind a load balancer. I suggest JWT. A junior suggests a session stored in server memory. Which do you pick, and why? What is the main risk of your choice, and how do you reduce it?
 
 ### Q10. Background job failure
 

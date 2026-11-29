@@ -16,9 +16,9 @@ A developer adds a `Price` column to the `Product` class, deploys, and the app c
 
 Option A gives full control, but it depends on humans remembering to run scripts in the right order. Option B is the fastest start, but it cannot evolve. Once the app has real data, `EnsureCreated()` is a dead end. Option C costs a little setup: you install the EF Core tools and learn two commands. In return, you get a clear history, a way to roll back, and a database any teammate can rebuild with one command. For a team, that trade is always worth it.
 
-## The senior decision and why
+## My decision and why
 
-Choose Option C, migrations, from day one. Even for a solo project. The reason is simple: your models will change, and you need a record of every change. A senior never edits a shared database by hand. A senior writes a migration, reviews the SQL it will run, applies it to a test database first, and only then applies it to production. Migrations are the contract between your code and your database.
+Choose Option C, migrations, from day one. Even for a solo project. The reason is simple: your models will change, and you need a record of every change. I never edits a shared database by hand. I write a migration, review the SQL it will run, apply it to a test database first, and only then applies it to production. Migrations are the contract between your code and your database.
 
 ## Code
 
@@ -62,9 +62,9 @@ Running `database update` on production without a backup is risky. A migration t
 
 If `dotnet ef` says the tool is missing, install it with `dotnet tool install --global dotnet-ef`. If a migration fails, read the error, then open the migration file and read its `Up` method. That is the SQL it will run. To see the SQL without running it, use `dotnet ef migrations script`. If the database is in a bad state, check the `__EFMigrationsHistory` table: it lists every migration that ran. Compare it with your `Migrations` folder. A migration in the folder but not in the table has not run yet. A migration in the table but not in the folder means someone deleted a file. Do not delete migration files by hand. To undo the last migration on a dev database, run `dotnet ef database update <PreviousMigrationName>`, then `dotnet ef migrations remove`.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
-A senior opens the migration file before approving the PR. The questions are: does this migration do only one thing? Does it drop a column or a table, and if so, where is the backup plan? Does a new non-nullable column have a default value, or is it added as nullable first? Is the migration tested on a copy of real data, not on an empty database? The senior also checks that no one edited an old migration file. Old migrations are history. You never rewrite history; you add a new migration.
+I open the migration file before approving the PR. The questions are: does this migration do only one thing? Does it drop a column or a table, and if so, where is the backup plan? Does a new non-nullable column have a default value, or is it added as nullable first? Is the migration tested on a copy of real data, not on an empty database? I also check that no one edited an old migration file. Old migrations are history. You never rewrite history; you add a new migration.
 
 ## Common mistakes
 

@@ -32,7 +32,7 @@ Expected output starts with paid sales per customer (`Lina: 480`, `Omar: 250`, `
 - Exceptions: a bad total throws `ArgumentException`. Cancellation is caught separately from unknown errors.
 - Pattern matching: `Describe` is a switch expression with property and relational patterns.
 
-## 3 senior decisions in the design
+## 3 decisions I made in the design
 
 1. Orders are records, not classes with setters. A status change makes a new version with `with`, so the old version stays in the history and no other code can change it by accident. This removes shared mutable state bugs.
 

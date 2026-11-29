@@ -23,7 +23,7 @@ Create an N+1 problem on purpose, measure it with query logging, then fix it twi
 - [ ] The SQL of each version was read, not just the C#.
 - [ ] The comparison note names the fastest version for a read-only list and gives the reason.
 
-## Senior Review Checklist
+## My Review Checklist
 
 - [ ] Is the query count fixed, not growing with the row count?
 - [ ] Does the read-only version use `AsNoTracking()` and a DTO?

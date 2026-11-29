@@ -28,7 +28,7 @@ Take a small shop API where the controller talks to the database directly, and s
 - [ ] All three unit tests pass.
 - [ ] `dotnet build` succeeds with no warnings about the layering.
 
-## Senior review checklist
+## My review checklist
 
 - [ ] Can you change the database without touching the Domain or the Application? If not, the split is fake.
 - [ ] Is there one place for each rule? Search for the price check: it should appear once.

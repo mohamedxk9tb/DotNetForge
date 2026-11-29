@@ -16,9 +16,9 @@ A customer buys a product. The code does two things: it creates an order, and it
 
 Option A is easy to write and wrong for any action with two effects. The cost of the bug is real money. Option B is simple and safe, and you should use it whenever one save is enough. It costs nothing extra. Option C gives full control, but it is more code, and you must remember to commit, roll back, and dispose. A transaction held too long also blocks other users: while your transaction is open, the database may lock the rows you touched. Keep transactions short.
 
-## The senior decision and why
+## My decision and why
 
-Use Option B by default: one `SaveChangesAsync` for one business action. Use Option C only when one save is not enough, for example when you must save, then use the new id, then save again. The senior rule is that a business action is atomic: it either fully happens or fully does not happen.
+Use Option B by default: one `SaveChangesAsync` for one business action. Use Option C only when one save is not enough, for example when you must save, then use the new id, then save again. My rule is that a business action is atomic: it either fully happens or fully does not happen.
 
 ## Code
 
@@ -69,9 +69,9 @@ Two customers buying the last item at the same time can both pass the stock chec
 
 First, reproduce the failure: stop the code between the two saves and see what the database holds. If step one is saved and step two is not, you have no transaction. Second, log the SQL and look for `BEGIN TRANSACTION` and `COMMIT`. Third, check the row after the failure: a correct rollback leaves the old stock untouched. For the race condition, test with two requests at the same time, not one after the other. One request at a time will never show the bug. If the stock goes negative in that test, add a concurrency check: a `RowVersion` column, or an update that only succeeds when `Stock >= quantity`, and check how many rows were changed.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
-A senior reads the money path first. The questions are: is this one business action, and does it save in one transaction? Where is the stock check, and what stops two requests from passing it at the same time? Does the code call an external service inside the transaction? If yes, that is a comment, not an approval: do the external call first, or move it out. Does the `catch` roll back and rethrow, or does it swallow the error and return success?
+I read the money path first. The questions are: is this one business action, and does it save in one transaction? Where is the stock check, and what stops two requests from passing it at the same time? Does the code call an external service inside the transaction? If yes, that is a comment, not an approval: do the external call first, or move it out. Does the `catch` roll back and rethrow, or does it swallow the error and return success?
 
 ## Common mistakes
 

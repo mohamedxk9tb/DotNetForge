@@ -20,9 +20,9 @@ Option 2 costs a little syntax: `async Task`, `await`, and no `void` for async m
 
 Option 3 is fast when calls do not depend on each other. You gain speed. You lose simplicity. If one call fails, you must decide what happens to the others. If you start too many calls at once, you can overload the service you call.
 
-## The senior decision and why
+## My decision and why
 
-Use Option 2 as the default for all I/O in a backend: database calls, HTTP calls, and file reads. Use Option 3 only for independent calls, and only after you know each call is safe to run in parallel. A senior does not make code async to make it faster for one user. They make it async so the server can serve many users at once. The rule is simple: if the code waits for something outside the process, it should be async. If it only does CPU work, keep it sync.
+Use Option 2 as the default for all I/O in a backend: database calls, HTTP calls, and file reads. Use Option 3 only for independent calls, and only after you know each call is safe to run in parallel. I do not make code async to make it faster for one user. I make it async so the server can serve many users at once. The rule is simple: if the code waits for something outside the process, it should be async. If it only does CPU work, keep it sync.
 
 ## Code
 
@@ -90,9 +90,9 @@ The most common bug is `async void`. It cannot be awaited, and its exceptions cr
 
 If a request hangs, check where it waits. Add a log line before and after each `await`. If the "before" line prints and the "after" line never does, the call is stuck. Check the timeout and the cancellation token. If the code deadlocks, search for `.Result` or `.Wait()` on a task. Replace them with `await`. If the work is slow, check whether independent calls run one after another. If they do, run them together with `Task.WhenAll`, but only if they are truly independent. If an exception is lost, check for `async void` or a task that was started but never awaited.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
-A senior checks that every I/O method is async and that the `async` keyword spreads all the way up to the caller. They look for `.Result`, `.Wait()`, and `async void` and reject them. They check that a `CancellationToken` is passed through, not dropped. They check that `Task.WhenAll` is used only for independent work, and that the code handles the case where one task fails. They also check that the code does not use `async` for pure CPU work, which adds cost with no gain.
+I check that every I/O method is async and that the `async` keyword spreads all the way up to the caller. I look for `.Result`, `.Wait()`, and `async void` and reject them. I check that a `CancellationToken` is passed through, not dropped. I check that `Task.WhenAll` is used only for independent work, and that the code handles the case where one task fails. I also check that the code does not use `async` for pure CPU work, which adds cost with no gain.
 
 ## Common mistakes
 

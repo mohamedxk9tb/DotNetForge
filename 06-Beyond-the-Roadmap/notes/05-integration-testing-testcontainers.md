@@ -20,9 +20,9 @@ Use Testcontainers for tests that must touch the real database: repository tests
 
 The cost is speed and setup. Starting a container takes seconds, so a suite of 200 container tests is slow. Keep the count small: test the database behavior, not every rule. And Docker must be installed, or the tests cannot run at all.
 
-## The senior decision and why
+## My decision and why
 
-A senior keeps the test pyramid: many fast unit tests, a few integration tests, and a handful of end-to-end tests. Testcontainers is for the middle layer only. A senior also makes each test independent: it creates its own data and cleans up after itself. No test may depend on another test's data. If the tests must run in a fixed order, the design is wrong.
+I keep the test pyramid: many fast unit tests, a few integration tests, and a handful of end-to-end tests. Testcontainers is for the middle layer only. I also make each test independent: it creates its own data and cleans up after itself. No test may depend on another test's data. If the tests must run in a fixed order, the design is wrong.
 
 ## Code
 
@@ -84,7 +84,7 @@ public sealed class OrderRepositoryTests(ShopDbFixture fixture) : IClassFixture<
 
 If the container never starts, check Docker first: is Docker running, and does `docker ps` work? If the container starts but the test cannot connect, read the connection string Testcontainers gives you — do not guess the port. If a test fails only when run with others, it is sharing state: look for data it reads but never creates. Run the failing test alone. If it passes alone, the problem is order, not the test.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
 - Is this test worth a container? A pure logic test should be a unit test, not an integration test.
 - Does each test create its own data? A test that reads another test's data is broken.

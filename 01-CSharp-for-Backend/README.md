@@ -21,7 +21,7 @@ Read the notes in order. Each note has a matching task and example.
 
 This level teaches modern C# as a backend tool. No desktop. No GUI. Only the C# you need to build APIs and services.
 
-You learn by reading a real production problem first, then the options, then the senior decision. Each note ends with what can go wrong and how a senior would review the code in a PR.
+You learn by reading a real production problem first, then the options, then my decision. Each note ends with what can go wrong and how I would review the code in a PR.
 
 ## What you will learn
 

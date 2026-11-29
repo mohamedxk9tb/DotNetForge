@@ -26,7 +26,7 @@ Take one endpoint that both creates and lists orders, and split it into a Comman
 - [ ] All four tests pass.
 - [ ] The read DTOs contain only the fields the screen needs.
 
-## Senior review checklist
+## My review checklist
 
 - [ ] Does any Query write data? Reject it.
 - [ ] Does the Command return more than the client needs? Ask for a smaller result.

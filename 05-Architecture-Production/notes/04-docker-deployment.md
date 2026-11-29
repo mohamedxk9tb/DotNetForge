@@ -18,9 +18,9 @@ Your API works on your laptop. On the server it crashes: ".NET 8 runtime not fou
 
 Docker adds learning cost: images, containers, ports, volumes, and environment variables. A container that stores data inside itself loses it on restart, so use volumes or a real database outside it. Docker is not a fix for bad code: a slow API is still slow. When NOT to use Docker: a tiny script or a team with no one to learn it yet. YAGNI: do not start with Kubernetes. Start with one container, and add orchestration only when one container is not enough.
 
-## The senior decision and why
+## My decision and why
 
-A senior picks Option B for a real API, and Option A or a PaaS for a tiny demo. The image is the contract: version 1.4.2 means the same code, runtime, and config shape everywhere. The senior uses multi-stage builds: the first stage builds with the SDK, the second copies only the published files into a small runtime image, with no SDK and no source code.
+I pick Option B for a real API, and Option A or a PaaS for a tiny demo. The image is the contract: version 1.4.2 means the same code, runtime, and config shape everywhere. I use multi-stage builds: the first stage builds with the SDK, the second copies only the published files into a small runtime image, with no SDK and no source code.
 
 ## Code
 
@@ -80,7 +80,7 @@ For local dev, a `docker-compose.yml` adds a database service named `db`, and th
 
 `docker ps` shows running containers; `docker ps -a` shows stopped ones too. `docker logs shop` shows the logs: read the first error, not the last, because the first is the cause. `docker exec -it shop /bin/bash` opens a shell inside the container to check files and variables. If the app cannot reach the database, check the connection string from inside the container: `Server=db` works only when the database container is named `db` on the same network. `localhost` inside a container means the container itself, not your laptop. Test the image locally before you push it.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
 - Is there a `.dockerignore` excluding `bin`, `obj`, and `.git`?
 - Is the build multi-stage? A single-stage image is too big and leaks source code.

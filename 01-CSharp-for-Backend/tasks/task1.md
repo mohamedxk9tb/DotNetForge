@@ -34,7 +34,7 @@ A console app with a `Customer` record and a `Pricing` class.
 - [ ] No `!` operator is used anywhere.
 - [ ] The output shows the correct total for all three codes.
 
-## Senior review checklist
+## My review checklist
 
 - [ ] Are nullable annotations honest? Does every `?` mean the value can really be null?
 - [ ] Is there a `!` without a comment that explains why it is safe? If yes, remove it.

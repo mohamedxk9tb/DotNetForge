@@ -25,7 +25,7 @@ Build one tiny API two ways: first as a Minimal API, then as a controller. Compa
 - [ ] `GET /books` returns the 3 books.
 - [ ] `decision.md` exists and gives a real reason, not "I liked it more."
 
-## Senior Review Checklist
+## My Review Checklist
 
 - [ ] Is `Program.cs` thin, or did the Minimal API version grow too big?
 - [ ] Are the status codes right (201 for create, 400 for bad input)?

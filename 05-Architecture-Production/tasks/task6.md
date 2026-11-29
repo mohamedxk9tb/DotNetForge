@@ -28,7 +28,7 @@ Run the production checklist from note 06 against a small API, find at least 5 r
 - [ ] A rollback plan exists with a version tag, a command, and a check.
 - [ ] The fake deploy and the fake rollback both worked, and `/health` answered both times.
 
-## Senior review checklist
+## My review checklist
 
 - [ ] Would you deploy this on a Friday evening? If the answer is no, what is missing?
 - [ ] Is the checklist honest? A copied and pasted checklist with all items marked pass is worse than no checklist.

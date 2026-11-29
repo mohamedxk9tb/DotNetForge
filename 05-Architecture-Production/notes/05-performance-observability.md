@@ -18,9 +18,9 @@ Your shop API is fast in testing. On launch day, 500 users open it at once. The 
 
 Measurement has a cost. Too many logs slow the app, fill the disk, and can leak personal data. Log the useful fields: request Id, endpoint, time, status code. Never log passwords, tokens, or card numbers. Caching is a trade-off too: a cached price that is 10 minutes old is a bug, not a feature. Cache only data that can be stale, with a short expiry. Do not rewrite a fast endpoint. Measure first: the slowest 5 percent of requests cause most of the pain. For a single small API, skip full tracing; basic logs and metrics are enough.
 
-## The senior decision and why
+## My decision and why
 
-A senior picks Option B first, and grows into Option C when the system grows. Start with structured logs, a few key metrics, and a health endpoint. Watch the four golden signals: latency, traffic, errors, and saturation. The rule: measure, fix the biggest bottleneck, then measure again, one change at a time. For caching: cache a read result at the edge, not a business object, and always have a way to turn the cache off fast.
+I pick Option B first, and grow into Option C when the system grows. Start with structured logs, a few key metrics, and a health endpoint. Watch the four golden signals: latency, traffic, errors, and saturation. The rule: measure, fix the biggest bottleneck, then measure again, one change at a time. For caching: cache a read result at the edge, not a business object, and always have a way to turn the cache off fast.
 
 ## Code
 
@@ -96,7 +96,7 @@ Register it in `Program.cs` with `app.UseMiddleware<RequestTimingMiddleware>();`
 
 Start with the slowest endpoint: sort logs by time taken and fix the top one first. Reproduce it with real data size: fast with 10 rows can be slow with 100,000. In EF Core, turn on logging in dev only with `options.LogTo(Console.WriteLine)`. Count the queries: 50 queries for one request is an N+1 bug. Use `Stopwatch` or a profiler. Do not guess; measure. Check the database too: run the slow query by hand and look at the plan. A missing index shows up there, not in C#. For leaks, watch memory over time: a healthy app is flat, a leaking app grows until it restarts.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
 - Does the PR add a query inside a loop? Ask for one batched query.
 - Does a list endpoint have paging, with `Take`, `Skip`, and a max page size?

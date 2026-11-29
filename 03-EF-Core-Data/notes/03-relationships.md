@@ -16,7 +16,7 @@ A store has products and categories. A product belongs to one category. A catego
 
 Option A never surprises you, but it makes simple reads painful. You write joins for things EF Core would do in one line. Option B is the most productive, but it has two costs: you must learn eager loading, and you must stop JSON loops, usually by returning a DTO instead of the entity. Option C is the most flexible, but flexibility you do not need is just complexity. A join table with no business meaning is a bug waiting to happen. Pick the model that matches the real business, not the model that looks clever.
 
-## The senior decision and why
+## My decision and why
 
 Choose Option B for the normal case: navigation properties, one-to-many, with the foreign key shown on the entity too. Keep the `CategoryId` so you can set a relationship without loading the whole category. Keep the `Category` navigation so you can load it when you need it. And never return entities from an API. Return a DTO with only the fields the client needs.
 
@@ -73,9 +73,9 @@ var products = await db.Products
 
 When a navigation is `null`, first ask: did I `Include` it? If not, add `Include` or use a `Select` that reads the field. When a delete removes too much, open `OnModelCreating` and read the `OnDelete` rule. When JSON loops, stop returning the entity and return a DTO. When a query is slow, log the SQL and count the queries. One `Include` is one join. Ten separate loads mean the loading code is wrong. To check what EF Core thinks the relationship is, run `dotnet ef migrations add Test` and read the migration: the foreign key and the delete rule are written there in plain code.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
-A senior checks four things. Does the relationship match the business rule, in words, not just in code? Is the delete behavior chosen on purpose, and is it `Restrict` or `SetNull` unless cascade is truly wanted? Does the API return a DTO, not the entity? Does the query load the navigation it uses, with `Include` or `Select`, and nothing it does not use? If a new collection navigation appears on a hot endpoint, the senior asks for the query count, because a new list on an entity is often a new N+1 problem.
+I check four things. Does the relationship match the business rule, in words, not just in code? Is the delete behavior chosen on purpose, and is it `Restrict` or `SetNull` unless cascade is truly wanted? Does the API return a DTO, not the entity? Does the query load the navigation it uses, with `Include` or `Select`, and nothing it does not use? If a new collection navigation appears on a hot endpoint, I ask for the query count, because a new list on an entity is often a new N+1 problem.
 
 ## Common mistakes
 

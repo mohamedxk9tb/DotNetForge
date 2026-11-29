@@ -29,7 +29,7 @@ Add integration tests to the shop API that run against a real SQL Server in a Do
 - [ ] The suite passes twice in a row, in any order.
 - [ ] `dotnet test` succeeds.
 
-## Senior review checklist
+## My review checklist
 
 - [ ] Is this test worth a container? Could it be a fast unit test instead?
 - [ ] Does each test create its own data?

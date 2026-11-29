@@ -19,4 +19,4 @@ Read a note only when you need it. Each note is short. Each note has one task. D
 
 - Pick one topic. Read its note. Do its task. Move on.
 - Skip a topic if your project does not need it. A shop API with no chat does not need SignalR. A small API with one server does not need Kafka.
-- These notes are short on purpose. They give you the senior decision and the common mistakes, not a full course. When you need more, read the official docs linked in each note.
+- These notes are short on purpose. They give you my decision and the common mistakes, not a full course. When you need more, read the official docs linked in each note.

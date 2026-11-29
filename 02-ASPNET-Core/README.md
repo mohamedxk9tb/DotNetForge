@@ -6,7 +6,7 @@ Build real backend APIs with ASP.NET Core. This level takes you from "I can writ
 
 Read the notes in order. Each note has a matching task and example.
 
-1. [Minimal API vs Controller](notes/01-minimal-api-vs-controller.md) — options, trade-offs, senior decision
+1. [Minimal API vs Controller](notes/01-minimal-api-vs-controller.md) — options, trade-offs, my decision
 2. [Routing and Middleware](notes/02-routing-middleware.md) — routing and the middleware pipeline
 3. [Dependency Injection](notes/03-dependency-injection.md) — dependency injection and service lifetimes
 4. [Configuration and Logging](notes/04-configuration-logging.md) — configuration, the options pattern, and logging
@@ -41,7 +41,7 @@ Read the notes in order. Each note has a matching task and example.
 
 | File | What it is |
 | --- | --- |
-| `notes/01-minimal-api-vs-controller.md` | Minimal API vs controller: options, trade-offs, senior decision |
+| `notes/01-minimal-api-vs-controller.md` | Minimal API vs controller: options, trade-offs, my decision |
 | `notes/02-routing-middleware.md` | Routing and the middleware pipeline |
 | `notes/03-dependency-injection.md` | Dependency injection and service lifetimes |
 | `notes/04-configuration-logging.md` | Configuration, the options pattern, and logging |

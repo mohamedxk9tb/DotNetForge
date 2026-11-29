@@ -22,7 +22,7 @@ The fix is simple: do the fast work now, and do the slow work later, in the back
 
 For a real store with money on the line, use Hangfire or a queue, so a restart does not lose an order email.
 
-## The senior decision and why
+## My decision and why
 
 Use `BackgroundService` with a `Channel<T>` queue in this level. The API adds a job and returns at once. The worker reads jobs one by one.
 
@@ -143,13 +143,13 @@ Test with a slow job. Enqueue a job, then check that the HTTP response returns f
 
 Test a failing job. Check that it retries three times, then logs an error, and that the next good job still runs.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
-A senior would ask: what happens on restart? Is this job safe to run twice? What happens after three failures? Who gets alerted? Is the queue bounded? Is there a log for every step?
+I would ask: what happens on restart? Is this job safe to run twice? What happens after three failures? Who gets alerted? Is the queue bounded? Is there a log for every step?
 
-A senior would check that no slow work is left inside the request handler, and that the job carries only an id, not a huge object.
+I would check that no slow work is left inside the request handler, and that the job carries only an id, not a huge object.
 
-A senior would reject a PR that does email, file, or report work inside a user request with no timeout, or a PR that swallows exceptions with an empty `catch`.
+I would reject a PR that does email, file, or report work inside a user request with no timeout, or a PR that swallows exceptions with an empty `catch`.
 
 ## Common mistakes
 

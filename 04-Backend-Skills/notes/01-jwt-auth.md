@@ -22,7 +22,7 @@ Sessions are easy to revoke, but they need shared state. JWT is stateless and fa
 
 JWT also has a size cost. A token is sent on every request. Keep it small: user id, name, and role.
 
-## The senior decision and why
+## My decision and why
 
 Use JWT for this level. Use a short life: 15 minutes. Use a long random secret from config, never from code. Use HTTPS only. Send the token as a Bearer token in the header.
 
@@ -130,11 +130,11 @@ Test login with curl. Send the token as `Authorization: Bearer <token>`. Decode 
 
 Check the secret on both sides. The login code and the validation code must use the same secret, issuer, and audience.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
-A senior would ask: where is the secret? Is it in code? Is it short? Is the token life short? Are passwords hashed, not stored in plain text? Is the login endpoint rate-limited? Is HTTPS forced?
+I would ask: where is the secret? Is it in code? Is it short? Is the token life short? Are passwords hashed, not stored in plain text? Is the login endpoint rate-limited? Is HTTPS forced?
 
-A senior would reject a PR that logs tokens or puts secrets in committed config.
+I would reject a PR that logs tokens or puts secrets in committed config.
 
 ## Common mistakes
 

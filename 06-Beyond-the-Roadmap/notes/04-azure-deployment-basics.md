@@ -20,9 +20,9 @@ Use App Service when you want the simplest path: push code, get a URL. Use Conta
 
 The cloud costs money every month, and the bill grows with traffic, storage, and database size. The free tier is fine for learning, but a real database and real traffic are not free. Also, your code must be ready: it must read settings from the environment, not from a file on your laptop.
 
-## The senior decision and why
+## My decision and why
 
-A senior picks App Service or Container Apps, never a raw VM for a normal API, and deploys from a pipeline, not from a laptop. The rule is simple: the same artifact runs in staging and in production. Secrets live in Azure Key Vault or App Settings, never in the code and never in git. A senior also uses deployment slots: deploy to staging, test it, then swap it into production with zero downtime. A bad deploy is undone by swapping back, not by a panic fix at 2 AM.
+I pick App Service or Container Apps, never a raw VM for a normal API, and deploy from a pipeline, not from a laptop. The rule is simple: the same artifact runs in staging and in production. Secrets live in Azure Key Vault or App Settings, never in the code and never in git. I also use deployment slots: deploy to staging, test it, then swap it into production with zero downtime. A bad deploy is undone by swapping back, not by a panic fix at 2 AM.
 
 ## Code
 
@@ -70,7 +70,7 @@ app.Run();
 
 First, open the health endpoint. If it returns 200, the app is alive and the problem is elsewhere. If it fails, open Log Stream in the Azure portal and read the startup error — the first error is usually the real one. Check App Settings: is the connection string there, and is it the right one? If the app works locally but not in Azure, compare the settings line by line. If the deploy succeeded but the site is old, check that you deployed to the right slot and that the swap happened.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
 - Are secrets out of the code? Search for connection strings and keys in the diff.
 - Does the app fail fast on a missing setting? A silent default that points to a dev database is dangerous.

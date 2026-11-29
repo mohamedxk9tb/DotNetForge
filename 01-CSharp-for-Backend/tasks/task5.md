@@ -35,7 +35,7 @@ A console app that reads a price as text, parses it, and charges it.
 - [ ] The general catch uses `throw;`, not `throw ex;`.
 - [ ] There is no empty catch block.
 
-## Senior review checklist
+## My review checklist
 
 - [ ] Is there an empty catch block? If yes, delete it or add logging.
 - [ ] Does any catch return success after an error? If yes, fix it.

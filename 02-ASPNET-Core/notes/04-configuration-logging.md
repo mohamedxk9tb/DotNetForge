@@ -18,7 +18,7 @@ The real problem is: how does the app know where it runs, and how do you see wha
 
 Raw `IConfiguration` is flexible. You can read any key anywhere. It is also easy to mistype a key and get `null` with no warning. The options pattern is safer and typed, but it needs a small class per section. Environment variables are great for secrets, but they are easy to forget on a new server. `appsettings.json` is easy to read, but it must never hold real secrets.
 
-## The senior decision and why
+## My decision and why
 
 Use `appsettings.json` for safe defaults, environment variables for secrets, and the options pattern for any setting the code reads. Log with levels: `Information` for normal events, `Warning` for strange but handled events, `Error` for failures, with the exception attached. Never log a password, a token, or a full credit card number. In production, log at `Warning` or `Information`, never `Debug`, or the logs will drown you.
 
@@ -81,9 +81,9 @@ First, a secret ends up in `appsettings.json` and gets committed to Git. Second,
 
 Check the effective config first. Log the environment name at startup: `app.Environment.EnvironmentName`. If a setting looks wrong, check the order: `appsettings.json`, then the environment file, then environment variables. Print the value (never a secret) in a startup log. For logs, search by request ID or by time. If an error has no log, the log level is too high or the exception was caught and ignored.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
-A senior searches the PR for hardcoded secrets and connection strings. They check that new settings use the options pattern, not magic strings. They check that errors are logged with the exception, not just a message. They check that no log line includes a password, token, or personal data. They ask: if this fails in production, will the log tell us why?
+I search the PR for hardcoded secrets and connection strings. I check that new settings use the options pattern, not magic strings. I check that errors are logged with the exception, not just a message. I check that no log line includes a password, token, or personal data. I ask: if this fails in production, will the log tell us why?
 
 ## Common mistakes
 

@@ -12,7 +12,7 @@ In production, a service holds a database connection. Two endpoints share it at 
 
 **Option B: Use the built-in dependency injection (DI) container.** You register services in `Program.cs` with `AddScoped`, `AddSingleton`, or `AddTransient`. The framework creates them and passes them to your endpoints. This is the standard way in ASP.NET Core.
 
-**Option C: Use a service locator.** You ask the container for a service by type inside your code. It works, but it hides dependencies. A reader cannot see what a class needs. Seniors avoid it.
+**Option C: Use a service locator.** You ask the container for a service by type inside your code. It works, but it hides dependencies. A reader cannot see what a class needs. I avoid it.
 
 ## Trade-offs
 
@@ -20,7 +20,7 @@ DI adds a small learning curve. You must learn three lifetimes and when to use e
 
 Singleton is cheap: one instance for the whole app. Scoped is safe: one instance per request. Transient is fresh: a new instance every time. Pick the wrong one and you get bugs that only appear under load.
 
-## The senior decision and why
+## My decision and why
 
 Use the built-in DI container. Register services with the shortest safe lifetime. Use scoped for anything that touches a database or holds request data. Use singleton only for stateless services, like a configuration reader. Use transient for small, stateless helpers. Never inject a scoped service into a singleton. The container will stop you, and it is right: the singleton would hold a dead request's data forever.
 
@@ -70,9 +70,9 @@ First, you register a service as singleton but it holds user data. User A sees u
 
 Read the startup error first. The container tells you exactly which service is missing and which class asked for it. If data leaks between users, check the lifetime: is the service singleton when it should be scoped? Add a log line in the service constructor with the instance ID. If the same ID appears in two different requests, the lifetime is wrong. If a service is null, you probably created the class with `new` instead of letting the container create it.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
-A senior checks three things. Is the service registered with the right lifetime? Does the class depend on interfaces, not concrete classes? Is there a test that passes a fake implementation? If the PR adds a `new Database()` inside an endpoint, the senior asks for DI instead. If the PR registers everything as singleton "for speed," the senior asks what state each service holds.
+I check three things. Is the service registered with the right lifetime? Does the class depend on interfaces, not concrete classes? Is there a test that passes a fake implementation? If the PR adds a `new Database()` inside an endpoint, I ask for DI instead. If the PR registers everything as singleton "for speed," I ask what state each service holds.
 
 ## Common mistakes
 

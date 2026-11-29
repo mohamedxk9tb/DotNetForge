@@ -20,9 +20,9 @@ Option 2 costs a little learning at first. You must think about which fields can
 
 Option 3 is easy to read, but it lies. An empty discount code and a missing discount code are not the same thing. Later, a report or a price rule will treat them the same and give a wrong result.
 
-## The senior decision and why
+## My decision and why
 
-Use Option 2. Turn on nullable reference types in every project. Mark what can be null with `?`. Mark what must exist without `?`. Let the compiler catch the mistake before the user does. A senior does not trust memory. A senior trusts the compiler, tests, and clear types. Nullable types are not extra work. They are a record of your intent. When another developer reads `string? discountCode`, they know at once that this value can be missing.
+Use Option 2. Turn on nullable reference types in every project. Mark what can be null with `?`. Mark what must exist without `?`. Let the compiler catch the mistake before the user does. I do not trust memory. I trust the compiler, tests, and clear types. Nullable types are not extra work. They are a record of your intent. When another developer reads `string? discountCode`, they know at once that this value can be missing.
 
 ## Code
 
@@ -87,9 +87,9 @@ A database column can be null even when your code says it cannot. A client can s
 
 Start from the stack trace. Find the line that threw. Ask one question: where did this null come from? Check the source: the request body, the database row, or the method that returned it. Add a temporary log before the crash line that prints whether the value is null and where it came from. Do not just add a `?.` and move on. That hides the bug. Fix the source if the value should never be null. Add a guard or a default only if null is a valid case. After the fix, write a test with a null input so the bug cannot return quietly.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
-A senior looks for three things. First, are nullable annotations honest? A `string` that can really be null is a lie. Second, is there a `!` without a comment that explains why it is safe? That is a red flag. Third, does the code fail fast on bad input, or does it pass null deep into the system where the crash is hard to trace? A senior also checks that defaults make sense. `"NONE"` is clear. An empty string would not be.
+I look for three things. First, are nullable annotations honest? A `string` that can really be null is a lie. Second, is there a `!` without a comment that explains why it is safe? That is a red flag. Third, does the code fail fast on bad input, or does it pass null deep into the system where the crash is hard to trace? I also check that defaults make sense. `"NONE"` is clear. An empty string would not be.
 
 ## Common mistakes
 

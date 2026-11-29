@@ -20,9 +20,9 @@ Use gRPC when two services you own talk to each other a lot, and speed and a str
 
 gRPC needs HTTP/2 and a `.proto` file both sides agree on. Changing the contract is a real event: old clients break if you remove a field. You must version fields carefully, never reuse a field number.
 
-## The senior decision and why
+## My decision and why
 
-A senior picks gRPC for internal service-to-service calls and REST for everything public. The `.proto` file is the contract, and it is shared like a real API document. A senior keeps messages small and flat, adds deadlines to every call, and never lets one slow service block the whole request. If the pricing service is down, the shop should fail fast with a clear error, not hang for 30 seconds.
+I pick gRPC for internal service-to-service calls and REST for everything public. The `.proto` file is the contract, and it is shared like a real API document. I keep messages small and flat, add deadlines to every call, and never let one slow service block the whole request. If the pricing service is down, the shop should fail fast with a clear error, not hang for 30 seconds.
 
 ## Code
 
@@ -77,7 +77,7 @@ var reply = await client.GetPriceAsync(new PriceRequest { ProductId = "abc" });
 
 First, check the status code. gRPC errors carry codes like `Unavailable`, `DeadlineExceeded`, and `NotFound` — read the code, not just the message. If the call never reaches the server, check the address, the port, and TLS. If it works locally but not in production, suspect HTTP/2 on the load balancer. Turn on gRPC logging and look at the first error, not the last retry. Test with `grpcurl` when you need to call the service by hand.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
 - Is there a deadline on the call? No deadline means a hang is possible.
 - Is the `.proto` change backward compatible? A removed or renumbered field is a breaking change.

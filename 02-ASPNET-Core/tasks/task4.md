@@ -25,7 +25,7 @@ Make one app read different settings in development and production, without chan
 - [ ] The API key value never appears in a log or a response.
 - [ ] You can explain why `appsettings.Production.json` wins over `appsettings.json`.
 
-## Senior Review Checklist
+## My Review Checklist
 
 - [ ] Is any secret in Git? Search the files for the key value.
 - [ ] Are settings read through the options pattern, not magic strings everywhere?

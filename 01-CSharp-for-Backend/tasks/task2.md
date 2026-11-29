@@ -35,7 +35,7 @@ A console app with an `Order` record and a list that stores every version.
 - [ ] Two records with the same values are equal with `==`.
 - [ ] The history list has three versions, in order.
 
-## Senior review checklist
+## My review checklist
 
 - [ ] Is this data or changing state? If it is data, a record is the right choice.
 - [ ] Is there a mutable collection inside the record? If yes, replace it with a read-only list.

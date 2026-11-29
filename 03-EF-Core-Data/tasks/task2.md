@@ -24,7 +24,7 @@ Set up EF Core with SQLite in a small console project, and make two schema chang
 - [ ] The rollback removed the `Stock` column, and re-applying brought it back.
 - [ ] You can explain, in one sentence each, what each migration does.
 
-## Senior Review Checklist
+## My Review Checklist
 
 - [ ] Was every migration file read before it was applied?
 - [ ] Does each migration do only one thing?

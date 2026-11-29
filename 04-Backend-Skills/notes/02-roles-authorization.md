@@ -20,7 +20,7 @@ This is a common production bug. The team checks "is the user logged in?" and fo
 
 Inline checks are simple, but they repeat and they are easy to miss. Attributes are clean and central, but a simple role is not enough for complex rules. Policies are powerful, but they need more code and more tests.
 
-## The senior decision and why
+## My decision and why
 
 Use roles with `RequireAuthorization` on Minimal API endpoints, and use a policy when the rule is about ownership. Admin can create, update, and delete products. User can read products and create their own order. No one can edit another user's order.
 
@@ -99,13 +99,13 @@ Check the token claims first. Decode the token and look at the `role` claim. If 
 
 Check the policy name. Log denials without logging the token.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
-A senior would open the endpoint list and ask for each one: who can call this? Is the answer in code? Is there a test for a User trying an Admin action? Is there a test for a User trying to read another user's order?
+I would open the endpoint list and ask for each one: who can call this? Is the answer in code? Is there a test for a User trying an Admin action? Is there a test for a User trying to read another user's order?
 
-A senior would check that no endpoint trusts a `userId` from the request body. The id must come from the token. A senior would also check that the admin check is not only in the front-end. Front-end checks are for user experience. Server checks are for security.
+I would check that no endpoint trusts a `userId` from the request body. The id must come from the token. I would also check that the admin check is not only in the front-end. Front-end checks are for user experience. Server checks are for security.
 
-A senior would reject a PR that adds a new endpoint with no authorization, or that uses a role string in ten places with no constant.
+I would reject a PR that adds a new endpoint with no authorization, or that uses a role string in ten places with no constant.
 
 ## Common mistakes
 

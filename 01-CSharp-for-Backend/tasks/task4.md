@@ -34,7 +34,7 @@ A console app with two fake slow calls and a timer.
 - [ ] Cancellation is caught as `OperationCanceledException`, not as a crash.
 - [ ] No `async void`, no `.Result`, no `.Wait()` anywhere.
 
-## Senior review checklist
+## My review checklist
 
 - [ ] Is every I/O method async, all the way up to the caller?
 - [ ] Is there a `.Result` or `.Wait()`? If yes, replace it with `await`.

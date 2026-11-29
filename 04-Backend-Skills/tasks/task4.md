@@ -28,7 +28,7 @@ Make order creation fast. `POST /orders` returns at once. The confirmation email
 - [ ] The job carries only an id and an email, not a huge object.
 - [ ] The worker stops cleanly when the app stops (uses the cancellation token).
 
-## Senior Review Checklist
+## My Review Checklist
 
 - [ ] What happens if the app restarts before the job runs? Is that acceptable here?
 - [ ] Is the job safe to run twice? What if the retry sends two emails?

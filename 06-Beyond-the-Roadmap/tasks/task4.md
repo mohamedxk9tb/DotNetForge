@@ -29,7 +29,7 @@ Deploy a small shop API to Azure App Service with a real database, using a stagi
 - [ ] The swap-back rollback works and the old version comes back.
 - [ ] A budget alert is set on the resource group.
 
-## Senior review checklist
+## My review checklist
 
 - [ ] Are secrets out of the code? Search the diff for connection strings and keys.
 - [ ] Does the app fail fast on a missing setting?

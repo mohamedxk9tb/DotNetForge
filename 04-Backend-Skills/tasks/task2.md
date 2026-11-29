@@ -32,7 +32,7 @@ Protect a product API by role. Admin can create and delete products. User can on
 - [ ] No endpoint trusts a `userId` from the body or query string. The id comes from the token.
 - [ ] Role names are used consistently. No `"admin"` vs `"Admin"` mix.
 
-## Senior Review Checklist
+## My Review Checklist
 
 - [ ] Is every endpoint protected, or is there an open endpoint by mistake?
 - [ ] Is the role check before the handler code, not only inside it?

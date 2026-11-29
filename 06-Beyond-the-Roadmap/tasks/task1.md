@@ -28,7 +28,7 @@ Add live order status to a small shop API with SignalR. When an order ships, the
 - [ ] After a reconnect, the page shows the current status, not stale data.
 - [ ] `dotnet build` succeeds.
 
-## Senior review checklist
+## My review checklist
 
 - [ ] Is the hub thin? Business rules belong in a service, not in the hub.
 - [ ] Are messages sent to a group, not to everyone?

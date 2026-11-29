@@ -22,7 +22,7 @@ Fixed window is simple, but it allows bursts at the boundary. Sliding window is 
 
 For login, a strict limit is best: 5 tries per minute per IP. For a public read endpoint, 100 per minute is fine. Different endpoints need different limits.
 
-## The senior decision and why
+## My decision and why
 
 Use the built-in rate limiter in ASP.NET Core 8. Use a fixed window for login: 5 requests per minute per IP. Use a looser fixed window for general API calls: 100 requests per minute per IP. Return `429` with a `Retry-After` header when the limit is hit.
 
@@ -107,13 +107,13 @@ Check the headers. Look for `Retry-After`. It tells you how many seconds to wait
 Check the IP. Behind a proxy, you must configure forwarded headers, or every user will look like the proxy IP.
 Log `429` responses. A sudden rise in `429` is a signal: either an attack, or a bug in your own client.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
-A senior would ask: what is the limit, and why that number? Which endpoints are strict, and which are loose? Is the key IP or user id? What happens behind a proxy? Is there a test that sends 6 requests and expects a `429`?
+I would ask: what is the limit, and why that number? Which endpoints are strict, and which are loose? Is the key IP or user id? What happens behind a proxy? Is there a test that sends 6 requests and expects a `429`?
 
-A senior would check that login, password reset, and register are all limited. A senior would also check that the limit does not break a normal user flow, such as a user who logs in twice by mistake.
+I would check that login, password reset, and register are all limited. I would also check that the limit does not break a normal user flow, such as a user who logs in twice by mistake.
 
-A senior would reject a PR that adds a rate limiter with no test, or that uses one global limit for every endpoint, or that returns `429` with no `Retry-After` and no log.
+I would reject a PR that adds a rate limiter with no test, or that uses one global limit for every endpoint, or that returns `429` with no `Retry-After` and no log.
 
 ## Common mistakes
 

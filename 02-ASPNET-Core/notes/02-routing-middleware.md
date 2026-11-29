@@ -20,7 +20,7 @@ Custom middleware affects every request. That is powerful and dangerous. A slow 
 
 The default pipeline is simple and tested. Custom middleware gives control. More control means more ways to break the app.
 
-## The senior decision and why
+## My decision and why
 
 Use the default pipeline first. Add custom middleware only when you have a clear reason, like a request ID or a timing log. Keep each middleware small and focused on one job. Put it in the right place in the order. Auth must run before the endpoint. Error handling must run early so it catches errors from later steps.
 
@@ -68,9 +68,9 @@ First, you forget `await next(context)`. The request hangs or returns an empty r
 
 Add a log line at the start and end of each middleware. Send one request and read the logs in order. The last log line before the failure tells you which step broke. Check the `X-Request-Id` header in the response to match a request with its logs. Use `curl -v` to see status, headers, and body together. If the response is empty, the pipeline stopped early: some middleware did not call `next`. Comment out your custom middleware one by one and test again. When the request works, the last middleware you removed is the suspect. Also check `context.Response.HasStarted` before you try to change headers or status in a later step.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
-A senior checks the order first. Is error handling early? Is auth before the endpoints? Does every middleware call `next`? Is the middleware small, with one job? Does it avoid slow work like database calls? Is there a test that sends a request through the full pipeline?
+I check the order first. Is error handling early? Is auth before the endpoints? Does every middleware call `next`? Is the middleware small, with one job? Does it avoid slow work like database calls? Is there a test that sends a request through the full pipeline?
 
 ## Common mistakes
 

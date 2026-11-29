@@ -24,11 +24,11 @@ CQRS Lite adds more files: a Command, a Handler, a Query, a Handler. For a tiny 
 
 Full CQRS is much heavier: two databases, sync code, and eventual consistency. Do not use it until the read load proves you need it. CQRS does not fix a bad database design or missing indexes.
 
-## The senior decision and why
+## My decision and why
 
-A senior picks Option B for a growing product, and Option A for a small one. The split is cheap and the benefit is real. The write side keeps the rules. The read side is free to be fast and simple. A dashboard change cannot break order creation, because they do not share a handler.
+I pick Option B for a growing product, and Option A for a small one. The split is cheap and the benefit is real. The write side keeps the rules. The read side is free to be fast and simple. A dashboard change cannot break order creation, because they do not share a handler.
 
-The senior does NOT pick Full CQRS by default. Separate databases cost a lot to run. Split the code first; split the database only when the numbers force you to.
+I do NOT pick Full CQRS by default. Separate databases cost a lot to run. Split the code first; split the database only when the numbers force you to.
 
 ## Code
 
@@ -95,7 +95,7 @@ public sealed class GetOrderByIdHandler(List<OrderDetailsDto> store)
 
 Ask first: is this a read bug or a write bug? If data is wrong after creation, debug the Command handler. If data is right in the database but wrong on screen, debug the Query handler: run the query by hand and check the mapping. If a GET is slow, check the SQL and indexes in the Query handler. Log the handler name, Id, and time taken.
 
-## How a senior would review this in a PR
+## How I review this in a PR
 
 - Does any Query handler change data? Reject it. Queries are read-only.
 - Does any Command handler return a big read model? Ask for a small result, usually just the Id.

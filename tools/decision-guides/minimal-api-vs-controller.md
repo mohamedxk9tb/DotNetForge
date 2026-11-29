@@ -55,7 +55,7 @@ public class TodosController : ControllerBase
 - More files, more ceremony for a tiny API.
 - Can hide logic behind attributes that new developers do not see.
 
-## The Senior Decision
+## My Decision
 
 1. **Start with Minimal APIs.** Learn the HTTP ideas first: routes, status codes, binding. That is Level 2.
 2. **Move to controllers when the API grows.** When one file has 20 endpoints and you cannot find anything, it is time.
