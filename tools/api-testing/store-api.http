@@ -1,0 +1,102 @@
+# Store API — REST Client requests
+# Level 3 project: 03-EF-Core-Data/projects/store-api
+# How to use: install the "REST Client" extension in VS Code,
+# then click "Send Request" above any request.
+# Change @baseUrl if your API runs on a different port.
+
+@baseUrl = http://localhost:5000
+
+### Health check
+GET {{baseUrl}}/health
+
+### Get all products
+GET {{baseUrl}}/products
+
+### Get products, page 2, 5 per page
+GET {{baseUrl}}/products?page=2&pageSize=5
+
+### Get products, filtered by max price
+GET {{baseUrl}}/products?maxPrice=100
+
+### Get products, search by name
+GET {{baseUrl}}/products?search=mouse
+
+### Get products, sorted by price (highest first)
+GET {{baseUrl}}/products?sort=price_desc
+
+### Get one product by id
+GET {{baseUrl}}/products/1
+
+### Get a product that does not exist (expect 404)
+GET {{baseUrl}}/products/9999
+
+### Create a product
+POST {{baseUrl}}/products
+Content-Type: application/json
+
+{
+  "name": "Mechanical Keyboard",
+  "price": 79.99,
+  "stock": 25,
+  "categoryId": 1
+}
+
+### Create a product with a bad price (expect 400)
+POST {{baseUrl}}/products
+Content-Type: application/json
+
+{
+  "name": "Broken Product",
+  "price": -5,
+  "stock": 10,
+  "categoryId": 1
+}
+
+### Update a product
+PUT {{baseUrl}}/products/1
+Content-Type: application/json
+
+{
+  "name": "Mechanical Keyboard Pro",
+  "price": 89.99,
+  "stock": 20,
+  "categoryId": 1
+}
+
+### Get all categories
+GET {{baseUrl}}/categories
+
+### Get one category with its products
+GET {{baseUrl}}/categories/1
+
+### Create an order (tests the transaction: order + stock change together)
+POST {{baseUrl}}/orders
+Content-Type: application/json
+
+{
+  "customerName": "Ali",
+  "items": [
+    { "productId": 1, "quantity": 2 },
+    { "productId": 2, "quantity": 1 }
+  ]
+}
+
+### Create an order with more stock than exists (expect 400 or 409)
+POST {{baseUrl}}/orders
+Content-Type: application/json
+
+{
+  "customerName": "Ali",
+  "items": [
+    { "productId": 1, "quantity": 9999 }
+  ]
+}
+
+### Get all orders
+GET {{baseUrl}}/orders
+
+### Get one order by id
+GET {{baseUrl}}/orders/1
+
+### Delete a product (expect 204)
+DELETE {{baseUrl}}/products/1

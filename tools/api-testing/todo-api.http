@@ -1,0 +1,63 @@
+# Todo API — REST Client requests
+# Level 2 project: 02-ASPNET-Core/projects/todo-api
+# How to use: install the "REST Client" extension in VS Code,
+# then click "Send Request" above any request.
+# Change @baseUrl if your API runs on a different port.
+
+@baseUrl = http://localhost:5000
+
+### Health check
+GET {{baseUrl}}/health
+
+### Get all todos
+GET {{baseUrl}}/todos
+
+### Get all todos (only open ones)
+GET {{baseUrl}}/todos?done=false
+
+### Get one todo by id
+GET {{baseUrl}}/todos/1
+
+### Get a todo that does not exist (expect 404)
+GET {{baseUrl}}/todos/9999
+
+### Create a todo
+POST {{baseUrl}}/todos
+Content-Type: application/json
+
+{
+  "title": "Learn Minimal APIs",
+  "done": false
+}
+
+### Create a todo with a missing title (expect 400)
+POST {{baseUrl}}/todos
+Content-Type: application/json
+
+{
+  "done": false
+}
+
+### Update a todo (mark done)
+PUT {{baseUrl}}/todos/1
+Content-Type: application/json
+
+{
+  "title": "Learn Minimal APIs",
+  "done": true
+}
+
+### Update a todo that does not exist (expect 404)
+PUT {{baseUrl}}/todos/9999
+Content-Type: application/json
+
+{
+  "title": "Ghost task",
+  "done": true
+}
+
+### Delete a todo (expect 204)
+DELETE {{baseUrl}}/todos/1
+
+### Delete a todo that does not exist (expect 404)
+DELETE {{baseUrl}}/todos/9999

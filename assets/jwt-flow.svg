@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="420" viewBox="0 0 800 420" font-family="sans-serif">
+  <title>JWT Authentication Flow</title>
+  <rect width="800" height="420" fill="#ffffff"/>
+  <text x="400" y="34" text-anchor="middle" font-size="22" font-weight="bold" fill="#1a1a2e">JWT Authentication Flow</text>
+
+  <!-- actors -->
+  <rect x="30" y="90" width="150" height="70" rx="8" fill="#f5f5f5" stroke="#1a1a2e" stroke-width="2"/>
+  <text x="105" y="120" text-anchor="middle" font-size="15" font-weight="bold" fill="#1a1a2e">Client</text>
+  <text x="105" y="142" text-anchor="middle" font-size="12" fill="#555555">Browser / App</text>
+
+  <rect x="325" y="90" width="150" height="70" rx="8" fill="#fde8e8" stroke="#b91c1c" stroke-width="2"/>
+  <text x="400" y="120" text-anchor="middle" font-size="15" font-weight="bold" fill="#1a1a2e">API Server</text>
+  <text x="400" y="142" text-anchor="middle" font-size="12" fill="#555555">ASP.NET Core</text>
+
+  <rect x="620" y="90" width="150" height="70" rx="8" fill="#f5f5f5" stroke="#1a1a2e" stroke-width="2"/>
+  <text x="695" y="120" text-anchor="middle" font-size="15" font-weight="bold" fill="#1a1a2e">Database</text>
+  <text x="695" y="142" text-anchor="middle" font-size="12" fill="#555555">Users + Hashes</text>
+
+  <!-- step 1: login -->
+  <line x1="180" y1="125" x2="320" y2="125" stroke="#b91c1c" stroke-width="2"/>
+  <polygon points="320,120 320,130 330,125" fill="#b91c1c"/>
+  <text x="250" y="110" text-anchor="middle" font-size="12" fill="#b91c1c">1. POST /login</text>
+  <text x="250" y="145" text-anchor="middle" font-size="11" fill="#555555">email + password</text>
+
+  <!-- step 2: check -->
+  <line x1="475" y1="125" x2="615" y2="125" stroke="#b91c1c" stroke-width="2"/>
+  <polygon points="615,120 615,130 625,125" fill="#b91c1c"/>
+  <text x="545" y="110" text-anchor="middle" font-size="12" fill="#b91c1c">2. Check hash</text>
+
+  <!-- step 3: token back -->
+  <line x1="320" y1="185" x2="180" y2="185" stroke="#1a1a2e" stroke-width="2"/>
+  <polygon points="180,180 180,190 170,185" fill="#1a1a2e"/>
+  <text x="250" y="175" text-anchor="middle" font-size="12" fill="#1a1a2e">3. Token back</text>
+  <text x="250" y="205" text-anchor="middle" font-size="11" fill="#555555">header.payload.signature</text>
+
+  <!-- step 4: protected request -->
+  <line x1="180" y1="245" x2="320" y2="245" stroke="#b91c1c" stroke-width="2"/>
+  <polygon points="320,240 320,250 330,245" fill="#b91c1c"/>
+  <text x="250" y="232" text-anchor="middle" font-size="12" fill="#b91c1c">4. GET /me</text>
+  <text x="250" y="262" text-anchor="middle" font-size="11" fill="#555555">Authorization: Bearer token</text>
+
+  <!-- step 5: verify + data -->
+  <rect x="325" y="290" width="150" height="60" rx="8" fill="#e8f5e9" stroke="#1a1a2e" stroke-width="2"/>
+  <text x="400" y="315" text-anchor="middle" font-size="13" font-weight="bold" fill="#1a1a2e">5. Verify signature</text>
+  <text x="400" y="336" text-anchor="middle" font-size="12" fill="#555555">Good? Return data.</text>
+  <text x="400" y="382" text-anchor="middle" font-size="14" fill="#1a1a2e">No database check per request — the signature is the trust.</text>
+  <text x="400" y="404" text-anchor="middle" font-size="13" fill="#b91c1c">Token lives 15 minutes. Never put secrets in it.</text>
+</svg>

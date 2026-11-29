@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400" viewBox="0 0 800 400" font-family="sans-serif">
+  <title>Docker Deployment</title>
+  <rect width="800" height="400" fill="#ffffff"/>
+  <text x="400" y="34" text-anchor="middle" font-size="22" font-weight="bold" fill="#1a1a2e">From Code to Docker Deployment</text>
+
+  <!-- boxes -->
+  <rect x="30" y="100" width="150" height="70" rx="8" fill="#f5f5f5" stroke="#1a1a2e" stroke-width="2"/>
+  <text x="105" y="128" text-anchor="middle" font-size="15" font-weight="bold" fill="#1a1a2e">Your Code</text>
+  <text x="105" y="150" text-anchor="middle" font-size="12" fill="#555555">C# + Dockerfile</text>
+
+  <rect x="230" y="100" width="150" height="70" rx="8" fill="#f5f5f5" stroke="#1a1a2e" stroke-width="2"/>
+  <text x="305" y="128" text-anchor="middle" font-size="15" font-weight="bold" fill="#1a1a2e">Build Image</text>
+  <text x="305" y="150" text-anchor="middle" font-size="12" fill="#555555">docker build</text>
+
+  <rect x="430" y="100" width="150" height="70" rx="8" fill="#fde8e8" stroke="#b91c1c" stroke-width="2"/>
+  <text x="505" y="128" text-anchor="middle" font-size="15" font-weight="bold" fill="#1a1a2e">Image Registry</text>
+  <text x="505" y="150" text-anchor="middle" font-size="12" fill="#555555">Docker Hub / ACR</text>
+
+  <rect x="620" y="100" width="150" height="70" rx="8" fill="#f5f5f5" stroke="#1a1a2e" stroke-width="2"/>
+  <text x="695" y="128" text-anchor="middle" font-size="15" font-weight="bold" fill="#1a1a2e">Run</text>
+  <text x="695" y="150" text-anchor="middle" font-size="12" fill="#555555">docker compose up</text>
+
+  <!-- arrows -->
+  <g stroke="#b91c1c" stroke-width="2" fill="#b91c1c">
+    <line x1="180" y1="135" x2="225" y2="135" stroke="#b91c1c"/>
+    <polygon points="225,130 225,140 235,135"/>
+    <line x1="380" y1="135" x2="425" y2="135" stroke="#b91c1c"/>
+    <polygon points="425,130 425,140 435,135"/>
+    <line x1="580" y1="135" x2="615" y2="135" stroke="#b91c1c"/>
+    <polygon points="615,130 615,140 625,135"/>
+  </g>
+
+  <!-- server boxes -->
+  <rect x="80" y="230" width="200" height="80" rx="8" fill="#f5f5f5" stroke="#1a1a2e" stroke-width="2"/>
+  <text x="180" y="260" text-anchor="middle" font-size="15" font-weight="bold" fill="#1a1a2e">API Container</text>
+  <text x="180" y="284" text-anchor="middle" font-size="12" fill="#555555">.NET 8 app, port 8080</text>
+
+  <rect x="300" y="230" width="200" height="80" rx="8" fill="#f5f5f5" stroke="#1a1a2e" stroke-width="2"/>
+  <text x="400" y="260" text-anchor="middle" font-size="15" font-weight="bold" fill="#1a1a2e">SQL Server</text>
+  <text x="400" y="284" text-anchor="middle" font-size="12" fill="#555555">Container, port 1433</text>
+
+  <rect x="520" y="230" width="200" height="80" rx="8" fill="#f5f5f5" stroke="#1a1a2e" stroke-width="2"/>
+  <text x="620" y="260" text-anchor="middle" font-size="15" font-weight="bold" fill="#1a1a2e">Redis</text>
+  <text x="620" y="284" text-anchor="middle" font-size="12" fill="#555555">Container, port 6379</text>
+
+  <line x1="695" y1="170" x2="695" y2="225" stroke="#b91c1c" stroke-width="2"/>
+  <polygon points="690,225 700,225 695,235" fill="#b91c1c"/>
+
+  <text x="400" y="352" text-anchor="middle" font-size="14" font-weight="bold" fill="#1a1a2e">Same image on your laptop and on the server. Same result.</text>
+  <text x="400" y="376" text-anchor="middle" font-size="13" fill="#555555">Data lives in volumes. Secrets live in environment variables — never in the image.</text>
+</svg>

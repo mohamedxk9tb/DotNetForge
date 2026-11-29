@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400" viewBox="0 0 800 400" font-family="sans-serif">
+  <title>Dependency Injection Lifetimes - animated</title>
+  <rect width="800" height="400" fill="#ffffff"/>
+  <text x="400" y="34" text-anchor="middle" font-size="22" font-weight="bold" fill="#1a1a2e">DI Lifetimes</text>
+  <text x="400" y="58" text-anchor="middle" font-size="13" fill="#6b7280">How long does one service instance live?</text>
+  <g text-anchor="middle" font-size="15" font-weight="bold" fill="#1a1a2e">
+    <text x="133" y="100" fill="#b91c1c">Singleton</text>
+    <text x="400" y="100">Scoped</text>
+    <text x="666" y="100" fill="#6b7280">Transient</text>
+  </g>
+  <g font-size="13" fill="#1a1a2e" text-anchor="middle">
+    <rect x="33" y="120" width="200" height="90" rx="8" fill="#fde8e8" stroke="#b91c1c" stroke-width="2"/>
+    <text x="133" y="150" font-weight="bold">1 box, shared</text>
+    <text x="133" y="172" fill="#6b7280">Request 1 and 2</text>
+    <text x="133" y="192" fill="#6b7280">use the same box</text>
+    <rect x="300" y="120" width="200" height="90" rx="8" fill="#f5f5f5" stroke="#1a1a2e" stroke-width="2"/>
+    <text x="400" y="150" font-weight="bold">1 box per request</text>
+    <text x="400" y="172" fill="#6b7280">Request 1 gets box A,</text>
+    <text x="400" y="192" fill="#6b7280">Request 2 gets box B</text>
+    <rect x="566" y="120" width="200" height="90" rx="8" fill="#f5f5f5" stroke="#6b7280" stroke-width="2"/>
+    <text x="666" y="150" font-weight="bold">New box every time</text>
+    <text x="666" y="172" fill="#6b7280">Every injection</text>
+    <text x="666" y="192" fill="#6b7280">creates a fresh box</text>
+  </g>
+  <g font-size="12" fill="#6b7280" text-anchor="middle">
+    <text x="133" y="250">Request 1</text><text x="133" y="285">Request 2</text>
+    <text x="400" y="250">Request 1</text><text x="400" y="285">Request 2</text>
+    <text x="666" y="250">Use 1</text><text x="666" y="285">Use 2</text>
+  </g>
+  <circle r="7" fill="#b91c1c"><animateMotion dur="3s" repeatCount="indefinite" path="M80,250 L180,250 L80,285 L180,285 L80,250"/></circle>
+  <circle r="7" fill="#1a1a2e"><animateMotion dur="3s" repeatCount="indefinite" path="M350,250 L450,250"/></circle>
+  <circle r="7" fill="#1a1a2e"><animateMotion dur="3s" begin="1.5s" repeatCount="indefinite" path="M350,285 L450,285"/></circle>
+  <circle r="6" fill="#6b7280"><animate attributeName="opacity" values="0;1;1;0" dur="1.5s" repeatCount="indefinite"/><animateMotion dur="1.5s" repeatCount="indefinite" path="M620,250 L710,250"/></circle>
+  <circle r="6" fill="#6b7280"><animate attributeName="opacity" values="0;1;1;0" dur="1.5s" begin="0.75s" repeatCount="indefinite"/><animateMotion dur="1.5s" begin="0.75s" repeatCount="indefinite" path="M620,285 L710,285"/></circle>
+  <text x="400" y="340" text-anchor="middle" font-size="14" fill="#1a1a2e">Singleton: one for the whole app. Scoped: one per request. Transient: new every time.</text>
+  <text x="400" y="372" text-anchor="middle" font-size="12" fill="#6b7280">Level 2 - ASP.NET Core</text>
+</svg>

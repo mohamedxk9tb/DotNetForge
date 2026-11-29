@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400" viewBox="0 0 800 400" font-family="sans-serif">
+  <title>Caching Flow</title>
+  <rect width="800" height="400" fill="#ffffff"/>
+  <text x="400" y="34" text-anchor="middle" font-size="22" font-weight="bold" fill="#1a1a2e">Caching Flow</text>
+
+  <!-- boxes -->
+  <rect x="30" y="90" width="150" height="70" rx="8" fill="#f5f5f5" stroke="#1a1a2e" stroke-width="2"/>
+  <text x="105" y="120" text-anchor="middle" font-size="15" font-weight="bold" fill="#1a1a2e">Client</text>
+  <text x="105" y="142" text-anchor="middle" font-size="12" fill="#555555">Request</text>
+
+  <rect x="300" y="90" width="150" height="70" rx="8" fill="#fde8e8" stroke="#b91c1c" stroke-width="2"/>
+  <text x="375" y="120" text-anchor="middle" font-size="15" font-weight="bold" fill="#1a1a2e">Cache</text>
+  <text x="375" y="142" text-anchor="middle" font-size="12" fill="#555555">Redis / Memory</text>
+
+  <rect x="590" y="90" width="150" height="70" rx="8" fill="#f5f5f5" stroke="#1a1a2e" stroke-width="2"/>
+  <text x="665" y="120" text-anchor="middle" font-size="15" font-weight="bold" fill="#1a1a2e">Database</text>
+  <text x="665" y="142" text-anchor="middle" font-size="12" fill="#555555">Source of Truth</text>
+
+  <!-- read path -->
+  <line x1="180" y1="110" x2="295" y2="110" stroke="#b91c1c" stroke-width="2"/>
+  <polygon points="295,105 295,115 305,110" fill="#b91c1c"/>
+  <text x="240" y="98" text-anchor="middle" font-size="12" fill="#b91c1c">1. Check cache</text>
+
+  <line x1="450" y1="110" x2="585" y2="110" stroke="#1a1a2e" stroke-width="2"/>
+  <polygon points="585,105 585,115 595,110" fill="#1a1a2e"/>
+  <text x="520" y="98" text-anchor="middle" font-size="12" fill="#1a1a2e">2. MISS? Read DB</text>
+
+  <line x1="585" y1="145" x2="450" y2="145" stroke="#1a1a2e" stroke-width="2"/>
+  <polygon points="450,140 450,150 440,145" fill="#1a1a2e"/>
+  <text x="520" y="168" text-anchor="middle" font-size="12" fill="#1a1a2e">3. Save a copy</text>
+
+  <!-- HIT path -->
+  <rect x="300" y="200" width="150" height="60" rx="8" fill="#e8f5e9" stroke="#1a1a2e" stroke-width="2"/>
+  <text x="375" y="226" text-anchor="middle" font-size="14" font-weight="bold" fill="#1a1a2e">HIT?</text>
+  <text x="375" y="248" text-anchor="middle" font-size="12" fill="#555555">Return the copy. Fast.</text>
+
+  <!-- write path -->
+  <rect x="30" y="290" width="330" height="60" rx="8" fill="#f5f5f5" stroke="#1a1a2e" stroke-width="2"/>
+  <text x="195" y="315" text-anchor="middle" font-size="14" font-weight="bold" fill="#1a1a2e">WRITE: Save to DB first</text>
+  <text x="195" y="337" text-anchor="middle" font-size="12" fill="#555555">Then delete the old copy from cache</text>
+
+  <rect x="440" y="290" width="330" height="60" rx="8" fill="#fde8e8" stroke="#b91c1c" stroke-width="2"/>
+  <text x="605" y="315" text-anchor="middle" font-size="14" font-weight="bold" fill="#b91c1c">If the cache dies, the app still works</text>
+  <text x="605" y="337" text-anchor="middle" font-size="12" fill="#555555">Slower — but working. Cache is not storage.</text>
+
+  <text x="400" y="382" text-anchor="middle" font-size="13" fill="#1a1a2e">Every cache entry needs a TTL. Every write must invalidate.</text>
+</svg>

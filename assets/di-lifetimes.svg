@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="380" viewBox="0 0 800 380" font-family="sans-serif">
+  <title>Dependency Injection Lifetimes</title>
+  <rect width="800" height="380" fill="#ffffff"/>
+  <text x="400" y="34" text-anchor="middle" font-size="22" font-weight="bold" fill="#1a1a2e">Dependency Injection Lifetimes</text>
+  <text x="400" y="58" text-anchor="middle" font-size="13" fill="#555555">How long does one object live? Three answers.</text>
+
+  <!-- Transient -->
+  <rect x="30" y="90" width="230" height="200" rx="8" fill="#f5f5f5" stroke="#1a1a2e" stroke-width="2"/>
+  <text x="145" y="122" text-anchor="middle" font-size="17" font-weight="bold" fill="#b91c1c">Transient</text>
+  <text x="145" y="152" text-anchor="middle" font-size="13" fill="#1a1a2e">New object every</text>
+  <text x="145" y="172" text-anchor="middle" font-size="13" fill="#1a1a2e">time it is asked for</text>
+  <text x="145" y="208" text-anchor="middle" font-size="13" fill="#555555">Light, stateless</text>
+  <text x="145" y="228" text-anchor="middle" font-size="13" fill="#555555">services</text>
+  <text x="145" y="262" text-anchor="middle" font-size="12" fill="#555555">AddTransient</text>
+
+  <!-- Scoped -->
+  <rect x="285" y="90" width="230" height="200" rx="8" fill="#fde8e8" stroke="#b91c1c" stroke-width="2"/>
+  <text x="400" y="122" text-anchor="middle" font-size="17" font-weight="bold" fill="#b91c1c">Scoped</text>
+  <text x="400" y="152" text-anchor="middle" font-size="13" fill="#1a1a2e">One object per</text>
+  <text x="400" y="172" text-anchor="middle" font-size="13" fill="#1a1a2e">HTTP request</text>
+  <text x="400" y="208" text-anchor="middle" font-size="13" fill="#555555">DbContext lives</text>
+  <text x="400" y="228" text-anchor="middle" font-size="13" fill="#555555">here — default</text>
+  <text x="400" y="262" text-anchor="middle" font-size="12" fill="#555555">AddScoped</text>
+
+  <!-- Singleton -->
+  <rect x="540" y="90" width="230" height="200" rx="8" fill="#f5f5f5" stroke="#1a1a2e" stroke-width="2"/>
+  <text x="655" y="122" text-anchor="middle" font-size="17" font-weight="bold" fill="#b91c1c">Singleton</text>
+  <text x="655" y="152" text-anchor="middle" font-size="13" fill="#1a1a2e">One object for the</text>
+  <text x="655" y="172" text-anchor="middle" font-size="13" fill="#1a1a2e">whole app lifetime</text>
+  <text x="655" y="208" text-anchor="middle" font-size="13" fill="#555555">Config, cache</text>
+  <text x="655" y="228" text-anchor="middle" font-size="13" fill="#555555">Must be thread-safe</text>
+  <text x="655" y="262" text-anchor="middle" font-size="12" fill="#555555">AddSingleton</text>
+
+  <text x="400" y="330" text-anchor="middle" font-size="14" font-weight="bold" fill="#1a1a2e">Rule: a long-lived service must never hold a short-lived one.</text>
+  <text x="400" y="354" text-anchor="middle" font-size="13" fill="#555555">A Singleton must never depend on a Scoped service.</text>
+</svg>

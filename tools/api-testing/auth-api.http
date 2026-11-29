@@ -1,0 +1,114 @@
+# Auth API — REST Client requests
+# Level 4 project: 04-Backend-Skills/projects/auth-store-api
+# How to use: install the "REST Client" extension in VS Code,
+# then click "Send Request" above any request.
+# Change @baseUrl if your API runs on a different port.
+#
+# Flow: 1) Register or login to get a token.
+#       2) REST Client saves it into @token automatically.
+#       3) Use the protected requests with that token.
+
+@baseUrl = http://localhost:5000
+@token = {{login.response.body.token}}
+
+### Health check (no login needed)
+GET {{baseUrl}}/health
+
+### Register a new customer
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "ali@example.com",
+  "password": "Str0ng-Password!",
+  "name": "Ali"
+}
+
+### Register with a weak password (expect 400)
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "weak@example.com",
+  "password": "123",
+  "name": "Weak"
+}
+
+### Login as customer
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "ali@example.com",
+  "password": "Str0ng-Password!"
+}
+
+### Login with a wrong password (expect 401)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "ali@example.com",
+  "password": "wrong-password"
+}
+
+### Login as admin (seeded demo user — see the project README)
+# @name adminLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@store.com",
+  "password": "Admin123!"
+}
+
+### Get my profile (protected — needs a customer token)
+GET {{baseUrl}}/me
+Authorization: Bearer {{token}}
+
+### Get my profile without a token (expect 401)
+GET {{baseUrl}}/me
+
+### Get my profile with a bad token (expect 401)
+GET {{baseUrl}}/me
+Authorization: Bearer this-is-not-a-real-token
+
+### List products (protected — any logged-in user)
+GET {{baseUrl}}/products
+Authorization: Bearer {{token}}
+
+### Create a product as a CUSTOMER (expect 403 — customers cannot do this)
+POST {{baseUrl}}/products
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "New Product",
+  "price": 49.99,
+  "stock": 10
+}
+
+### Create a product as an ADMIN (use the admin token first)
+# Run "Login as admin" above, then replace {{token}} with {{adminLogin.response.body.token}}
+POST {{baseUrl}}/products
+Authorization: Bearer {{adminLogin.response.body.token}}
+Content-Type: application/json
+
+{
+  "name": "New Product",
+  "price": 49.99,
+  "stock": 10
+}
+
+### List users as ADMIN only (expect 403 with a customer token)
+GET {{baseUrl}}/admin/users
+Authorization: Bearer {{adminLogin.response.body.token}}
+
+### Refresh the token (if the API supports refresh tokens)
+POST {{baseUrl}}/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "paste-refresh-token-here"
+}

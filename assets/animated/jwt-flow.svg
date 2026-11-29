@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="380" viewBox="0 0 800 380" font-family="sans-serif">
+  <title>JWT Flow - animated</title>
+  <rect width="800" height="380" fill="#ffffff"/>
+  <text x="400" y="34" text-anchor="middle" font-size="22" font-weight="bold" fill="#1a1a2e">JWT Flow</text>
+  <text x="400" y="58" text-anchor="middle" font-size="13" fill="#6b7280">Login once, get a token, send it with every request.</text>
+  <g font-size="14" font-weight="bold" fill="#1a1a2e" text-anchor="middle">
+    <rect x="20" y="120" width="130" height="70" rx="8" fill="#f5f5f5" stroke="#1a1a2e" stroke-width="2"/>
+    <text x="85" y="150">1. Login</text><text x="85" y="172" font-size="12" font-weight="normal" fill="#6b7280">user + password</text>
+    <rect x="180" y="120" width="130" height="70" rx="8" fill="#fde8e8" stroke="#b91c1c" stroke-width="2"/>
+    <text x="245" y="150">2. Token issued</text><text x="245" y="172" font-size="12" font-weight="normal" fill="#6b7280">signed JWT</text>
+    <rect x="340" y="120" width="130" height="70" rx="8" fill="#f5f5f5" stroke="#1a1a2e" stroke-width="2"/>
+    <text x="405" y="150">3. Token sent</text><text x="405" y="172" font-size="12" font-weight="normal" fill="#6b7280">in the header</text>
+    <rect x="500" y="120" width="130" height="70" rx="8" fill="#fde8e8" stroke="#b91c1c" stroke-width="2"/>
+    <text x="565" y="150">4. Server checks</text><text x="565" y="172" font-size="12" font-weight="normal" fill="#6b7280">signature + expiry</text>
+    <rect x="660" y="120" width="120" height="70" rx="8" fill="#1a1a2e" stroke="#1a1a2e" stroke-width="2"/>
+    <text x="720" y="150" fill="#ffffff">5. OK 200</text><text x="720" y="172" font-size="12" font-weight="normal" fill="#ffffff">access granted</text>
+  </g>
+  <g stroke="#b91c1c" stroke-width="2" fill="#b91c1c">
+    <line x1="150" y1="155" x2="176" y2="155"/><polygon points="176,150 176,160 184,155"/>
+    <line x1="310" y1="155" x2="336" y2="155"/><polygon points="336,150 336,160 344,155"/>
+    <line x1="470" y1="155" x2="496" y2="155"/><polygon points="496,150 496,160 504,155"/>
+    <line x1="630" y1="155" x2="656" y2="155"/><polygon points="656,150 656,160 664,155"/>
+  </g>
+  <path d="M85,155 L720,155" fill="none" stroke="#b91c1c" stroke-width="1" stroke-dasharray="4 6" opacity="0.45"/>
+  <circle r="9" fill="#b91c1c" stroke="#ffffff" stroke-width="2">
+    <animateMotion dur="5s" repeatCount="indefinite" path="M85,155 L720,155 L85,155"/>
+  </circle>
+  <circle r="5" fill="#1a1a2e">
+    <animateMotion dur="5s" begin="0.6s" repeatCount="indefinite" path="M245,155 L405,155"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.8;1" dur="5s" repeatCount="indefinite"/>
+  </circle>
+  <text x="400" y="250" text-anchor="middle" font-size="14" fill="#1a1a2e">The server never stores the session - the token proves who you are.</text>
+  <text x="400" y="276" text-anchor="middle" font-size="14" fill="#b91c1c" font-weight="bold">Bad signature or expired token = 401 Unauthorized.</text>
+  <text x="400" y="330" text-anchor="middle" font-size="12" fill="#6b7280">Level 4 - Backend Skills</text>
+</svg>

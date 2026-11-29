@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="420" viewBox="0 0 800 420" font-family="sans-serif">
+  <title>Middleware Pipeline in ASP.NET Core</title>
+  <rect width="800" height="420" fill="#ffffff"/>
+  <text x="400" y="34" text-anchor="middle" font-size="22" font-weight="bold" fill="#1a1a2e">Middleware Pipeline</text>
+  <text x="400" y="58" text-anchor="middle" font-size="13" fill="#555555">Each request passes through every step, in order. Order matters.</text>
+
+  <!-- pipeline steps -->
+  <g font-size="15" font-weight="bold" fill="#1a1a2e">
+    <rect x="150" y="90" width="500" height="44" rx="8" fill="#fde8e8" stroke="#b91c1c" stroke-width="2"/>
+    <text x="400" y="118" text-anchor="middle">1. Exception Handling</text>
+    <rect x="150" y="146" width="500" height="44" rx="8" fill="#f5f5f5" stroke="#1a1a2e" stroke-width="2"/>
+    <text x="400" y="174" text-anchor="middle">2. HTTPS + Static Files</text>
+    <rect x="150" y="202" width="500" height="44" rx="8" fill="#f5f5f5" stroke="#1a1a2e" stroke-width="2"/>
+    <text x="400" y="230" text-anchor="middle">3. Routing</text>
+    <rect x="150" y="258" width="500" height="44" rx="8" fill="#fde8e8" stroke="#b91c1c" stroke-width="2"/>
+    <text x="400" y="286" text-anchor="middle">4. Authentication</text>
+    <rect x="150" y="314" width="500" height="44" rx="8" fill="#fde8e8" stroke="#b91c1c" stroke-width="2"/>
+    <text x="400" y="342" text-anchor="middle">5. Authorization</text>
+  </g>
+
+  <!-- arrows down -->
+  <g stroke="#b91c1c" stroke-width="2" fill="#b91c1c">
+    <line x1="400" y1="134" x2="400" y2="142" stroke="#b91c1c"/>
+    <polygon points="395,142 405,142 400,150"/>
+    <line x1="400" y1="190" x2="400" y2="198" stroke="#b91c1c"/>
+    <polygon points="395,198 405,198 400,206"/>
+    <line x1="400" y1="246" x2="400" y2="254" stroke="#b91c1c"/>
+    <polygon points="395,254 405,254 400,262"/>
+    <line x1="400" y1="302" x2="400" y2="310" stroke="#b91c1c"/>
+    <polygon points="395,310 405,310 400,318"/>
+  </g>
+
+  <rect x="150" y="370" width="500" height="34" rx="8" fill="#e8f5e9" stroke="#1a1a2e" stroke-width="2"/>
+  <text x="400" y="392" text-anchor="middle" font-size="14" font-weight="bold" fill="#1a1a2e">Endpoint runs last — then the response goes back up</text>
+</svg>

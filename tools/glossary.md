@@ -1,0 +1,103 @@
+# Glossary
+
+Every hard English term used in this repo, in alphabetical order. One line per term, in simple English. If a term is new to you, read its line here first, then go back to the note.
+
+- **Access token:** A short-lived token that proves who you are when you call a protected API.
+- **ACID:** Four rules for a safe database transaction: atomic, consistent, isolated, and durable.
+- **Async/await:** A way to write code that waits for slow work, like a database call, without blocking the thread.
+- **Authentication:** Checking who a user is, usually with a login or a token.
+- **Authorization:** Checking what a logged-in user is allowed to do.
+- **Background job:** Work that runs after the HTTP request ends, so the user does not wait for it.
+- **Backoff:** Waiting longer and longer between retries after each failure.
+- **Cache invalidation:** Removing or updating cached data when the real data changes, so users do not see old data.
+- **Cache stampede:** Many requests hit the database at once because a popular cached item expired at the same time.
+- **Caching:** Saving a result so the next request can reuse it instead of doing the work again.
+- **CDN:** A network of servers around the world that serves files, like images, from a server close to the user.
+- **Change tracking:** How EF Core watches your objects so it knows what changed and what to save.
+- **CI/CD:** Tools that build, test, and deploy your code by itself when you push a change.
+- **Claim:** One fact about a user stored in a token, like a user id or a role.
+- **Clean Architecture:** A way to organize code in layers so the business rules do not depend on the database or the web framework.
+- **Configuration:** Settings that change per environment, like connection strings, read from files or environment variables.
+- **Connection string:** A text value that tells your app how to reach a database, with its address, name, and login.
+- **Container:** A small, isolated box that runs your app with everything it needs, built from a Docker image.
+- **Controller:** A class in ASP.NET Core that handles HTTP requests for a group of related endpoints.
+- **CORS:** A browser rule that controls which websites are allowed to call your API from a web page.
+- **CQRS:** A pattern that splits reads and writes into separate models, so each side can be simple and fast.
+- **CRUD:** The four basic data actions: create, read, update, and delete.
+- **DbContext:** The EF Core class that connects your code to the database and tracks your entities.
+- **Dead-letter queue:** A place where failed jobs or messages go after too many retries, so you can look at them later.
+- **Deadlock:** Two database operations block each other forever because each one waits for a lock the other one holds.
+- **Dependency injection:** A way to give a class what it needs from the outside, instead of letting the class create it itself.
+- **Deployment:** Putting your app on a server so real users can reach it.
+- **Docker:** A tool that builds and runs containers for your app and its database.
+- **Domain:** The real business problem your app solves, like orders and products in a store.
+- **DTO:** A simple object used to move data in or out of an API, with only the fields the client needs.
+- **Eager loading:** Loading related data in the same query, so you do not hit the database again later.
+- **Endpoint:** One URL plus one HTTP method in your API, like `GET /api/products`.
+- **Entity:** A class that maps to one table in the database, like a product or an order.
+- **Environment variable:** A setting stored outside your code, different on each machine, like a secret or a connection string.
+- **Exception:** An error that stops normal code and jumps to a handler, like a catch block.
+- **Filtering:** Keeping only the rows that match a condition, like products under a price.
+- **FluentValidation:** A library that lets you write validation rules for your input in clean C# code.
+- **Foreign key:** A column that points to a row in another table, like an order pointing to its customer.
+- **Hangfire:** A library that runs background jobs in .NET, with retries and a dashboard.
+- **Health check:** A small endpoint that reports if your app and its database are alive and working.
+- **HTTP status code:** A number in the response that says what happened, like 200 for OK or 404 for not found.
+- **HTTPS:** HTTP with encryption, so no one can read or change the data in transit.
+- **Idempotency:** The rule that doing the same safe operation twice has the same result as doing it once.
+- **Index:** A database structure that makes lookups fast, like the index at the back of a book.
+- **Integration test:** A test that checks several real parts together, like your API plus a real database.
+- **JSON:** A simple text format for data sent between a client and an API.
+- **JWT:** A signed token that carries claims about a user, so an API can check who you are without a database call.
+- **Latency:** How long one request takes from start to finish.
+- **Lazy loading:** Loading related data only when you first use it, not when you load the main object.
+- **LINQ:** A C# way to filter, sort, and change lists and database queries with readable code.
+- **Logging:** Writing short records of what your app did, so you can find bugs later.
+- **Message queue:** A list of jobs or events that a worker reads one by one, so slow work does not block the API.
+- **Middleware:** A piece of code that runs on every request in order, like logging, auth, or error handling.
+- **Migration:** A file that describes a change to the database schema, like adding a table or a column.
+- **Minimal API:** A short way to define an API endpoint in ASP.NET Core without a controller class.
+- **Mock:** A fake object used in a test to stand in for a real service, like a database or an email sender.
+- **Model binding:** How ASP.NET Core turns request data, like JSON or a query string, into a C# object.
+- **N+1 problem:** A slow query bug where one query loads a list, then one extra query runs for each item in that list.
+- **Nullable:** A type that can hold no value, written with `?`, like `string?` or `int?`.
+- **Observability:** How well you can see what your app is doing in production, through logs, metrics, and traces.
+- **OpenTelemetry:** A standard way to collect traces, metrics, and logs from your app in one format.
+- **Options pattern:** A clean way to read settings from config into a typed C# class.
+- **ORM:** A tool that maps database tables to C# classes, so you write C# instead of raw SQL.
+- **Outbox pattern:** A safe way to save a database change and an event in the same transaction, so the event is never lost.
+- **Pagination:** Splitting a long list into small pages, so one request does not load the whole table.
+- **Password hash:** A one-way scrambled form of a password, so the real password is never stored.
+- **Poison message:** A job or message that always fails, so it must be moved aside instead of retried forever.
+- **Policy:** A named rule for authorization, like "only admins can delete a product".
+- **Primary key:** The column that gives each row in a table a unique id.
+- **Prometheus:** A tool that collects numbers, like request counts, from your app so you can watch them.
+- **Query:** A request for data from the database, like "give me all cheap products".
+- **Rate limiting:** A rule that caps how many requests one user can make in a time window.
+- **Record:** A short C# type for data that does not change, with value-based equality.
+- **Redis:** A fast in-memory store often used as a cache or for rate limiting.
+- **Refresh token:** A long-lived token used to get a new access token when the old one expires.
+- **Repository:** A class that hides database details behind simple methods, like `GetById` or `Add`.
+- **Retry:** Trying a failed operation again, usually with a limit and a backoff.
+- **Reverse proxy:** A server that sits in front of your app and forwards requests to it, like Nginx.
+- **Role:** A named group of permissions, like Admin or Customer, used to control who can do what.
+- **Rollback:** Undoing a failed deploy or a failed transaction, so the system goes back to the last good state.
+- **Routing:** How ASP.NET Core matches a URL to the right endpoint.
+- **Schema:** The shape of a database: its tables, columns, and relations.
+- **Scoped:** A service lifetime where one instance is shared for one HTTP request, then thrown away.
+- **Secret:** A private value, like a password or a key, that must never be in code or in Git.
+- **Secret manager:** A safe place to store secrets outside your code, like Azure Key Vault.
+- **Seed data:** Starter rows added to a database on first run, like default categories.
+- **Singleton:** A service lifetime where one instance is shared for the whole life of the app.
+- **Sorting:** Putting results in order, like price from low to high.
+- **SQL:** The language used to read and change data in a relational database.
+- **SQL Server:** Microsoft's relational database, used in this roadmap with Docker.
+- **Test pyramid:** A guide to testing: many fast unit tests, fewer integration tests, and very few slow end-to-end tests.
+- **Timeout:** A maximum wait time for an operation, after which it fails instead of hanging forever.
+- **Transaction:** A group of database changes that succeed together or fail together, never half done.
+- **Transient:** A service lifetime where a new instance is made every time the service is needed.
+- **Unit of work:** A pattern that groups several repository changes into one save, so they commit together.
+- **Unit test:** A small test that checks one piece of code alone, with no database or network.
+- **Validation:** Checking user input before you use it, like a missing name or a bad price.
+- **Value object:** A small object with no id, equal by its values, like a money amount or an address.
+- **Versioning:** A way to release a new version of your API without breaking old clients.
