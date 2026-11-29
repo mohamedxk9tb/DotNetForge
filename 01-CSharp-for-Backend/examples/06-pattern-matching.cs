@@ -1,0 +1,48 @@
+// Example 06 - Pattern Matching
+// Run with: dotnet run
+// A switch expression is a table of rules. Put specific arms before general ones.
+
+var orders = new[]
+{
+    new Order(1, 800m, "Paid", true),
+    new Order(2, 50m, "Cancelled", false),
+    new Order(3, 0m, "Created", false),
+    new Order(4, 60m, "Paid", true),
+    new Order(5, 40m, "Shipped", true),
+};
+
+foreach (var order in orders)
+{
+    Console.WriteLine(Describe(order));
+}
+
+Console.WriteLine(CheckValue(10));
+Console.WriteLine(CheckValue(-5));
+Console.WriteLine(CheckValue("Hi"));
+Console.WriteLine(CheckValue(""));
+Console.WriteLine(CheckValue(null));
+
+static string Describe(Order order) => order switch
+{
+    // Property pattern: match on the properties of the object.
+    { Status: "Cancelled" } => $"Order {order.Id} was cancelled.",
+    { Status: "Paid", Total: > 500 } => $"Order {order.Id} is a large paid order.",
+    { Status: "Paid" } => $"Order {order.Id} is paid.",
+    { Status: "Shipped" } => $"Order {order.Id} is on its way.",
+    { IsPaid: false, Total: 0 } => $"Order {order.Id} is free and unpaid.",
+    // The _ pattern matches everything else. Keep it last.
+    _ => $"Order {order.Id} is in state {order.Status}."
+};
+
+static string CheckValue(object? value) => value switch
+{
+    // Type pattern: match on the type, then use the value.
+    int n when n < 0 => "Negative number",
+    int n => $"Number {n}",
+    string s when s.Length == 0 => "Empty text",
+    string s => $"Text: {s}",
+    null => "No value",
+    _ => "Unknown type"
+};
+
+public sealed record Order(int Id, decimal Total, string Status, bool IsPaid);

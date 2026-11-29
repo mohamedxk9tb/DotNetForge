@@ -1,0 +1,43 @@
+// Example 04 - Async and Await
+// Run with: dotnet run
+// await frees the thread while the code waits. Never use async void.
+
+using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+try
+{
+    await ProcessOrderAsync(1, cts.Token);
+    await ProcessOrderAsync(2, cts.Token);
+}
+catch (OperationCanceledException)
+{
+    Console.WriteLine("The work was cancelled before it finished.");
+}
+
+// Run two independent calls at the same time, then wait for both.
+static async Task ProcessOrderAsync(int orderId, CancellationToken token)
+{
+    Task<string> orderTask = LoadOrderAsync(orderId, token);
+    Task<bool> chargeTask = ChargeAsync(orderId, token);
+
+    await Task.WhenAll(orderTask, chargeTask);
+
+    string orderName = await orderTask;
+    bool charged = await chargeTask;
+    Console.WriteLine($"{orderName} charged: {charged}");
+}
+
+// Simulate loading an order from a database.
+static async Task<string> LoadOrderAsync(int orderId, CancellationToken token)
+{
+    await Task.Delay(300, token);
+    return $"Order {orderId}";
+}
+
+// Simulate a slow call to a payment service.
+static async Task<bool> ChargeAsync(int orderId, CancellationToken token)
+{
+    await Task.Delay(500, token); // Wait without blocking a thread.
+    Console.WriteLine($"Charged order {orderId}");
+    return true;
+}
