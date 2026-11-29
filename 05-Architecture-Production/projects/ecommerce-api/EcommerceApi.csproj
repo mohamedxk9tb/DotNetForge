@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- Ecommerce API — Level 5 capstone project.
+       .NET 8, C# 12, nullable enabled. No packages needed:
+       the in-memory store and the health endpoint use only the
+       ASP.NET Core shared framework.
+       Run it with: dotnet run
+       Ship it with: docker build -t ecommerce-api:1.0 . -->
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>12</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+</Project>

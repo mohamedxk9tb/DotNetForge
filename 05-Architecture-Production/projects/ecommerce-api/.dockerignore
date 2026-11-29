@@ -1,0 +1,7 @@
+# Keep build output, git data, and local databases out of the image.
+bin/
+obj/
+.git/
+*.db
+*.db-shm
+*.db-wal
