@@ -1,0 +1,36 @@
+# EditorConfig for DotNetForge
+# See https://editorconfig.org
+
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+indent_size = 4
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.{cs,csx}]
+indent_size = 4
+dotnet_sort_system_directives_first = true
+dotnet_separate_import_directive_groups = false
+
+# C# style: nullable reference types are on, use them
+dotnet_style_prefer_auto_properties = true
+dotnet_style_object_initializer = true
+csharp_style_var_for_built_in_types = false
+csharp_style_var_when_type_is_apparent = true
+csharp_style_expression_bodied_methods = false
+csharp_style_expression_bodied_properties = true
+csharp_prefer_simple_using_statement = true
+csharp_style_prefer_null_check_over_type_check = true
+
+[*.{json,yml,yaml}]
+indent_size = 2
+
+[*.{sh,ps1}]
+end_of_line = lf

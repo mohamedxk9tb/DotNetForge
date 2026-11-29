@@ -1,0 +1,42 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OrderProcessor", "01-CSharp-for-Backend\projects\order-processor\OrderProcessor.csproj", "{328EE820-D1DB-4F37-98F3-28CCCB31C67D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TodoApi", "02-ASPNET-Core\projects\todo-api\TodoApi.csproj", "{71C89AB3-16E8-4365-8D1D-48A29185E175}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "StoreApi", "03-EF-Core-Data\projects\store-api\StoreApi.csproj", "{ABE5A613-A84F-4A82-8BCA-5B4BE63BD416}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AuthStoreApi", "04-Backend-Skills\projects\auth-store-api\AuthStoreApi.csproj", "{08EFE364-97D2-426F-B04E-A6C50F92AFA3}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EcommerceApi", "05-Architecture-Production\projects\ecommerce-api\EcommerceApi.csproj", "{C5CF3DD3-45BD-4DBC-89FE-4A4B62DDC008}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{328EE820-D1DB-4F37-98F3-28CCCB31C67D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{328EE820-D1DB-4F37-98F3-28CCCB31C67D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{328EE820-D1DB-4F37-98F3-28CCCB31C67D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{328EE820-D1DB-4F37-98F3-28CCCB31C67D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{71C89AB3-16E8-4365-8D1D-48A29185E175}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{71C89AB3-16E8-4365-8D1D-48A29185E175}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{71C89AB3-16E8-4365-8D1D-48A29185E175}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{71C89AB3-16E8-4365-8D1D-48A29185E175}.Release|Any CPU.Build.0 = Release|Any CPU
+		{ABE5A613-A84F-4A82-8BCA-5B4BE63BD416}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{ABE5A613-A84F-4A82-8BCA-5B4BE63BD416}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{ABE5A613-A84F-4A82-8BCA-5B4BE63BD416}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{ABE5A613-A84F-4A82-8BCA-5B4BE63BD416}.Release|Any CPU.Build.0 = Release|Any CPU
+		{08EFE364-97D2-426F-B04E-A6C50F92AFA3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{08EFE364-97D2-426F-B04E-A6C50F92AFA3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{08EFE364-97D2-426F-B04E-A6C50F92AFA3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{08EFE364-97D2-426F-B04E-A6C50F92AFA3}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C5CF3DD3-45BD-4DBC-89FE-4A4B62DDC008}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C5CF3DD3-45BD-4DBC-89FE-4A4B62DDC008}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C5CF3DD3-45BD-4DBC-89FE-4A4B62DDC008}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C5CF3DD3-45BD-4DBC-89FE-4A4B62DDC008}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

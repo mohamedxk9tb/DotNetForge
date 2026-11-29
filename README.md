@@ -1,0 +1,166 @@
+# DotNetForge
+
+[![.NET 8](https://img.shields.io/badge/.NET-8-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
+[![C# 12](https://img.shields.io/badge/C%23-12-239120?logo=csharp&logoColor=white)](https://learn.microsoft.com/dotnet/csharp/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-b91c1c.svg)](LICENSE)
+[![Levels: 5](https://img.shields.io/badge/Levels-5-1a1a2e.svg)](#the-5-levels)
+
+> A backend roadmap with a senior mindset. Not a language course.
+
+DotNetForge teaches you how to build real backend systems with .NET. You will not only learn C# syntax. You will learn how a senior backend engineer thinks: how to design an API, how to protect data, how to find a slow query, and how to ship code that other people can trust.
+
+This roadmap is for Arab students who want a clear path from zero backend skills to a production-ready API. All content is in simple English. Short sentences. Simple words. Real code.
+
+## Who Is This For?
+
+- You know the basics of programming, but you have never built a backend.
+- You are a student who wants a job in backend development.
+- You know some C#, but your APIs break under real traffic.
+- You want to learn by building, not by watching videos.
+
+You do not need work experience. You need time, patience, and a computer.
+
+## What You Need Before You Start
+
+- **.NET 8 SDK** — download it free from Microsoft. Check it with `dotnet --version`.
+- **Visual Studio Code** — free, light, and enough for the whole track. The C# extension helps a lot.
+- **Git** — to copy this repo and save your work.
+- **Docker (optional)** — only for Level 4 caching with Redis and for SQL Server. You can finish Levels 1 to 3 without it. See `tools/docker/README.md` when you need it.
+
+No paid service is needed. No cloud account is needed. Everything runs on your own machine.
+
+## How To Use This Roadmap
+
+Each level follows the same rhythm. Follow it in order. Do not skip steps.
+
+1. **Read the notes.** Each note starts with a real production problem, compares real options, and ends with a senior decision.
+2. **Run the examples.** Open the matching file in `examples/`. Read it line by line. Change one thing and see what breaks.
+3. **Do the tasks.** Each task has a clear goal and an acceptance checklist. A task is done only when every item is true.
+4. **Solve the problems.** Start with easy, then medium. Use the hints. Do not look for a full solution first.
+5. **Build the project.** Each level ends with a real project. It puts all the notes together.
+6. **Take the exam.** Close the notes. Answer alone. Then check `exam-solutions.md` and read the reasons.
+
+One note per day is a good pace. One level takes about one week. The full track takes about five weeks.
+
+## Learning Path
+
+```mermaid
+flowchart LR
+    A[Level 1<br/>Modern C#] --> B[Level 2<br/>ASP.NET Core]
+    B --> C[Level 3<br/>EF Core & Data]
+    C --> D[Level 4<br/>Real Backend Skills]
+    D --> E[Level 5<br/>Architecture & Production]
+    E --> F[Final Project<br/>Full Store API]
+```
+
+Level 1 gives you the language. Level 2 gives you the API. Level 3 gives you the data. Level 4 makes it safe and fast. Level 5 teaches you how to design and ship it like a professional.
+
+## The 5 Levels
+
+| Level | What You Will Learn |
+|---|---|
+| [Level 1 — Modern C# for Backend](01-CSharp-for-Backend/README.md) | Modern C# for backend work: records, LINQ, async and await, null safety, and clean code habits. |
+| [Level 2 — ASP.NET Core](02-ASPNET-Core/README.md) | Build REST APIs with ASP.NET Core: routing, Minimal APIs and controllers, dependency injection, middleware, and validation. |
+| [Level 3 — Data with EF Core](03-EF-Core-Data/README.md) | SQL for backend work, EF Core setup and migrations, relationships, good queries, the N+1 problem, transactions, and pagination. |
+| [Level 4 — Real Backend Skills](04-Backend-Skills/README.md) | JWT auth, roles and authorization, caching with Redis, background jobs, file uploads, and rate limiting. |
+| [Level 5 — Architecture and Production](05-Architecture-Production/README.md) | Clean architecture, CQRS, testing, logging, Docker deployment, and the final production-ready store API. |
+
+After Level 5, there is an optional appendix: [06 — Beyond the Roadmap](06-Beyond-the-Roadmap/README.md) — SignalR, gRPC, messaging, Azure deployment, integration testing with Testcontainers, and refresh-token rotation. It is not a full level. Read a note only when you need it.
+
+When you want to go deeper, see [resources.md](resources.md): verified Microsoft Learn paths, free courses, and 5 senior backend books.
+
+## What Is Inside
+
+```text
+DotNetForge/
+  README.md                  Main guide (this file)
+  COMMIT_PLAN.md             How this repo was built, commit by commit
+  LICENSE                    MIT License
+  .gitignore                 Standard .NET ignore rules
+  .editorconfig              Code style rules
+  Directory.Build.props      Shared build settings (.NET 8, C# 12)
+  DotNetForge.sln            Solution file: all five projects in one place
+  01-CSharp-for-Backend/     Level 1: notes, tasks, examples, problems, exam, project
+  02-ASPNET-Core/            Level 2: notes, tasks, examples, problems, exam, project
+  03-EF-Core-Data/           Level 3: notes, tasks, examples, problems, exam, project
+  04-Backend-Skills/         Level 4: notes, tasks, examples, problems, exam, project
+  05-Architecture-Production/ Level 5: notes, tasks, examples, problems, exam, final project
+  06-Beyond-the-Roadmap/     Appendix (optional): SignalR, gRPC, messaging, Azure, Testcontainers, refresh tokens
+  resources.md               Books and courses to go deeper, with verified links
+  tools/                     Trackers, cheat sheets, API test files, Docker, guides, glossary
+  scripts/                   Helper scripts to run examples
+  assets/                    Diagrams (SVG) and icons for the hard ideas
+```
+
+Every level has the same shape: `README.md`, `notes/`, `tasks/`, `examples/`, `problems/`, `exam.md`, `exam-solutions.md`, and `projects/`. Once you learn one level, you know where everything lives.
+
+## Tools
+
+The `tools/` folder holds things you will use again and again:
+
+- **Progress tracker** — a checklist for all five levels. Copy it and tick boxes as you finish.
+- **Cheat sheets** — short tables for C#, EF Core, HTTP status codes, and JWT.
+- **API testing** — ready `.http` files for the Todo API, Store API, and Auth API. Open them in VS Code with the REST Client extension.
+- **Docker** — SQL Server 2022 and Redis in one command. See `tools/docker/README.md`.
+- **Code review checklist** — what a senior checks before they approve your pull request.
+- **Decision guides** — Minimal API vs controller, SQL vs NoSQL, and when to cache.
+- **Interview questions** — 30 questions with short model answers, grouped by level.
+- **Glossary** — `tools/glossary.md`: every hard English term in the repo, one simple line each.
+- **Books and courses** — `resources.md` and `tools/resources/`: verified Microsoft Learn paths, free courses, and 5 senior backend books.
+
+The `assets/` folder holds 10 static diagrams that explain the hard ideas with pictures: the request lifecycle, the middleware pipeline, DI lifetimes, the N+1 problem, the JWT flow, clean architecture, caching, CQRS, Docker deployment, and the testing pyramid. The `assets/animated/` folder holds 6 animated versions of the hardest flows (middleware pipeline, JWT flow, N+1, DI lifetimes, caching, CQRS), and `assets/icons/` holds one icon per level plus one for tools.
+
+## How To Run Projects Locally
+
+```bash
+# 1. Check your .NET version (you need 8.0 or newer)
+dotnet --version
+
+# 2. Go to any project folder, for example the Level 2 Todo API
+cd 02-ASPNET-Core/projects/todo-api
+
+# 3. Restore packages and run
+dotnet run
+```
+
+To build all five projects at once, from the repo root:
+
+```bash
+dotnet build DotNetForge.sln
+```
+
+Every project has its own `.csproj` file, so it also runs on its own with a bare `dotnet run` from its folder. No setup steps, no files to copy.
+
+The API will print its local address, usually `http://localhost:5000` or `https://localhost:7000`. Open that address in your browser, or send requests with the `.http` files in `tools/api-testing/`.
+
+To run any example quickly, use the helper script:
+
+```bash
+bash scripts/run-examples.sh --help
+```
+
+On Windows PowerShell:
+
+```powershell
+.\scripts\run-examples.ps1 -Help
+```
+
+If a project needs a database, read its own `README.md` first. Level 3 uses SQLite, a single local file with no server. Level 4 caching can use in-memory cache, or Redis from `tools/docker/docker-compose.yml`.
+
+## Contributing
+
+This roadmap grows with its students. If you find a mistake, a bad example, or a hard sentence, you can help:
+
+1. Open an issue and describe the problem in simple words.
+2. Or fork the repo, fix it, and open a pull request.
+3. Keep the style: simple English, short sentences, real code, no filler.
+
+Small fixes are welcome. A fixed typo helps the next student.
+
+## License
+
+DotNetForge is open source under the MIT License. See [LICENSE](LICENSE). You can use it, copy it, and share it freely. If it helps you, tell another student about it.
+
+---
+
+**Build slow. Build safe. Think like a senior.**

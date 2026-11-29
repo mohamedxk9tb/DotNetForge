@@ -1,0 +1,54 @@
+# .NET build output
+bin/
+obj/
+out/
+
+# Visual Studio files
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Rider
+.idea/
+
+# VS Code (keep settings that help the track, ignore personal ones)
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# Build results
+*.dll
+*.exe
+*.pdb
+
+# NuGet
+*.nupkg
+*.snupkg
+**/packages/
+!**/packages/build/
+
+# Databases (local dev files, never commit real data)
+*.db
+*.db-shm
+*.db-wal
+*.mdf
+*.ldf
+
+# Secrets and local settings - NEVER commit real secrets
+.env
+appsettings.Development.json
+appsettings.Production.json
+secrets.json
+*.pfx
+*.key
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
+logs/
