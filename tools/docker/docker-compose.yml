@@ -1,7 +1,12 @@
 # DotNetForge local dev stack: SQL Server 2022 + Redis
 # WARNING: this file is for LOCAL learning only.
-# The password below is a FAKE dev password. Never use it in production.
-# Never commit a real password. In production, use secrets or a vault.
+# The SQL Server password comes from the environment, never from this file.
+# I never write a password here and I never commit one. Set it before
+# running compose, for example:
+#   MSSQL_SA_PASSWORD='Your-Strong-Password-123' docker compose up -d
+# (SQL Server needs a strong password: 8+ characters with upper and lower
+# case, a digit, and a symbol, or the container exits at once.)
+# In production, use secrets or a vault.
 
 services:
   sqlserver:
@@ -9,14 +14,14 @@ services:
     container_name: dotnetforge-sqlserver
     environment:
       ACCEPT_EULA: "Y"
-      SA_PASSWORD: "Dev-Password-1234!"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD before running compose}"
       MSSQL_PID: "Developer"
     ports:
       - "127.0.0.1:1433:1433"
     volumes:
       - sqlserver-data:/var/opt/mssql
     healthcheck:
-      test: ["CMD", "/opt/mssql-tools18/bin/sqlcmd", "-S", "localhost", "-U", "sa", "-P", "Dev-Password-1234!", "-C", "-Q", "SELECT 1"]
+      test: ["CMD", "/opt/mssql-tools18/bin/sqlcmd", "-S", "localhost", "-U", "sa", "-P", "${MSSQL_SA_PASSWORD}", "-C", "-Q", "SELECT 1"]
       interval: 10s
       timeout: 5s
       retries: 10

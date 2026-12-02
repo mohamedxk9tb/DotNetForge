@@ -42,6 +42,10 @@ builder.Services.AddDbContext<ShopDbContext>(options =>
 
 builder.Services.AddScoped<EcommerceService>();
 
+// TimeProvider, not DateTime.UtcNow, for token expiry: tests can freeze
+// the clock with a FakeTimeProvider instead of waiting for a token to expire.
+builder.Services.AddSingleton(TimeProvider.System);
+
 // --- JWT auth (Level 4 pattern): issuer and audience from configuration,
 // the signing key from the environment or user secrets — never from a committed file.
 // In Development only, a missing key means I generate a random one for this run
@@ -66,6 +70,10 @@ if (string.IsNullOrWhiteSpace(jwtKey))
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
+        // MapInboundClaims = false: the handler must not rename JWT claims
+        // on the way in ("sub" stays "sub"). With the default true,
+        // User.FindFirst("sub") returns null.
+        options.MapInboundClaims = false;
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
@@ -75,7 +83,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidIssuer = jwtIssuer,
             ValidAudience = jwtAudience,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
-            ClockSkew = TimeSpan.FromMinutes(1)
+            // ClockSkew = Zero: the 5-minute default lets an expired token
+            // pass for 5 more minutes — a third of a 15-minute life.
+            ClockSkew = TimeSpan.Zero
         };
     });
 builder.Services.AddAuthorizationBuilder()
@@ -153,7 +163,7 @@ app.MapGet("/health", () => Results.Ok(new
 // env vars DemoAuth__AdminPassword / DemoAuth__CustomerPassword).
 // In Development only, a missing password falls back to a dev-only default
 // and I say so loudly. In Production a missing password means login is off.
-app.MapPost("/auth/login", (LoginRequest request) =>
+app.MapPost("/auth/login", (LoginRequest request, TimeProvider time) =>
 {
     var (adminPassword, customerPassword) = GetDemoPasswords(app);
     var role = request.Username switch
@@ -174,7 +184,7 @@ app.MapPost("/auth/login", (LoginRequest request) =>
         issuer: jwtIssuer,
         audience: jwtAudience,
         claims: claims,
-        expires: DateTime.UtcNow.AddMinutes(15),
+        expires: time.GetUtcNow().AddMinutes(15).UtcDateTime,
         signingCredentials: new SigningCredentials(
             new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)), SecurityAlgorithms.HmacSha256));
     var tokenText = new JwtSecurityTokenHandler().WriteToken(token);

@@ -4,9 +4,15 @@
        Integration tests run the real store-api in memory with
        WebApplicationFactory, against a throwaway SQLite file.
        Run them with: dotnet test
-       I never claim these tests passed until I run that command:
-       there is no .NET SDK in this environment, so the run is
-       still waiting for a machine with the SDK. -->
+       I never claim these tests passed until I run that command.
+       Last verified 2026-12-02: 9 passed, 0 failed — with the
+       xUnit console runner (in-process, no socket), because on this
+       machine `dotnet test` itself cannot run: the VSTest testhost
+       talks to the console over loopback TCP, and this machine
+       redirects that connection to its egress proxy, so the console
+       waits forever. On a normal machine, run `dotnet test`.
+       Microsoft.NET.Test.Sdk is 18.0.2, so the testhost starts on
+       .NET 10 with no roll-forward workaround. -->
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -20,7 +26,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.15" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.15" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.13.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.2" />
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
   </ItemGroup>

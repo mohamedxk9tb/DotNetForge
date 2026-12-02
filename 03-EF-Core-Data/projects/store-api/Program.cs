@@ -130,13 +130,22 @@ app.MapPost("/products/{id:int}/purchase", async (StoreDbContext db, int id, Pur
     }
 
     var product = await db.Products.FindAsync(id);
+    if (product is null)
+    {
+        // The row existed when the stock update ran, but it is gone
+        // now: someone deleted it in between. I roll the stock change
+        // back instead of crashing on a null product.
+        await transaction.RollbackAsync();
+        return Results.NotFound();
+    }
+
     var order = new Order
     {
         ProductId = id,
         Quantity = request.Quantity,
         // Price and name snapshot: the order keeps what the customer
         // paid and saw, even if the product price changes later.
-        UnitPrice = product!.Price,
+        UnitPrice = product.Price,
         ProductName = product.Name,
     };
     db.Orders.Add(order);

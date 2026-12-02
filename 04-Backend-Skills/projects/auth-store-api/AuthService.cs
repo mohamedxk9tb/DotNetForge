@@ -13,8 +13,9 @@ public sealed class AuthService
     private readonly string _secret;
     private readonly string _issuer;
     private readonly string _audience;
+    private readonly TimeProvider _time;
 
-    public AuthService(IConfiguration config)
+    public AuthService(IConfiguration config, TimeProvider time)
     {
         // Read the secret from config only. Never hard-code it.
         // Set it with: dotnet user-secrets set "Jwt:Key" "a-long-random-dev-secret"
@@ -34,6 +35,9 @@ public sealed class AuthService
         // token is for. Using the same value for both hides a real
         // check, so I keep them apart.
         _audience = config["Jwt:Audience"] ?? "DotNetForge-Api";
+        // TimeProvider, not DateTime.UtcNow: tests can freeze the clock
+        // with a FakeTimeProvider instead of waiting for a token to expire.
+        _time = time;
     }
 
     public string CreateToken(string userId, string userName, string role)
@@ -52,7 +56,7 @@ public sealed class AuthService
             issuer: _issuer,
             audience: _audience,
             claims: claims,
-            expires: DateTime.UtcNow.AddMinutes(15),
+            expires: _time.GetUtcNow().AddMinutes(15).UtcDateTime,
             signingCredentials: credentials);
 
         return new JwtSecurityTokenHandler().WriteToken(token);

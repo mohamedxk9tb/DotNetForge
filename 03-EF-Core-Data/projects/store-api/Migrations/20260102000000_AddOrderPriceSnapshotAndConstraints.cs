@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -17,13 +19,33 @@ using Microsoft.EntityFrameworkCore.Migrations;
 /// regenerates StoreDbContextModelSnapshot.cs from the model, so if
 /// this file and the snapshot ever disagree, the model wins: run
 /// `dotnet ef migrations add` and read the diff before applying it.
-/// On SQLite, the check-constraint and foreign-key changes run as
-/// table rebuilds (EF Core does that for SQLite automatically).
+/// On SQLite, a CHECK constraint cannot be added to an existing table
+/// (AddCheckConstraint throws at SQL generation time), so this file
+/// rebuilds Products and Orders by hand: create the table again with
+/// the CHECK in its definition, copy the rows, drop the old table,
+/// rename. The rebuilds also carry the NOCASE collation on
+/// Products.Name and the Orders foreign key change (Cascade to
+/// Restrict). On SQL Server none of this is needed: ALTER TABLE ADD
+/// CONSTRAINT works there, and the same operations translate directly.
+/// The [DbContext] and [Migration] attributes below are what the
+/// generated .Designer.cs file normally carries: without them EF Core
+/// cannot discover this migration, and `database update` silently
+/// skips it. I keep them here because this migration has no Designer.
+/// Never run `dotnet ef migrations remove` while this is the last
+/// migration: remove rebuilds the snapshot from the previous
+/// migration's Designer, and this one has none — so the snapshot
+/// comes back empty, and the next MigrateAsync fails with "pending
+/// model changes". If a scaffolded migration must go, delete its
+/// files by hand and restore the snapshot from the repo instead.
 /// </summary>
+[DbContext(typeof(StoreDbContext))]
+[Migration("20260102000000_AddOrderPriceSnapshotAndConstraints")]
 public partial class AddOrderPriceSnapshotAndConstraints : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)
     {
+        // New columns first: SQLite supports AddColumn on an existing
+        // table, and the rebuild below copies these values over.
         migrationBuilder.AddColumn<decimal>(
             name: "UnitPrice",
             table: "Orders",
@@ -40,21 +62,70 @@ public partial class AddOrderPriceSnapshotAndConstraints : Migration
             nullable: false,
             defaultValue: "");
 
-        migrationBuilder.AddCheckConstraint(
-            name: "CK_Products_Price_NonNegative",
-            table: "Products",
-            sql: "\"Price\" >= 0");
+        // SQLite cannot add a CHECK constraint to an existing table:
+        // AddCheckConstraint throws "SQLite does not support this
+        // migration operation". The only way is a table rebuild —
+        // create the table again with the CHECK in its definition,
+        // copy the rows, drop the old table, rename. I fold the other
+        // pending model changes into the same rebuilds: the NOCASE
+        // collation on Products.Name (the model asks for it, the first
+        // migration never created it) and the Orders foreign key change
+        // from Cascade to Restrict.
+        //
+        // A rebuild drops a table other tables point to, so foreign
+        // keys go off first. PRAGMA foreign_keys is a no-op inside a
+        // transaction, and EF Core runs each migration in one — so both
+        // PRAGMAs run with suppressTransaction: true, outside it.
+        migrationBuilder.Sql("PRAGMA foreign_keys=OFF;", suppressTransaction: true);
 
-        migrationBuilder.AddCheckConstraint(
-            name: "CK_Products_Stock_NonNegative",
-            table: "Products",
-            sql: "\"Stock\" >= 0");
+        // NOTE for the reader: on SQLite a decimal is stored as TEXT, so
+        // CHECK ("Price" >= 0) is a TEXT comparison, not a numeric one —
+        // but it still blocks negatives, because '-' sorts before any
+        // digit and every real price starts with a digit. I verified
+        // this: inserting Price '-5.00' fails the check on SQLite. On
+        // SQL Server, where Price is decimal(18, 2), the same check is
+        // numeric and exact. The Stock and Quantity checks are INTEGER,
+        // so they are numeric on both databases.
+        migrationBuilder.Sql(@"
+            CREATE TABLE ""Products_new"" (
+                ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_Products"" PRIMARY KEY AUTOINCREMENT,
+                ""Name"" TEXT COLLATE NOCASE NOT NULL,
+                ""Price"" TEXT NOT NULL,
+                ""Stock"" INTEGER NOT NULL,
+                ""CreatedAt"" TEXT NOT NULL,
+                ""CategoryId"" INTEGER NOT NULL,
+                CONSTRAINT ""CK_Products_Price_NonNegative"" CHECK (""Price"" >= 0),
+                CONSTRAINT ""CK_Products_Stock_NonNegative"" CHECK (""Stock"" >= 0),
+                CONSTRAINT ""FK_Products_Categories_CategoryId"" FOREIGN KEY (""CategoryId"") REFERENCES ""Categories"" (""Id"") ON DELETE RESTRICT
+            );
+            INSERT INTO ""Products_new"" (""Id"", ""Name"", ""Price"", ""Stock"", ""CreatedAt"", ""CategoryId"")
+                SELECT ""Id"", ""Name"", ""Price"", ""Stock"", ""CreatedAt"", ""CategoryId"" FROM ""Products"";
+            DROP TABLE ""Products"";
+            ALTER TABLE ""Products_new"" RENAME TO ""Products"";
+            CREATE INDEX ""IX_Products_CategoryId"" ON ""Products"" (""CategoryId"");
+        ");
 
-        migrationBuilder.AddCheckConstraint(
-            name: "CK_Orders_Quantity_NonNegative",
-            table: "Orders",
-            sql: "\"Quantity\" >= 0");
+        migrationBuilder.Sql(@"
+            CREATE TABLE ""Orders_new"" (
+                ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_Orders"" PRIMARY KEY AUTOINCREMENT,
+                ""ProductId"" INTEGER NOT NULL,
+                ""Quantity"" INTEGER NOT NULL,
+                ""UnitPrice"" TEXT NOT NULL,
+                ""ProductName"" TEXT NOT NULL,
+                ""CreatedAt"" TEXT NOT NULL,
+                CONSTRAINT ""CK_Orders_Quantity_NonNegative"" CHECK (""Quantity"" >= 0),
+                CONSTRAINT ""FK_Orders_Products_ProductId"" FOREIGN KEY (""ProductId"") REFERENCES ""Products"" (""Id"") ON DELETE RESTRICT
+            );
+            INSERT INTO ""Orders_new"" (""Id"", ""ProductId"", ""Quantity"", ""UnitPrice"", ""ProductName"", ""CreatedAt"")
+                SELECT ""Id"", ""ProductId"", ""Quantity"", ""UnitPrice"", ""ProductName"", ""CreatedAt"" FROM ""Orders"";
+            DROP TABLE ""Orders"";
+            ALTER TABLE ""Orders_new"" RENAME TO ""Orders"";
+            CREATE INDEX ""IX_Orders_ProductId"" ON ""Orders"" (""ProductId"");
+        ");
 
+        migrationBuilder.Sql("PRAGMA foreign_keys=ON;", suppressTransaction: true);
+
+        // Plain indexes: CreateIndex works on SQLite, no rebuild needed.
         migrationBuilder.CreateIndex(
             name: "IX_Categories_Name",
             table: "Categories",
@@ -65,34 +136,10 @@ public partial class AddOrderPriceSnapshotAndConstraints : Migration
             name: "IX_Products_Name",
             table: "Products",
             column: "Name");
-
-        migrationBuilder.DropForeignKey(
-            name: "FK_Orders_Products_ProductId",
-            table: "Orders");
-
-        migrationBuilder.AddForeignKey(
-            name: "FK_Orders_Products_ProductId",
-            table: "Orders",
-            column: "ProductId",
-            principalTable: "Products",
-            principalColumn: "Id",
-            onDelete: ReferentialAction.Restrict);
     }
 
     protected override void Down(MigrationBuilder migrationBuilder)
     {
-        migrationBuilder.DropForeignKey(
-            name: "FK_Orders_Products_ProductId",
-            table: "Orders");
-
-        migrationBuilder.AddForeignKey(
-            name: "FK_Orders_Products_ProductId",
-            table: "Orders",
-            column: "ProductId",
-            principalTable: "Products",
-            principalColumn: "Id",
-            onDelete: ReferentialAction.Cascade);
-
         migrationBuilder.DropIndex(
             name: "IX_Products_Name",
             table: "Products");
@@ -101,24 +148,45 @@ public partial class AddOrderPriceSnapshotAndConstraints : Migration
             name: "IX_Categories_Name",
             table: "Categories");
 
-        migrationBuilder.DropCheckConstraint(
-            name: "CK_Orders_Quantity_NonNegative",
-            table: "Orders");
+        // Undoing a CHECK on SQLite needs the same rebuild in reverse:
+        // DropCheckConstraint is not supported either. The rebuilds
+        // below also drop the two snapshot columns, drop the NOCASE
+        // collation (the first migration never created it), and put
+        // the Orders foreign key back to Cascade.
+        migrationBuilder.Sql("PRAGMA foreign_keys=OFF;", suppressTransaction: true);
 
-        migrationBuilder.DropCheckConstraint(
-            name: "CK_Products_Stock_NonNegative",
-            table: "Products");
+        migrationBuilder.Sql(@"
+            CREATE TABLE ""Orders_old"" (
+                ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_Orders"" PRIMARY KEY AUTOINCREMENT,
+                ""ProductId"" INTEGER NOT NULL,
+                ""Quantity"" INTEGER NOT NULL,
+                ""CreatedAt"" TEXT NOT NULL,
+                CONSTRAINT ""FK_Orders_Products_ProductId"" FOREIGN KEY (""ProductId"") REFERENCES ""Products"" (""Id"") ON DELETE CASCADE
+            );
+            INSERT INTO ""Orders_old"" (""Id"", ""ProductId"", ""Quantity"", ""CreatedAt"")
+                SELECT ""Id"", ""ProductId"", ""Quantity"", ""CreatedAt"" FROM ""Orders"";
+            DROP TABLE ""Orders"";
+            ALTER TABLE ""Orders_old"" RENAME TO ""Orders"";
+            CREATE INDEX ""IX_Orders_ProductId"" ON ""Orders"" (""ProductId"");
+        ");
 
-        migrationBuilder.DropCheckConstraint(
-            name: "CK_Products_Price_NonNegative",
-            table: "Products");
+        migrationBuilder.Sql(@"
+            CREATE TABLE ""Products_old"" (
+                ""Id"" INTEGER NOT NULL CONSTRAINT ""PK_Products"" PRIMARY KEY AUTOINCREMENT,
+                ""Name"" TEXT NOT NULL,
+                ""Price"" TEXT NOT NULL,
+                ""Stock"" INTEGER NOT NULL,
+                ""CreatedAt"" TEXT NOT NULL,
+                ""CategoryId"" INTEGER NOT NULL,
+                CONSTRAINT ""FK_Products_Categories_CategoryId"" FOREIGN KEY (""CategoryId"") REFERENCES ""Categories"" (""Id"") ON DELETE RESTRICT
+            );
+            INSERT INTO ""Products_old"" (""Id"", ""Name"", ""Price"", ""Stock"", ""CreatedAt"", ""CategoryId"")
+                SELECT ""Id"", ""Name"", ""Price"", ""Stock"", ""CreatedAt"", ""CategoryId"" FROM ""Products"";
+            DROP TABLE ""Products"";
+            ALTER TABLE ""Products_old"" RENAME TO ""Products"";
+            CREATE INDEX ""IX_Products_CategoryId"" ON ""Products"" (""CategoryId"");
+        ");
 
-        migrationBuilder.DropColumn(
-            name: "ProductName",
-            table: "Orders");
-
-        migrationBuilder.DropColumn(
-            name: "UnitPrice",
-            table: "Orders");
+        migrationBuilder.Sql("PRAGMA foreign_keys=ON;", suppressTransaction: true);
     }
 }

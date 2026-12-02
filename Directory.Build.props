@@ -6,7 +6,9 @@
     <LangVersion>14</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- A warning is a bug: the build fails on any warning, so I fix
+         the code instead of silencing it. See note 01 in Level 1. -->
     <WarningsNotAsErrors></WarningsNotAsErrors>
     <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
   </PropertyGroup>

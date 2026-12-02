@@ -71,6 +71,16 @@ public sealed class StoreDbContext : DbContext
             .Property(p => p.Price)
             .HasPrecision(18, 2);
 
+        // The order keeps the price from the moment of purchase, so the
+        // snapshot gets the same decimal(18, 2) promise as Price. I
+        // forgot this line once: the model then disagreed with the
+        // snapshot, and MigrateAsync refused to run with "pending
+        // model changes" — even though the database itself (TEXT on
+        // SQLite) would not have changed at all.
+        modelBuilder.Entity<Order>()
+            .Property(o => o.UnitPrice)
+            .HasPrecision(18, 2);
+
         // The search endpoint filters by name. This index makes that
         // search fast, and NOCASE makes it case-insensitive, so the
         // query must not call ToLower() on the column: ToLower()

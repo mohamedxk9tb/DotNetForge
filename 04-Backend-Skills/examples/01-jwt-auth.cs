@@ -16,8 +16,9 @@ public sealed class AuthService
     private readonly string _secret;
     private readonly string _issuer;
     private readonly string _audience;
+    private readonly TimeProvider _time;
 
-    public AuthService(IConfiguration config)
+    public AuthService(IConfiguration config, TimeProvider time)
     {
         // Fail fast with a clear message when the secret is missing
         // or too short, instead of crashing later with a null error.
@@ -32,6 +33,9 @@ public sealed class AuthService
         // Issuer and audience are two different values: the issuer is
         // who made the token, the audience is who it is for.
         _audience = config["Jwt:Audience"] ?? "DotNetForge-Api";
+        // TimeProvider, not DateTime.UtcNow: tests can freeze the clock
+        // with a FakeTimeProvider instead of waiting for a token to expire.
+        _time = time;
     }
 
     public string CreateToken(string userId, string userName, string role)
@@ -50,7 +54,7 @@ public sealed class AuthService
             issuer: _issuer,
             audience: _audience,
             claims: claims,
-            expires: DateTime.UtcNow.AddMinutes(15),
+            expires: _time.GetUtcNow().AddMinutes(15).UtcDateTime,
             signingCredentials: credentials);
 
         return new JwtSecurityTokenHandler().WriteToken(token);
@@ -72,10 +76,15 @@ public static class JwtSetup
                 "Jwt:Key is missing or too short (at least 32 characters).");
         }
 
+        builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<AuthService>();
         builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(options =>
             {
+                // MapInboundClaims = false: the handler must not rename JWT
+                // claims on the way in ("sub" stays "sub"). With the default
+                // true, User.FindFirst("sub") returns null.
+                options.MapInboundClaims = false;
                 options.TokenValidationParameters = new TokenValidationParameters
                 {
                     ValidateIssuer = true,
@@ -86,6 +95,8 @@ public static class JwtSetup
                     ValidAudience = builder.Configuration["Jwt:Audience"] ?? "DotNetForge-Api",
                     IssuerSigningKey = new SymmetricSecurityKey(
                         Encoding.UTF8.GetBytes(jwtKey)),
+                    // ClockSkew = Zero: the 5-minute default lets an expired
+                    // token pass for 5 more minutes — a third of a 15-minute life.
                     ClockSkew = TimeSpan.Zero
                 };
             });

@@ -62,8 +62,16 @@ var users = new List<DemoUser>
 //   then set "Redis:Connection" in config and replace the line below
 //   with AddStackExchangeRedisCache. No other code changes.
 builder.Services.AddDistributedMemoryCache();
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<CacheService>();
 builder.Services.AddSingleton<AuthService>();
+
+// Background jobs: order emails run in the worker, not in the request.
+// The queue is bounded (100 jobs). See JobQueue.cs and EmailWorker.cs.
+// Jobs that fail 3 times land in DeadLetterQueue (see DeadLetterQueue.cs).
+builder.Services.AddSingleton<JobQueue>();
+builder.Services.AddSingleton<DeadLetterQueue>();
+builder.Services.AddHostedService<EmailWorker>();
 
 // Rate limiting: login is the first target for bots, so it gets a
 // strict limit. Over the limit the API returns 429 with a Retry-After
@@ -97,6 +105,10 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
+        // MapInboundClaims = false: the handler must not rename JWT claims
+        // on the way in ("sub" stays "sub"). With the default true,
+        // User.FindFirst("sub") returns null.
+        options.MapInboundClaims = false;
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
@@ -107,6 +119,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidAudience = builder.Configuration["Jwt:Audience"] ?? "DotNetForge-Api",
             IssuerSigningKey = new SymmetricSecurityKey(
                 Encoding.UTF8.GetBytes(jwtKey)),
+            // ClockSkew = Zero: the 5-minute default lets an expired token
+            // pass for 5 more minutes — a third of a 15-minute life.
             ClockSkew = TimeSpan.Zero
         };
     });
@@ -300,6 +314,49 @@ app.MapGet("/orders/{id:int}", (int id, ClaimsPrincipal user) =>
     return Results.Ok(order);
 }).RequireAuthorization();
 
+// Anyone logged in: create an order, fast. I save the order, enqueue
+// the confirmation email, and return 201 at once. The slow email runs
+// in EmailWorker, with retries. The request never waits for it.
+// The email address comes from the request: it is where I send the
+// confirmation for this order. The id is optional: I use the given id
+// when it is there (so I can send order 999 and watch its first email
+// try fail on purpose, or order 998 and watch it land in the
+// dead-letter queue after 3 tries), or the next free id when it is not.
+// Two creates at the same instant can pick the same id; the loser gets
+// a 409 and retries. A real app uses a database id.
+app.MapPost("/orders", async (CreateOrderRequest request, JobQueue queue, ClaimsPrincipal user) =>
+{
+    if (request.Total <= 0)
+        return Results.BadRequest("Total must be more than zero.");
+    if (string.IsNullOrWhiteSpace(request.Email))
+        return Results.BadRequest("Email is required.");
+
+    var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
+    if (userId is null)
+        return Results.Unauthorized();
+
+    var id = request.Id ?? (orders.IsEmpty ? 1 : orders.Keys.Max() + 1);
+    var order = new Order(id, userId, request.Total);
+    if (!orders.TryAdd(order.Id, order))
+        return Results.Conflict($"An order with id {order.Id} already exists.");
+
+    await queue.EnqueueAsync(new EmailJob(order.Id, request.Email));
+    return Results.Created($"/orders/{order.Id}", order);
+}).RequireAuthorization();
+
+// Admin only: read the dead-letter queue. Reading clears it: each entry
+// is a job that failed 3 times, and each one is a bug I still have to
+// fix (note 09). I check it every day.
+app.MapGet("/admin/dead-letters", (DeadLetterQueue deadLetters) =>
+{
+    var found = new List<FailedJob>();
+    while (deadLetters.TryRead(out var failed) && failed is not null)
+    {
+        found.Add(failed);
+    }
+    return Results.Ok(found);
+}).RequireAuthorization("AdminOnly");
+
 app.Run();
 
 // Types used by the endpoints and by CacheService.cs.
@@ -309,6 +366,10 @@ public sealed record Product(int Id, string Name, decimal Price);
 public sealed record Order(int Id, string UserId, decimal Total);
 
 public sealed record LoginRequest(string UserName, string Password);
+
+// Body of POST /orders. Id is optional: I use it when it is given,
+// or the next free id when it is not. Email is where the confirmation goes.
+public sealed record CreateOrderRequest(int? Id, decimal Total, string Email);
 
 // DemoUser.Password holds the PasswordHasher hash, never a plain password.
 public sealed record DemoUser(string Id, string UserName, string Password, string Role);

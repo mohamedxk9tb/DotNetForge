@@ -18,6 +18,9 @@ var builder = WebApplication.CreateBuilder(args);
 // Demo order store: two orders, each owned by one demo user.
 // In a real app this is a database table, not a dictionary.
 builder.Services.AddSingleton<IOrderStore, InMemoryOrderStore>();
+// TimeProvider, not DateTime.UtcNow, for token expiry: tests can freeze
+// the clock with a FakeTimeProvider instead of waiting for a token to expire.
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSignalR();
 builder.Services.AddScoped<OrderNotifier>();
 
@@ -44,6 +47,10 @@ if (string.IsNullOrWhiteSpace(jwtKey))
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
+        // MapInboundClaims = false: the handler must not rename JWT claims
+        // on the way in ("sub" stays "sub"). With the default true,
+        // User.FindFirst("sub") returns null.
+        options.MapInboundClaims = false;
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
@@ -53,7 +60,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidIssuer = jwtIssuer,
             ValidAudience = jwtAudience,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
-            ClockSkew = TimeSpan.FromMinutes(1)
+            // ClockSkew = Zero: the 5-minute default lets an expired token
+            // pass for 5 more minutes — a third of a 15-minute life.
+            ClockSkew = TimeSpan.Zero
         };
         // SignalR in the browser sends the token in the query string,
         // because WebSockets cannot set an Authorization header.
@@ -83,7 +92,7 @@ app.MapHub<OrdersHub>("/hubs/orders");
 // Demo login: alice and bob, both role Customer; admin is role Admin.
 // Passwords come from DemoAuth:* configuration (env vars DemoAuth__AlicePassword, ...).
 // In Development only, a missing password falls back to a dev-only default.
-app.MapPost("/auth/login", (LoginRequest request) =>
+app.MapPost("/auth/login", (LoginRequest request, TimeProvider time) =>
 {
     var users = new Dictionary<string, (string Password, string Role)>
     {
@@ -104,7 +113,7 @@ app.MapPost("/auth/login", (LoginRequest request) =>
     };
     var token = new JwtSecurityToken(
         issuer: jwtIssuer, audience: jwtAudience, claims: claims,
-        expires: DateTime.UtcNow.AddMinutes(15),
+        expires: time.GetUtcNow().AddMinutes(15).UtcDateTime,
         signingCredentials: new SigningCredentials(
             new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)), SecurityAlgorithms.HmacSha256));
     return Results.Ok(new { accessToken = new JwtSecurityTokenHandler().WriteToken(token), role = user.Role });

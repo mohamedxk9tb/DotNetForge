@@ -5,6 +5,7 @@
 // Add this section to appsettings.json to change the values:
 //   "Shop": { "Name": "My Shop", "MaxItemsPerOrder": 10 }
 
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,9 +14,13 @@ using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Bind the "Shop" section of appsettings.json to the ShopOptions class.
-builder.Services.Configure<ShopOptions>(
-    builder.Configuration.GetSection("Shop"));
+// Bind the "Shop" section of appsettings.json to the ShopOptions class,
+// and validate it at startup. A bad value in config stops the app at
+// startup instead of causing a strange bug at 2am.
+builder.Services.AddOptions<ShopOptions>()
+    .Bind(builder.Configuration.GetSection("Shop"))
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
 
 var app = builder.Build();
 
@@ -43,8 +48,12 @@ app.Run();
 
 // Types must come AFTER the top-level statements in a Program.cs file.
 // Typed settings, with safe defaults if a key is missing.
+// The rules are checked at startup by ValidateDataAnnotations().
 public sealed class ShopOptions
 {
+    [Required]
     public string Name { get; set; } = "My Shop";
+
+    [Range(1, 100)]
     public int MaxItemsPerOrder { get; set; } = 10;
 }

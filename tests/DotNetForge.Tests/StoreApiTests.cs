@@ -23,6 +23,20 @@ public sealed class StoreApiFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+
+        // WebApplicationFactory looks for a folder named after the API
+        // assembly ("StoreApi") next to the solution file. My API lives
+        // in 03-EF-Core-Data/projects/store-api instead, so without this
+        // the factory tries <repo>/StoreApi, which does not exist, and
+        // the host crashes before the first test runs. I point it at the
+        // real project folder: from the test output folder, five levels
+        // up is the repo root (net10.0 -> Debug -> bin ->
+        // DotNetForge.Tests -> tests).
+        var repoRoot = Path.GetFullPath(Path.Combine(
+            AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
+        builder.UseContentRoot(Path.Combine(
+            repoRoot, "03-EF-Core-Data", "projects", "store-api"));
+
         builder.ConfigureServices(services =>
         {
             // Swap the real SQLite file for a temp file, only for tests.

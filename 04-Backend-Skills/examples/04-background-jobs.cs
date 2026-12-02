@@ -46,6 +46,7 @@ public sealed class EmailWorker : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        _logger.LogInformation("Email worker started.");
         while (!stoppingToken.IsCancellationRequested)
         {
             var job = await _queue.DequeueAsync(stoppingToken);
@@ -59,10 +60,26 @@ public sealed class EmailWorker : BackgroundService
         {
             try
             {
+                _logger.LogInformation("Email try {Attempt} for order {OrderId}", attempt, job.OrderId);
+
+                // Demo failure: order 999 fails on the first try on
+                // purpose, so I can watch the retry in the logs.
+                if (job.OrderId == 999 && attempt == 1)
+                {
+                    throw new InvalidOperationException("Simulated email failure for order 999.");
+                }
+
                 // Replace this line with a real email call.
                 await Task.Delay(500, token);
                 _logger.LogInformation("Email sent for order {OrderId}", job.OrderId);
                 return;
+            }
+            catch (OperationCanceledException)
+            {
+                // Shutdown, not a failed email. I never swallow this:
+                // I rethrow so the worker stops instead of logging a
+                // fake retry and waiting out a retry delay.
+                throw;
             }
             catch (Exception ex)
             {
