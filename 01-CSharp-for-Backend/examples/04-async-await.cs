@@ -15,12 +15,25 @@ catch (OperationCanceledException)
 }
 
 // Run two independent calls at the same time, then wait for both.
+// The two calls are fake and independent: ChargeAsync does not need the
+// loaded order. In a real checkout the charge depends on the loaded
+// order, so I would await the load first and only charge after it succeeds.
 static async Task ProcessOrderAsync(int orderId, CancellationToken token)
 {
     Task<string> orderTask = LoadOrderAsync(orderId, token);
     Task<bool> chargeTask = ChargeAsync(orderId, token);
 
-    await Task.WhenAll(orderTask, chargeTask);
+    try
+    {
+        await Task.WhenAll(orderTask, chargeTask);
+    }
+    catch (Exception ex)
+    {
+        // One call failed. I say which one, and I do not pretend both ran.
+        Console.WriteLine($"Order {orderId} failed: {ex.GetType().Name}: {ex.Message}");
+        Console.WriteLine($"Load done: {orderTask.IsCompletedSuccessfully}, charge done: {chargeTask.IsCompletedSuccessfully}");
+        return;
+    }
 
     string orderName = await orderTask;
     bool charged = await chargeTask;

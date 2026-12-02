@@ -4,6 +4,7 @@
 // Then call: curl http://localhost:5000/minimal/books
 //         and: curl http://localhost:5000/api/books
 
+using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -14,26 +15,25 @@ var builder = WebApplication.CreateBuilder(args);
 // Controllers need these two lines. Minimal APIs do not.
 builder.Services.AddControllers();
 
+// ONE shared store for both styles, thread-safe. The old version had two
+// separate List<Book> stores: a book added through the Minimal API never
+// showed up in the controller, and a plain List is not thread-safe when
+// two requests write at the same time.
+builder.Services.AddSingleton<BookStore>();
+
 var app = builder.Build();
 
 // --- Style A: Minimal API. Short, direct, no class. ---
-var books = new List<Book>
-{
-    new(Guid.NewGuid(), "Clean Code", "Robert Martin"),
-    new(Guid.NewGuid(), "The Pragmatic Programmer", "Andy Hunt"),
-};
+app.MapGet("/minimal/books", (BookStore store) => Results.Ok(store.GetAll()));
 
-app.MapGet("/minimal/books", () => Results.Ok(books));
-
-app.MapPost("/minimal/books", (BookInput input) =>
+app.MapPost("/minimal/books", (BookInput input, BookStore store) =>
 {
     if (string.IsNullOrWhiteSpace(input.Title))
     {
         return Results.BadRequest(new { Error = "Title is required." });
     }
 
-    var book = new Book(Guid.NewGuid(), input.Title, input.Author);
-    books.Add(book);
+    var book = store.Add(input.Title, input.Author);
     return Results.Created($"/minimal/books/{book.Id}", book);
 });
 
@@ -46,18 +46,40 @@ app.Run();
 public record Book(Guid Id, string Title, string Author);
 public record BookInput(string Title, string Author);
 
+// The shared store. Both styles read and write the same books.
+public sealed class BookStore
+{
+    private readonly ConcurrentDictionary<Guid, Book> _books = new();
+
+    public BookStore()
+    {
+        Add("Clean Code", "Robert Martin");
+        Add("The Pragmatic Programmer", "Andy Hunt");
+    }
+
+    public IEnumerable<Book> GetAll() => _books.Values.OrderBy(b => b.Title).ToList();
+
+    public Book Add(string title, string author)
+    {
+        var book = new Book(Guid.NewGuid(), title, author);
+        _books[book.Id] = book;
+        return book;
+    }
+}
+
 [ApiController]
 [Route("api/books")]
 public sealed class BooksController : ControllerBase
 {
-    private static readonly List<Book> Store = new()
+    private readonly BookStore _store;
+
+    public BooksController(BookStore store)
     {
-        new Book(Guid.NewGuid(), "Clean Code", "Robert Martin"),
-        new Book(Guid.NewGuid(), "The Pragmatic Programmer", "Andy Hunt"),
-    };
+        _store = store;
+    }
 
     [HttpGet]
-    public IActionResult GetAll() => Ok(Store);
+    public IActionResult GetAll() => Ok(_store.GetAll());
 
     [HttpPost]
     public IActionResult Create(BookInput input)
@@ -67,8 +89,7 @@ public sealed class BooksController : ControllerBase
             return BadRequest(new { Error = "Title is required." });
         }
 
-        var book = new Book(Guid.NewGuid(), input.Title, input.Author);
-        Store.Add(book);
+        var book = _store.Add(input.Title, input.Author);
         return Created($"/api/books/{book.Id}", book);
     }
 }

@@ -10,9 +10,9 @@ Build a pipeline with two custom middlewares: one that adds a request ID, and on
 
 1. Create a new folder `task2` and run `dotnet new web -n Task2Api` inside it.
 2. Add a request-ID middleware: it creates a short ID, adds it as the `X-Request-Id` response header, and stores it in `context.Items`.
-3. Add a timing middleware: it starts a timer, calls `next`, then logs the method, path, status code, and time in milliseconds.
+3. Add a timing middleware: it starts a timer, calls `next` inside a `try/finally`, then logs the method, path, status code, and time in milliseconds. The `finally` matters: without it, the timing line never runs for `/boom`, because the exception skips the log line after `next`.
 4. Add three endpoints: `GET /fast`, `GET /slow` (waits 200 ms), and `GET /boom` (throws an exception).
-5. Register an error-handling middleware FIRST in the pipeline, so it catches the exception from `/boom` and returns 500 with `{ "error": "Something went wrong." }`.
+5. Register an error-handling middleware FIRST in the pipeline, so it catches the exception from `/boom` and returns 500 with `{ "Error": "Something went wrong." }`.
 6. Run the app. Call all three endpoints with `curl -v`. Check that every response has an `X-Request-Id` header and that the logs show the timing.
 
 ## Acceptance Criteria

@@ -1,17 +1,17 @@
 # Level 2 — ASP.NET Core
 
-Build real backend APIs with ASP.NET Core. This level takes you from "I can write C#" to "I can ship an API that other apps can use."
+I build real backend APIs with ASP.NET Core here. This level takes me from "I can write C#" to "I can ship an API that other apps can use."
 
-## Contents
+## Level map
 
-Read the notes in order. Each note has a matching task and example.
-
-1. [Minimal API vs Controller](notes/01-minimal-api-vs-controller.md) — options, trade-offs, my decision
-2. [Routing and Middleware](notes/02-routing-middleware.md) — routing and the middleware pipeline
-3. [Dependency Injection](notes/03-dependency-injection.md) — dependency injection and service lifetimes
-4. [Configuration and Logging](notes/04-configuration-logging.md) — configuration, the options pattern, and logging
-5. [Validation and Error Handling](notes/05-validation-error-handling.md) — validation and one error shape
-6. [API Design](notes/06-api-design.md) — REST API design, status codes, versioning
+| # | Note | What I learn |
+| --- | --- | --- |
+| 01 | [Minimal API vs Controller](notes/01-minimal-api-vs-controller.md) | Minimal APIs, controllers, filters, binding |
+| 02 | [Routing and Middleware](notes/02-routing-middleware.md) | Routing and the middleware pipeline |
+| 03 | [Dependency Injection](notes/03-dependency-injection.md) | Dependency injection and service lifetimes |
+| 04 | [Configuration and Logging](notes/04-configuration-logging.md) | Configuration, the options pattern, and logging |
+| 05 | [Validation and Error Handling](notes/05-validation-error-handling.md) | Validation and one error shape |
+| 06 | [API Design](notes/06-api-design.md) | REST API design, status codes, versioning |
 
 - [Tasks](tasks/) — one practical task per note: `task1.md` to `task6.md`
 - [Examples](examples/) — one runnable example per note: `01-...cs` to `06-...cs`
@@ -19,23 +19,34 @@ Read the notes in order. Each note has a matching task and example.
 - [Project: todo-api](projects/todo-api/) — a complete Minimal API Todo app
 - [Exam](exam.md) — 10 questions, with answers in [exam-solutions.md](exam-solutions.md)
 
-## What You Will Learn
+## Assumes
 
-- When to use a Minimal API and when to use a controller.
-- How routing and middleware move a request through your app.
-- How dependency injection works, and the three service lifetimes.
-- How configuration and logging work in each environment.
-- How to validate input and return one clear error shape.
-- How to design a clean REST API that clients can trust.
+- Level 1 (modern C#) or the same basics: records, nullable reference types, `async`/`await`.
+- .NET 10 SDK installed. I check with `dotnet --version`.
+- A tool to call APIs: `curl`, Postman, or my browser.
 
-## How to Use This Level
+## Unlocks
 
-1. Read the notes in order, 01 to 06. Each note starts with a real production problem, not with theory.
-2. Run the example for the note you just read. Each example is a small, self-contained snippet. Read the comments, then change one thing and see what breaks.
-3. Do the task for that note. Each task has acceptance criteria. Do not skip them.
-4. Solve the problems in `problems/`. Easy first, then medium.
-5. Build the Todo API project. It pulls everything together.
-6. Take the exam. Check your answers in `exam-solutions.md`. If you score under 7, re-read the notes you missed.
+- Level 3 (EF Core): I replace the in-memory todo store with a real database.
+- Level 4 (Backend Skills): I add auth, caching, and background jobs to an API like this one.
+
+## After this level I can
+
+- Choose between a Minimal API and a controller, and keep one style per project.
+- Read and build a middleware pipeline in the right order.
+- Register services with the right lifetime — scoped per request, never per user.
+- Read config with the options pattern and log with levels, without leaking secrets.
+- Validate input and return one error shape: `{ Error, Errors? }`.
+- Design a clean REST API that clients can trust: nouns, status codes, pagination, versioning.
+
+## How I use this level
+
+1. I read the notes in order, 01 to 06. Each note starts with a real production problem, not with theory.
+2. I run the example for the note I just read. Each example is a small snippet in a project from `dotnet new web`. I read the comments, then I change one thing and see what breaks.
+3. I do the task for that note. Each task has acceptance criteria. I do not skip them.
+4. I solve the problems in `problems/`. Easy first, then medium.
+5. I build the Todo API project. It pulls everything together.
+6. I take the exam and check my answers in `exam-solutions.md`. If I score under 7, I re-read the notes I missed.
 
 ## Files
 
@@ -51,19 +62,30 @@ Read the notes in order. Each note has a matching task and example.
 | `examples/01-minimal-api-vs-controller.cs` – `examples/06-api-design.cs` | Small runnable snippets, one per note |
 | `problems/easy.md` | 5 easy practice problems |
 | `problems/medium.md` | 5 medium practice problems |
-| `projects/todo-api/` | A complete Minimal API Todo app with tests you can run |
+| `projects/todo-api/` | A complete Minimal API Todo app (no test project yet) |
 | `exam.md` | 10 questions: multiple choice, code reading, design |
 | `exam-solutions.md` | Answers with short reasons |
 
-## Prerequisites
-
-- Level 1 (modern C#) or the same basics: records, nullable reference types, `async`/`await`.
-- .NET 10 SDK installed. Check with `dotnet --version`.
-- A tool to call APIs: `curl`, Postman, or your browser.
-
-## Rules for This Level
+## Rules for this level
 
 - Simple English only. Short sentences. No magic.
 - Every endpoint returns the right status code: 201 for create, 400 for bad input, 404 for not found.
-- Every API returns one error shape. Never leak a stack trace to a client.
-- Keep `Program.cs` thin. Move logic into services.
+- Every API returns one error shape, `{ Error, Errors? }`. I never leak a stack trace to a client.
+- I keep `Program.cs` thin. I move logic into services.
+- I do not claim a build I have not run: no .NET SDK was installed where I wrote this level, so I verify with `dotnet build` on my own machine.
+
+## How to run an example
+
+Each example is a snippet, not a full app. I create a project once, then replace `Program.cs` with the example file:
+
+```bash
+dotnet new web -n MyExample
+cd MyExample
+dotnet run
+```
+
+For the project, I go to `projects/todo-api` and run:
+
+```bash
+dotnet run
+```

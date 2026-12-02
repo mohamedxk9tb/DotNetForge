@@ -1,46 +1,28 @@
-# Minimal API vs Controller
+# 01 — Minimal API vs Controller
 
-## The real problem
+## TL;DR
 
-You ship a small API. Your team grows. New developers open the code and ask: where does a request go? In a big app, the answer is hard to find. Endpoints live in many files. Some logic hides in filters. Some hides in base classes. A new hire changes one thing and breaks three endpoints.
+I use Minimal APIs for a small service: the route and the logic sit in one place, with no base class. For a big team with many endpoints and shared filters, I may use controllers instead. I pick one style per project and stay consistent.
 
-The real problem is not "which style is faster." The real problem is: how do we keep the code easy to read, easy to test, and easy to change when the team grows?
+## The problem I hit
 
-## Options
+I shipped a small API, my team grew, and new developers opened the code and asked: where does a request go? Endpoints lived in many files. Some logic hid in filters. Some hid in base classes. A new hire changed one thing and broke three endpoints. The real problem was not "which style is faster". The real problem was: how do I keep the code easy to read, easy to test, and easy to change when the team grows?
 
-**Option A: Minimal API.** You map endpoints in `Program.cs` or in small endpoint files. Each endpoint is a short lambda or method. No base class. No attributes on a class.
+> 💡 **Why this matters:** the style I pick decides where a new developer looks first. I want that answer to be one obvious place.
 
-**Option B: Controller.** You create a class that inherits from `ControllerBase`. You add methods with attributes like `[HttpGet]` and `[HttpPost]`. The framework finds the class and routes requests to it.
-
-**Option C: Mix both.** Use Minimal APIs for simple endpoints and controllers for complex areas. This is allowed. Many real teams do it.
-
-## Trade-offs
-
-Minimal APIs are short and direct. You see the route and the logic in one place. They have less boilerplate. They are a good fit for small services and microservices.
-
-Controllers are structured. They group related endpoints in one class. They work well with filters, model binding, and large teams. They are the older, well-known style. Every ASP.NET developer knows them.
-
-Minimal APIs can become messy in `Program.cs` if you put everything there. Controllers can become messy too, when one controller grows to 500 lines with ten actions.
-
-## My decision and why
-
-For this level, use Minimal APIs. The reason is simple: you learn the core ideas faster. You see routing, binding, and responses without extra layers. You can still move to controllers later. The ideas transfer.
-
-For a big team with many endpoints and shared filters, I may choose controllers. That is a valid choice. My decision is not "one style always wins." It is "pick the style that fits the size of the app and the size of the team."
-
-## Code
+## How it works
 
 ```csharp
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
-
 var builder = WebApplication.CreateBuilder(args);
 var app = builder.Build();
 
-// A simple GET endpoint. No controller class needed.
+// A simple GET endpoint. No controller class is needed.
 app.MapGet("/hello", () => Results.Ok(new { Message = "Hello" }));
 
-// A POST endpoint. The framework binds the JSON body to the record.
+// A POST endpoint. The framework binds the JSON body to the record,
+// and it binds route values, query strings, and headers the same way.
+// A Minimal API endpoint can also use an endpoint filter for one
+// endpoint only, instead of middleware for the whole app.
 app.MapPost("/todos", (TodoInput input) =>
 {
     if (string.IsNullOrWhiteSpace(input.Title))
@@ -58,31 +40,37 @@ public record TodoInput(string Title);
 public record Todo(Guid Id, string Title, bool IsDone);
 ```
 
-## Line-by-line walkthrough
+`WebApplication.CreateBuilder(args)` builds the app and reads config. `app.MapGet("/hello", ...)` maps a GET route to a handler that returns 200 with JSON. `app.MapPost("/todos", ...)` maps a POST route, and the `TodoInput` parameter is bound from the JSON body automatically. A valid create returns 201 with a location header. A controller does the same job with a class that inherits from `ControllerBase` and methods marked `[HttpGet]` and `[HttpPost]`.
 
-`WebApplication.CreateBuilder(args)` builds the app and reads config. `builder.Build()` creates the app object. `app.MapGet("/hello", ...)` maps a GET route to a handler. The handler returns `Results.Ok(...)`, which sends status 200 with JSON. `app.MapPost("/todos", ...)` maps a POST route. The `TodoInput` parameter is bound from the JSON body automatically. If the title is empty, we return 400. If it is valid, we create a `Todo` and return 201 with a location header. `app.Run()` starts the server.
+> ⚠️ **Watch out:** `Program.cs` grows to 1,000 lines if I put every endpoint in it. I move endpoints into small files grouped by resource, and I move logic into services.
 
-## What can go wrong in production
+## What can go wrong
 
-First, `Program.cs` grows to 1,000 lines. Nobody can find anything. Second, you copy the same validation code into ten endpoints. A bug fix in one place never reaches the others. Third, you return different error shapes from different endpoints. Clients cannot parse errors in one way.
+I copy the same validation code into ten endpoints, and a bug fix in one place never reaches the others. I return different error shapes from different endpoints, so clients cannot parse errors in one way. I use a controller and a Minimal API for the same route, so one hides the other. I return 200 for a create instead of 201, so clients cannot tell a create from a read.
 
-## How to debug it
+> 📌 **Remember:** my one error shape for this level is `{ Error, Errors? }` — a message, plus a field-error list only for validation. I use it in every note, every example, and the todo-api project.
 
-Start with the route. Run the app and call the endpoint with `curl`. If you get 404, the route is wrong or the app did not map it. Check the order of `Map` calls and the exact path. If you get 400, the JSON body does not match the model. Print the model or log the request. If the endpoint works locally but not in production, check the port, the URL, and the reverse proxy settings.
+## When to use it
 
-## How I review this in a PR
+| Case | What I use |
+| --- | --- |
+| A small service, a few endpoints, a small team | Minimal APIs |
+| Many endpoints, shared filters, a large team | Controllers |
+| A simple endpoint that needs one extra check | An endpoint filter on a Minimal API |
+| A project that already uses one style | The same style — I do not mix both for the same route |
 
-I ask: is `Program.cs` small? Are endpoints grouped in small files? Is validation in one place? Are status codes correct (201 for create, 400 for bad input)? Is the response shape the same across endpoints? If the PR adds a fifth endpoint to `Program.cs`, I ask for a separate endpoint file.
+## Try it
 
-## Common mistakes
+1. Copy the code above into a project from `dotnet new web` and run it.
+2. Call `POST /todos` with an empty title, then with a valid title, and read the status codes.
+3. Move the two endpoints into a separate file grouped by resource and keep `Program.cs` thin.
 
-- Putting all endpoints in `Program.cs`.
-- Returning 200 for a create instead of 201.
-- Returning a plain string as an error instead of a JSON object.
-- Using a controller and a Minimal API for the same route, so one hides the other.
-- Copying validation logic instead of sharing it.
+## Exit checklist
 
-**Key takeaway:** Minimal APIs and controllers both work. Pick one style for a project and stay consistent. Keep endpoints small. Keep `Program.cs` thin. Move logic into services so endpoints stay short.
+- [ ] `Program.cs` is thin: endpoints live in small files, logic lives in services.
+- [ ] Validation sits in one place, not copied into every endpoint.
+- [ ] A create returns 201, bad input returns 400, and every error uses `{ Error, Errors? }`.
+- [ ] One style is used for the whole project.
 
 ---
 

@@ -21,6 +21,7 @@ Console.WriteLine(CheckValue(-5));
 Console.WriteLine(CheckValue("Hi"));
 Console.WriteLine(CheckValue(""));
 Console.WriteLine(CheckValue(null));
+Console.WriteLine(CheckValue(2.5));
 
 static string Describe(Order order) => order switch
 {

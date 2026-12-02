@@ -17,7 +17,7 @@ Hints: filter with `Where` before you group. Use `o.Customer is not null` in the
 
 An order moves through statuses: `Created`, `Paid`, `Shipped`. A bug in the old code changed old versions by accident.
 
-Goal: store every version of one order in a list. Each status change must create a new record with `with`. Print all versions. Prove the first version still says `Created` after all changes.
+Goal: store every version of one order in a list. Each status change must create a new record with `with`, moving `Status` through the `OrderStatus` enum (`Created`, `Paid`, `Shipped`). Print all versions. Prove the first version still says `Created` after all changes.
 
 Input: one order, total 150.
 Output: three lines, one per version, with the status of each.
@@ -28,23 +28,25 @@ Hints: use a `sealed record`. Keep the history in a `List<Order>`. Never set a p
 
 A checkout calls a payment service and a stock service. Each call takes 1 second. The payment service sometimes hangs.
 
-Goal: run both calls at the same time. Cancel the whole checkout if it takes more than 2 seconds. Print a clear message when it is cancelled. Print success when both calls finish in time.
+Goal: run both calls at the same time. Cancel the whole checkout if it takes more than 2 seconds. Print a clear message when it is cancelled. Print success when both calls finish in time. To make the timeout reachable, make the payment call take 5 seconds (a hang), while the stock call takes 1 second — with both calls at 1 second and a 2 second timeout, cancellation could never happen.
 
-Input: order id 1, timeout 2 seconds.
+Input: order id 1, timeout 2 seconds, payment call delayed 5 seconds.
 Output: `Checkout done` on success, or `Checkout cancelled` on timeout.
 
 Hints: use a `CancellationTokenSource` with a timeout. Pass the token to both calls. Catch `OperationCanceledException`. Start both tasks before you await them.
+
+Acceptance: run it twice — once with both calls at 1 second (I must see `Checkout done`), and once with the payment call at 5 seconds (I must see `Checkout cancelled`, not a hang and not a success).
 
 ## 4. Payment errors, three kinds
 
 A payment method can fail in three ways: bad input (a negative amount), a business failure (amount over 1000), and an unknown error.
 
-Goal: write a method `Pay(decimal amount)` that throws `ArgumentException` for a negative amount and a custom `PaymentFailedException` for an amount over 1000. Write a caller that catches each case separately and prints a different message for each. Do not use one general catch for all three.
+Goal: write a method `Pay(decimal amount)` that throws `ArgumentOutOfRangeException` for a negative amount and a custom `PaymentFailedException` for an amount over 1000. Add a fourth input that produces a genuinely unexpected error: amount `777` makes `Pay` throw `InvalidOperationException` (the payment gateway is down). Write a caller that catches each case separately — out of range, payment failed, unexpected — and prints a different message for each. Do not use one general catch for all three kinds.
 
-Input: `-10`, `500`, `1500`.
-Output: a bad input message, a success message, and a payment failed message.
+Input: `-10`, `500`, `1500`, `777`.
+Output: a bad input message, a success message, a payment failed message, and an unexpected error message.
 
-Hints: create the custom exception as a `sealed` class. Order the catch blocks from specific to general. Use `TryParse` style thinking: validate before you act.
+Hints: create the custom exception as a `sealed` class. Order the catch blocks from specific to general: `ArgumentOutOfRangeException` before `ArgumentException`, then `PaymentFailedException`, then `Exception`. The third kind of failure must come from a real fourth path in the code — I cannot catch an error that no input can produce.
 
 ## 5. Describe any order, any value
 

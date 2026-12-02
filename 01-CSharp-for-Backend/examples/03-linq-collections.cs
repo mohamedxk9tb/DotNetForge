@@ -32,6 +32,10 @@ Console.WriteLine(bigOrder?.Customer ?? "No big order");
 bool hasUnpaid = orders.Any(o => !o.IsPaid);
 Console.WriteLine($"Has unpaid: {hasUnpaid}");
 
+// List<T>.Count is a property, not a walk: O(1). Count() is only slow on
+// a lazy sequence, where it has to walk every item.
+Console.WriteLine($"Orders in list: {orders.Count}");
+
 // The largest paid order, or null when there is no paid order.
 var largest = orders.Where(o => o.IsPaid).OrderByDescending(o => o.Total).FirstOrDefault();
 Console.WriteLine(largest is null ? "No paid orders" : $"Largest: {largest.Customer} - {largest.Total}");

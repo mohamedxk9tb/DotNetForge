@@ -38,11 +38,28 @@ out/
 
 # Secrets and local settings - NEVER commit real secrets
 .env
+.env.*
+appsettings.json
 appsettings.Development.json
 appsettings.Production.json
 secrets.json
 *.pfx
 *.key
+# Test run output
+TestResults/
+# NOTE: appsettings.json is ignored on purpose, because a live secret was
+# once committed in it. The committed template is appsettings.example.json
+# (see 05-Architecture-Production/projects/ecommerce-api/). If a project
+# needs a committed appsettings.json, it must contain no secret at all,
+# and the exception must be written here with its reason.
+# Documented exceptions (both verified secret-free, 2026-12-02):
+# - 02-ASPNET-Core/projects/todo-api/appsettings.json: logging + page-size
+#   limits only, no connection string and no key.
+# - 05-Architecture-Production/projects/ecommerce-api/appsettings.json:
+#   local SQLite connection string + Jwt Issuer/Audience only, no key;
+#   the key comes from user secrets or env vars.
+!02-ASPNET-Core/projects/todo-api/appsettings.json
+!05-Architecture-Production/projects/ecommerce-api/appsettings.json
 
 # OS files
 .DS_Store

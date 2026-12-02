@@ -1,15 +1,17 @@
-# Level 1 - Modern C# for Backend
+# Level 1 — Modern C# for Backend
 
-## Contents
+I learn modern C# as a backend tool here. No desktop. No GUI. Only the C# I need to build APIs and services.
 
-Read the notes in order. Each note has a matching task and example.
+## Level map
 
-1. [Types and Nullable](notes/01-types-and-nullable.md) — types, null, `?`, `??`, guards
-2. [Records and Immutability](notes/02-records-and-immutability.md) — records, `with`, value equality
-3. [LINQ and Collections](notes/03-linq-collections.md) — LINQ, lazy evaluation, `Where`, `GroupBy`
-4. [Async and Await](notes/04-async-await.md) — async, await, `Task`, `WhenAll`, cancellation
-5. [Exceptions](notes/05-exceptions.md) — exceptions, custom exceptions, `TryParse`, rethrow
-6. [Pattern Matching](notes/06-pattern-matching.md) — switch expressions, property and type patterns
+| # | Note | What I learn |
+| --- | --- | --- |
+| 01 | [Types and Nullable](notes/01-types-and-nullable.md) | types, null, `?`, `??`, guards |
+| 02 | [Records and Immutability](notes/02-records-and-immutability.md) | records, `with`, value equality, `OrderStatus` enum |
+| 03 | [LINQ and Collections](notes/03-linq-collections.md) | LINQ, lazy evaluation, `Where`, `GroupBy` |
+| 04 | [Async and Await](notes/04-async-await.md) | async, await, `Task`, `WhenAll`, cancellation |
+| 05 | [Exceptions](notes/05-exceptions.md) | exceptions, custom exceptions, `TryParse`, rethrow, `Result<T>` |
+| 06 | [Pattern Matching](notes/06-pattern-matching.md) | switch expressions, property and type patterns |
 
 - [Tasks](tasks/) — one practical task per note: `task1.md` to `task6.md`
 - [Examples](examples/) — one runnable example per note: `01-...cs` to `06-...cs`
@@ -17,57 +19,55 @@ Read the notes in order. Each note has a matching task and example.
 - [Project: order-processor](projects/order-processor/) — a console app that uses all six topics together
 - [Exam](exam.md) — 10 questions, with answers in [exam-solutions.md](exam-solutions.md)
 
-## What this level is
+## Assumes
 
-This level teaches modern C# as a backend tool. No desktop. No GUI. Only the C# you need to build APIs and services.
+- Basic C# syntax: variables, methods, classes, loops, if statements.
+- .NET 10 SDK installed. A code editor — VS Code is enough.
+- No database or web framework is needed for this level.
 
-You learn by reading a real production problem first, then the options, then my decision. Each note ends with what can go wrong and how I would review the code in a PR.
+## Unlocks
 
-## What you will learn
+- Level 2 (ASP.NET Core): I write endpoints in C# that use records, nullable types, async, and exceptions from this level.
+- Level 3 (EF Core): I query a database with the LINQ from this level.
 
-After this level, you can:
+## After this level I can
 
 - Use types and nullable reference types to stop null crashes before they reach production.
 - Use records and immutability to stop shared data from changing by accident.
 - Use LINQ to write short, clear queries over collections instead of long loops.
-- Use async and await so your server can handle many waiting requests at once.
-- Use exceptions correctly: catch what you can handle, log the rest, never hide a failure.
+- Use async and await so my server can handle many waiting requests at once.
+- Use exceptions correctly: catch what I can handle, log the rest, never hide a failure.
 - Use pattern matching to replace long if-else chains with clear rules.
 
-## Prerequisites
+## How I use this level
 
-- .NET 10 SDK installed.
-- A code editor. VS Code is enough.
-- Basic C# syntax: variables, methods, classes, loops, if statements.
-- No database or web framework is needed for this level.
+1. I read one note at a time, in order. The notes build on each other.
+2. I run the matching example: I create a console project once, then replace `Program.cs` with the example file. The `examples/` folder has no project file, so `dotnet run` inside it does not work.
+3. I do the matching task. I build the small thing. I do not just read it.
+4. I try the problems in `problems/`. Easy first, then medium.
+5. I finish the `order-processor` project. It uses all six topics together.
+6. I take the exam in `exam.md` and check my answers in `exam-solutions.md`.
 
-## How to use this level
-
-1. Read one note at a time, in order. The notes build on each other.
-2. Run the matching example: `dotnet run` inside the example folder, or copy the file into a new console project.
-3. Do the matching task. Build the small thing. Do not just read it.
-4. Try the problems in `problems/`. Start with easy, then medium.
-5. Finish the `order-processor` project. It uses all six topics together.
-6. Take the exam in `exam.md`. Check your answers in `exam-solutions.md`.
-
-Do not skip the tasks. Reading about async is not the same as writing async code that works.
+I do not skip the tasks. Reading about async is not the same as writing async code that works.
 
 ## File list
 
-- `README.md` - this file.
-- `exam.md` - 10 questions: 4 multiple choice, 3 code reading, 3 design questions.
-- `exam-solutions.md` - answers with short reasons.
-- `notes/01-types-and-nullable.md` - types, null, `?`, `??`, guards.
-- `notes/02-records-and-immutability.md` - records, `with`, value equality.
-- `notes/03-linq-collections.md` - LINQ, lazy evaluation, `Where`, `GroupBy`.
-- `notes/04-async-await.md` - async, await, `Task`, `WhenAll`, cancellation.
-- `notes/05-exceptions.md` - exceptions, custom exceptions, `TryParse`, rethrow.
-- `notes/06-pattern-matching.md` - switch expressions, property and type patterns.
-- `tasks/task1.md` to `tasks/task6.md` - one practical task per note, in the same order.
-- `examples/01-types-and-nullable.cs` to `examples/06-pattern-matching.cs` - one runnable example per note.
-- `problems/easy.md` - 5 easy problems.
-- `problems/medium.md` - 5 medium problems.
-- `projects/order-processor/` - a small console app that uses all six topics.
+| File | What it is |
+| --- | --- |
+| `README.md` | This file |
+| `exam.md` | 10 questions: 4 multiple choice, 3 code reading, 3 design questions |
+| `exam-solutions.md` | Answers with short reasons |
+| `notes/01-types-and-nullable.md` | Types, null, `?`, `??`, guards |
+| `notes/02-records-and-immutability.md` | Records, `with`, value equality |
+| `notes/03-linq-collections.md` | LINQ, lazy evaluation, `Where`, `GroupBy` |
+| `notes/04-async-await.md` | Async, await, `Task`, `WhenAll`, cancellation |
+| `notes/05-exceptions.md` | Exceptions, custom exceptions, `TryParse`, rethrow |
+| `notes/06-pattern-matching.md` | Switch expressions, property and type patterns |
+| `tasks/task1.md` – `tasks/task6.md` | One practical task per note, in the same order |
+| `examples/01-types-and-nullable.cs` – `examples/06-pattern-matching.cs` | One runnable example per note |
+| `problems/easy.md` | 5 easy problems |
+| `problems/medium.md` | 5 medium problems |
+| `projects/order-processor/` | A small console app that uses all six topics |
 
 ## How to run an example
 
@@ -85,4 +85,4 @@ For the project, go to `projects/order-processor` and run:
 dotnet run
 ```
 
-Note: the code in this level was written for .NET 10 with nullable enabled. It builds clean with `dotnet build DotNetForge.sln` from the repo root (use .NET 10 SDK 10.0.115, pinned in `global.json`).
+Note: the code in this level targets .NET 10 with nullable enabled. I have not run a build in the environment where I wrote it — no .NET SDK was installed there — so I do not claim it builds clean. I verify it on my own machine with `dotnet build DotNetForge.sln` from the repo root (use .NET 10 SDK 10.0.115, pinned in `global.json`).

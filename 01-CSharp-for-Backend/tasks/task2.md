@@ -10,17 +10,17 @@ Build a small order tracker where an order status can only change by creating a 
 
 A console app with an `Order` record and a list that stores every version.
 
-- `Order` has `Id`, `CustomerName`, `Total`, and `Status`.
-- The app creates an order with status `Created`.
-- It creates a new version with status `Paid` using `with`.
-- It creates a new version with status `Shipped` using `with`.
+- `Order` has `Id`, `CustomerName`, `Total`, and `Status` (an `OrderStatus` enum: `Created`, `Paid`, `Shipped`, `Cancelled`).
+- The app creates an order with status `OrderStatus.Created`.
+- It creates a new version with status `OrderStatus.Paid` using `with`.
+- It creates a new version with status `OrderStatus.Shipped` using `with`.
 - It prints all three versions. The first must still say `Created`.
 - It checks that two orders with the same values are equal with `==`.
 
 ## Steps
 
 1. Create a new console project with `dotnet new console -n OrderTracker`.
-2. Create the `Order` record. Make it `sealed`.
+2. Create the `Order` record and the `OrderStatus` enum. Make the record `sealed`.
 3. Create the first order. Add it to a `List<Order>` called `history`.
 4. Use `with` to make the paid version. Add it to `history`.
 5. Use `with` to make the shipped version from the paid version. Add it to `history`.

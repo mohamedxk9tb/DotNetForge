@@ -1,48 +1,39 @@
-# API Design
+# 06 — API Design
 
-## The real problem
+## TL;DR
 
-Your API works, but nobody can use it without asking you questions. One endpoint is `/getTodos`. Another is `/todo/create`. A third returns 200 when a create fails. Clients guess. Mobile developers write workarounds. A year later, you must change a response shape, and three apps break at once.
+I design a REST API as a contract: nouns in the URL, verbs in the HTTP method, the right status code, one error shape, pagination on every list, and a version in the URL before I break anything.
 
-The real problem is not code. It is a contract. An API is a promise to its clients. A bad promise is expensive to keep and expensive to break.
+## The problem I hit
 
-## Options
+My API worked, but nobody could use it without asking me questions. One endpoint was `/getTodos`. Another was `/todo/create`. A third returned 200 when a create failed. Clients guessed. Mobile developers wrote workarounds. A year later, I had to change a response shape, and three apps broke at once. The problem was not code. It was a contract.
 
-**Option A: REST with clear resources.** Nouns in the URL, HTTP verbs for actions. `GET /todos`, `POST /todos`, `GET /todos/{id}`, `PUT /todos/{id}`, `DELETE /todos/{id}`. Status codes carry meaning: 201 for create, 404 for not found.
+> 💡 **Why this matters:** a client developer should be able to use my API from the route table alone, without asking me anything.
 
-**Option B: RPC style.** Verbs in the URL, like `/createTodo` and `/deleteTodo`. Easy to write at first. Hard to keep consistent as the API grows.
-
-**Option C: GraphQL.** Clients ask for exactly the fields they need. Powerful and flexible. It adds a new layer, new tooling, and new ways to write slow queries. Too much for most small APIs.
-
-## Trade-offs
-
-REST is simple, well known, and easy to cache. It can be chatty: a client may need three calls to get one screen of data. RPC is easy to start, but every team invents its own style, so the API becomes a mess of verbs. GraphQL fixes over-fetching, but it needs more skill and more care with performance.
-
-## My decision and why
-
-Use REST for this level and for most small APIs. Resources are nouns. Verbs live in HTTP methods, not in the URL. Use the right status code. Use the same response shape everywhere. Version the API when you must change it: `/api/v1/todos` today, `/api/v2/todos` when the shape changes. Never break v1 without warning.
-
-## Code
+## How it works
 
 ```csharp
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
-
 var builder = WebApplication.CreateBuilder(args);
 var app = builder.Build();
 
 // A group keeps the /api/v1/todos prefix in one place.
 var todos = app.MapGroup("/api/v1/todos");
 
-todos.MapGet("/", () =>
+// In a real app this store is a service. Here it is one seeded todo,
+// so the 404 paths below are real: an unknown id is not found.
+var store = new Dictionary<Guid, Todo>
 {
-    return Results.Ok(new List<Todo>());
-});
+    [Guid.Parse("11111111-1111-1111-1111-111111111111")] = new(
+        Guid.Parse("11111111-1111-1111-1111-111111111111"), "Learn Minimal APIs", false)
+};
+
+todos.MapGet("/", () => Results.Ok(store.Values.ToList()));
 
 todos.MapGet("/{id:guid}", (Guid id) =>
 {
-    // Not found: return 404 with the same error shape as everywhere.
-    return Results.NotFound(new { Error = $"Todo {id} was not found." });
+    return store.TryGetValue(id, out var todo)
+        ? Results.Ok(todo)
+        : Results.NotFound(new { Error = $"Todo {id} was not found." });
 });
 
 todos.MapPost("/", (CreateTodoRequest request) =>
@@ -53,12 +44,31 @@ todos.MapPost("/", (CreateTodoRequest request) =>
     }
 
     var todo = new Todo(Guid.NewGuid(), request.Title, false);
+    store[todo.Id] = todo;
     return Results.Created($"/api/v1/todos/{todo.Id}", todo);
+});
+
+todos.MapPut("/{id:guid}", (Guid id, UpdateTodoRequest request) =>
+{
+    if (!store.ContainsKey(id))
+    {
+        return Results.NotFound(new { Error = $"Todo {id} was not found." });
+    }
+    if (string.IsNullOrWhiteSpace(request.Title))
+    {
+        return Results.BadRequest(new { Error = "Title is required." });
+    }
+
+    var updated = new Todo(id, request.Title, request.IsDone);
+    store[id] = updated;
+    return Results.Ok(updated);
 });
 
 todos.MapDelete("/{id:guid}", (Guid id) =>
 {
-    return Results.NoContent();
+    return store.Remove(id)
+        ? Results.NoContent()
+        : Results.NotFound(new { Error = $"Todo {id} was not found." });
 });
 
 app.Run();
@@ -66,35 +76,42 @@ app.Run();
 // Types must come AFTER the top-level statements in a Program.cs file.
 public sealed record Todo(Guid Id, string Title, bool IsDone);
 public sealed record CreateTodoRequest(string Title);
+public sealed record UpdateTodoRequest(string Title, bool IsDone);
 ```
 
-## Line-by-line walkthrough
+`MapGroup("/api/v1/todos")` creates a group with a shared prefix and version. `:guid` makes the route match only valid GUIDs. A create returns 201 with the new resource. A delete returns 204 No Content, which means "done, nothing to send back". An update or delete of a missing id returns 404 — a 200 for a todo that does not exist would lie to the client.
 
-`MapGroup("/api/v1/todos")` creates a group with a shared prefix and version. Every route in the group starts with it. `MapGet("/")` lists todos. `MapGet("/{id:guid}")` reads one todo, and `:guid` makes the route match only valid GUIDs. `MapPost("/")` creates a todo and returns 201 with the new resource. `MapDelete` returns 204 No Content, which means "done, nothing to send back." The error shape is always `{ Error: "..." }`.
+> ⚠️ **Watch out:** a list endpoint without pagination returns 100,000 rows one day. I paginate every list from the start: `?page=1&pageSize=10`, with the page size clamped to 50.
 
-## What can go wrong in production
+## What can go wrong
 
-First, you change a field name and a mobile app breaks. Second, you return 200 for a create, so clients cannot tell a create from a read. Third, you nest resources too deep: `/users/{id}/orders/{id}/items/{id}` is hard to read and hard to cache. Fourth, you forget pagination, and `GET /todos` returns 100,000 rows. Fifth, you expose internal IDs or database details in the response. Sixth, you accept a huge request body with no size limit, and one bad client slows the whole server. Seventh, you forget to document the API, so every new client developer has to read your code or ask you in chat.
+I change a field name and a mobile app breaks. I nest resources too deep: `/users/{id}/orders/{id}/items/{id}` is hard to read and hard to cache. I expose internal IDs or database details in the response. I accept a huge request body with no size limit, and one bad client slows the whole server.
 
-## How to debug it
+> 📌 **Remember:** I version before I break anything. `/api/v1/todos` stays working when I ship v2. I never rename or remove a field in v1.
 
-Read the API like a client. Call each endpoint with `curl`. Check the status code, not just the body. A 200 with an error inside is a design bug. Check the shape: does every endpoint return the same error object? If a client breaks after a change, compare the old and new response field by field. Add a contract test that checks the shape of each response.
+## When to use it
 
-## How I review this in a PR
+| Case | What I use |
+| --- | --- |
+| A resource (todos, books, orders) | A noun in the URL: `GET /todos` |
+| An action (create, update, delete) | The HTTP method, never a verb in the URL |
+| A create / a read / an update / a delete | 201 / 200 / 200 / 204 |
+| Bad input / a missing resource / a crash | 400 / 404 / 500, all with `{ Error, Errors? }` |
+| A list of any size | Pagination, page size clamped to 50 |
+| A breaking change | A new version: `/api/v2/...`, v1 untouched |
 
-I read the routes first. Are they nouns? Are verbs in the HTTP method? Are status codes right? Is there pagination on list endpoints? Is the version in the URL? Does the response hide internal details? If the PR adds `/getTodoById`, I ask for `GET /todos/{id}` instead.
+## Try it
 
-## Common mistakes
+1. Copy the code above into a project from `dotnet new web` and run it.
+2. Call `PUT /api/v1/todos/11111111-1111-1111-1111-111111111111` and then the same PUT with a random id — read the two status codes.
+3. Call `DELETE` on the seeded id twice and read the second response.
 
-- Verbs in URLs, like `/createTodo` or `/getTodos`.
-- Returning 200 for errors.
-- No pagination on list endpoints.
-- Changing a response shape without versioning.
-- Exposing database IDs or internal fields.
-- Different error shapes per endpoint.
-- Deep nesting of resources.
+## Exit checklist
 
-**Key takeaway:** An API is a contract. Use nouns, use the right status code, keep one error shape, paginate lists, and version before you break anything.
+- [ ] Every route is a noun. No URL has `get`, `create`, or `delete` in it.
+- [ ] Status codes are right: 201 for create, 204 for delete, 404 for a missing id.
+- [ ] Every list endpoint paginates.
+- [ ] Every error uses `{ Error, Errors? }`, and the version is in the URL.
 
 ---
 

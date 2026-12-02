@@ -21,7 +21,7 @@ You need .NET 10 with nullable enabled. The project file (`OrderProcessor.csproj
 4. Finds the first unpaid order, creates a paid version with `with`, and charges it with a fake async payment call.
 5. Prints each discount code, or `NONE` when the code is null.
 
-Expected output starts with paid sales per customer (`Lina: 480`, `Omar: 250`, `Sara: 90`), then one description line per order, then the charge for the unpaid order.
+Expected output starts with paid sales per customer (`Lina: 560`, `Omar: 250`, `Sara: 90`), then one description line per order — including "Order 4 is a large paid order." — then the charge for the unpaid order.
 
 ## What it teaches
 
@@ -29,7 +29,7 @@ Expected output starts with paid sales per customer (`Lina: 480`, `Omar: 250`, `
 - Nullable: `DiscountCode` is `string?` because a code is optional. The code handles null with `??`.
 - LINQ: `Where`, `GroupBy`, `Select`, and `OrderByDescending` answer the sales question in one chain.
 - Async: loading and charging use `await` and a `CancellationToken`, so no thread is blocked while waiting.
-- Exceptions: a bad total throws `ArgumentException`. Cancellation is caught separately from unknown errors.
+- Exceptions: a bad total throws `ArgumentOutOfRangeException`. Cancellation is caught separately from unknown errors.
 - Pattern matching: `Describe` is a switch expression with property and relational patterns.
 
 ## 3 decisions I made in the design

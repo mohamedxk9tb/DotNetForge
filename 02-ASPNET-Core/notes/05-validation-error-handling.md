@@ -1,41 +1,25 @@
-# Validation and Error Handling
+# 05 — Validation and Error Handling
 
-## The real problem
+## TL;DR
 
-A client sends a bad request: an empty title, a negative price, a missing email. Your endpoint saves it to the database. Later, another part of the app crashes because it expected a real email. Or the endpoint throws, and the client gets a raw 500 page with a stack trace. The client cannot tell what went wrong. The support team cannot tell either.
+I validate at the edge, in the endpoint, before any business logic runs. Data annotations cover simple rules. For complex rules I use FluentValidation. Every failure returns one error shape: `{ Error, Errors? }`.
 
-The real problem is trust. Never trust input from outside. Check it at the door. When something fails, answer in a shape the client can read, every time.
+## The problem I hit
 
-## Options
+A client sent a bad request: an empty title, a negative price, a missing email. My endpoint saved it to the database. Later, another part of the app crashed because it expected a real email. Or the endpoint threw, and the client got a raw 500 page with a stack trace. The client could not tell what went wrong. The problem was trust. I never trust input from outside. I check it at the door.
 
-**Option A: Check by hand in each endpoint.** Write `if` checks for every field. Simple. Easy to forget one field. Easy to copy wrong.
+> 💡 **Why this matters:** a client that can read the error can fix the request without asking me. A client that gets a stack trace files a support ticket.
 
-**Option B: Use data annotations.** Add attributes like `[Required]` and `[StringLength]` to the model. The framework validates before your code runs. Less code, but the rules live on the model.
-
-**Option C: Use FluentValidation.** Write a validator class with readable rules. More code, but the rules are testable and easy to read. Good for complex rules, like "start date must be before end date."
-
-## Trade-offs
-
-Hand checks are clear for one or two fields, but they spread across endpoints and drift apart. Data annotations are quick and built in, but complex rules get awkward. FluentValidation is clean for complex rules, but it adds a library and a new class per model. All three beat no validation at all.
-
-## My decision and why
-
-Validate at the edge, in the endpoint, before any business logic runs. Use data annotations for simple rules and FluentValidation when rules get complex. Return one error shape for all endpoints: a status code, a short message, and a list of field errors. Never leak a stack trace or an internal message to the client. Log the full error on the server.
-
-## Code
+## How it works
 
 ```csharp
-using System.ComponentModel.DataAnnotations;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
-
 var builder = WebApplication.CreateBuilder(args);
 var app = builder.Build();
 
 app.MapPost("/todos", (CreateTodoRequest request) =>
 {
     // Minimal APIs do not validate annotations automatically,
-    // so we validate by hand here with Validator.
+    // so I validate by hand here with Validator.
     var results = new List<ValidationResult>();
     var context = new ValidationContext(request);
     if (!Validator.TryValidateObject(request, context, results, validateAllProperties: true))
@@ -54,9 +38,12 @@ app.Run();
 
 // Types must come AFTER the top-level statements in a Program.cs file.
 // Data annotations describe the rules on the model itself.
+// The RegularExpression rule rejects a title of only spaces: " " has a
+// length of 1, so StringLength alone would let it through with a 201.
 public sealed record CreateTodoRequest(
     [Required(ErrorMessage = "Title is required.")]
     [StringLength(100, MinimumLength = 1)]
+    [RegularExpression(@".*\S.*", ErrorMessage = "Title cannot be only spaces.")]
     string Title,
 
     [Range(1, 5, ErrorMessage = "Priority must be between 1 and 5.")]
@@ -65,32 +52,53 @@ public sealed record CreateTodoRequest(
 public sealed record Todo(Guid Id, string Title, int Priority);
 ```
 
-## Line-by-line walkthrough
+`Validator.TryValidateObject` runs the rules. If validation fails, I build a list of field errors and return 400 with one error shape: a message plus the list. If it passes, I create the todo and return 201. The endpoint never touches the database with bad data.
 
-`CreateTodoRequest` is a record with attributes. `[Required]` means the title must exist. `[StringLength]` limits it to 100 characters. `[Range]` keeps priority between 1 and 5. In the endpoint, `Validator.TryValidateObject` runs those rules. If validation fails, we build a list of field errors and return 400 with one error shape: a message plus the list. If it passes, we create the todo and return 201. The endpoint never touches the database with bad data.
+For a complex rule — "start date must be before end date" — annotations get awkward, so I use FluentValidation (a separate package: `dotnet add package FluentValidation`):
 
-## What can go wrong in production
+```csharp
+public sealed class CreateTodoValidator : AbstractValidator<CreateTodoRequest>
+{
+    public CreateTodoValidator()
+    {
+        RuleFor(x => x.Title).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.Priority).InclusiveBetween(1, 5);
+    }
+}
+```
 
-First, you validate in the endpoint but not in the service, so another caller skips validation and saves bad data. Second, error shapes differ across endpoints, so clients write special code for each one. Third, a 500 leaks a stack trace with file paths and library versions. Fourth, validation messages are in the wrong language or leak internal field names. Fifth, you return 200 with an error body instead of a real error status, so clients think the request worked.
+I call the validator in the endpoint the same way, and I return the same `{ Error, Errors }` shape on failure.
 
-## How to debug it
+> ⚠️ **Watch out:** a title of only spaces passes `[Required]` and `[StringLength(100, MinimumLength = 1)]`. I add the `RegularExpression(@".*\S.*")` rule, or I check `string.IsNullOrWhiteSpace`, in the note, the example, and the todo-api project — the same rule in all three places.
 
-Send a bad request with `curl` and read the response. If you get 400, read the error list: it names the field and the rule. If you get 500, read the server log, not the client response. The log has the exception and the stack trace. If validation passes but should not, check that `validateAllProperties` is true and that the attribute is on the right property. Add a log line with the received values before validation runs.
+## What can go wrong
 
-## How I review this in a PR
+I validate in the endpoint but not in the service, so another caller skips validation and saves bad data. Error shapes differ across endpoints, so clients write special code for each one. A 500 leaks a stack trace with file paths and library versions. I return 200 with an error body instead of a real error status, so clients think the request worked.
 
-I send bad input to every endpoint in the PR. Empty strings, huge numbers, missing fields. I check that every failure returns 400 with the same error shape. I check that no stack trace reaches the client. I check that validation happens before any database call. I ask: is there a test for each rule?
+> 📌 **Remember:** my one error shape is `{ Error, Errors? }`. A simple failure has only `Error`. A validation failure adds `Errors`, a list of `{ Field, Message }`.
 
-## Common mistakes
+## When to use it
 
-- Trusting client input without validation.
-- Returning 200 with an error message inside.
-- Leaking stack traces to clients.
-- Different error shapes in different endpoints.
-- Validating only in the UI, not in the API.
-- Forgetting to validate in the service layer when the API is not the only caller.
+| Case | What I use |
+| --- | --- |
+| A simple rule (required, length, range) | Data annotations on the model |
+| A complex rule (dates, cross-field rules) | FluentValidation, same error shape |
+| Bad input from a client | 400 with `{ Error, Errors }` |
+| A missing resource | 404 with `{ Error }` |
+| An unhandled crash | 500 with `{ Error = "Something went wrong." }`, full detail only in the server log |
 
-**Key takeaway:** Validate at the edge. Fail fast with 400. Answer every error in the same shape. Log the full error on the server and send the client only what it needs to fix the request.
+## Try it
+
+1. Copy the code above into a project from `dotnet new web` and run it.
+2. Send `{"title": " ", "priority": 1}` and prove it returns 400, not 201.
+3. Send `{"title": "Buy milk", "priority": 9}` and read the field error for `Priority`.
+
+## Exit checklist
+
+- [ ] Validation runs before any database or storage call.
+- [ ] Every failure returns `{ Error, Errors? }` with the right status code.
+- [ ] No stack trace ever reaches a client.
+- [ ] A whitespace-only title is rejected in the note, the example, and the project.
 
 ---
 

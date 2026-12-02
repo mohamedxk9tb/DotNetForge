@@ -17,12 +17,12 @@ Hints: use `??` or `string.IsNullOrEmpty`. Do not use `!`.
 
 An order has a total of 200 and status `Created`. A second order must be the same order, but paid.
 
-Goal: create the first order as a record, then create a second order with `with` and status `Paid`. Print both statuses. The first must still say `Created`.
+Goal: create the first order as a record, then create a second order with `with` and status `OrderStatus.Paid`. Print both statuses. The first must still say `Created`.
 
-Input: total 200, status `Created`.
+Input: total 200, status `OrderStatus.Created`.
 Output: first status `Created`, second status `Paid`.
 
-Hints: use a `record` with `Id`, `Total`, and `Status`. Use `with`, not a setter.
+Hints: use a `record` with `Id`, `Total`, and `Status`, where `Status` is an `OrderStatus` enum (`Created`, `Paid`, `Shipped`, `Cancelled`). Use `with`, not a setter.
 
 ## 3. Paid orders only
 

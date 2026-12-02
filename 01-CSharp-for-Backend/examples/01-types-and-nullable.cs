@@ -1,6 +1,8 @@
 // Example 01 - Types and Nullable
 // Run with: dotnet run
-// Nullable is on. string means "always present". string? means "can be null".
+// string? means "can be null". string means "I promise this is present" -
+// the compiler checks the promise, but a database row or JSON body can
+// still hand me a null at runtime, so I check at the boundary.
 
 var customer = new Customer("Sara", null);
 Console.WriteLine(customer.Name);
@@ -30,12 +32,21 @@ public static class Pricing
         // ?? gives a safe default when the value is null.
         string code = discountCode ?? "NONE";
 
-        decimal discount = code switch
+        // Plain if/else here on purpose: switch expressions get their own
+        // note (06). This note only needs types and nullable.
+        decimal discount;
+        if (code == "SAVE10")
         {
-            "SAVE10" => 0.10m,
-            "SAVE20" => 0.20m,
-            _ => 0m
-        };
+            discount = 0.10m;
+        }
+        else if (code == "SAVE20")
+        {
+            discount = 0.20m;
+        }
+        else
+        {
+            discount = 0m;
+        }
 
         Console.WriteLine($"Code: {code}, length: {codeLength}");
         return price * (1 - discount);

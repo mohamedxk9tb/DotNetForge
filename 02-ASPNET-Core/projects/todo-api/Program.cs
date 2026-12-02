@@ -30,25 +30,47 @@ app.Use(async (context, next) =>
         app.Logger.LogError(ex, "Unhandled error on {Method} {Path}",
             context.Request.Method, context.Request.Path);
 
-        context.Response.StatusCode = StatusCodes.Status500InternalServerError;
-        await context.Response.WriteAsJsonAsync(new { Error = "Something went wrong." });
+        // If the endpoint already started the response, I cannot change
+        // its status or body anymore. I log and let the started response
+        // finish instead of throwing a second exception.
+        if (!context.Response.HasStarted)
+        {
+            context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+            await context.Response.WriteAsJsonAsync(new { Error = "Something went wrong." });
+        }
     }
 });
 
 // Simple request log: one line per request, with method, path, and status.
+// try/finally, so a request that fails is still logged.
 app.Use(async (context, next) =>
 {
-    await next(context);
-    app.Logger.LogInformation("{Method} {Path} -> {StatusCode}",
-        context.Request.Method, context.Request.Path, context.Response.StatusCode);
+    try
+    {
+        await next(context);
+    }
+    finally
+    {
+        app.Logger.LogInformation("{Method} {Path} -> {StatusCode}",
+            context.Request.Method, context.Request.Path, context.Response.StatusCode);
+    }
 });
 
-var todos = app.MapGroup("/todos");
+var todos = app.MapGroup("/api/v1/todos");
 
-// GET /todos — list all todos.
-todos.MapGet("/", (TodoStore store) => Results.Ok(store.GetAll()));
+// GET /api/v1/todos — one page of todos, plus the total count.
+// pageSize is clamped to 1..50: a negative pageSize used to reach
+// Take(-1) and return a 500. Now it is clamped, never rejected silently.
+todos.MapGet("/", (TodoStore store, int page = 1, int pageSize = 10) =>
+{
+    page = Math.Max(page, 1);
+    pageSize = Math.Clamp(pageSize, 1, 50);
+    var all = store.GetAll();
+    var items = all.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+    return Results.Ok(new { Items = items, Total = all.Count, Page = page, PageSize = pageSize });
+});
 
-// GET /todos/{id} — one todo, or 404 with the standard error shape.
+// GET /api/v1/todos/{id} — one todo, or 404 with the standard error shape.
 todos.MapGet("/{id:guid}", (Guid id, TodoStore store) =>
 {
     var todo = store.GetById(id);
@@ -57,7 +79,7 @@ todos.MapGet("/{id:guid}", (Guid id, TodoStore store) =>
         : Results.Ok(todo);
 });
 
-// POST /todos — create. Bad input returns 400, success returns 201.
+// POST /api/v1/todos — create. Bad input returns 400, success returns 201.
 todos.MapPost("/", (CreateTodoRequest request, TodoStore store) =>
 {
     var errors = Validate(request);
@@ -68,10 +90,10 @@ todos.MapPost("/", (CreateTodoRequest request, TodoStore store) =>
 
     var todo = store.Add(request.Title);
     app.Logger.LogInformation("Created todo {TodoId}", todo.Id);
-    return Results.Created($"/todos/{todo.Id}", todo);
+    return Results.Created($"/api/v1/todos/{todo.Id}", todo);
 });
 
-// PUT /todos/{id} — full update. Missing todo returns 404.
+// PUT /api/v1/todos/{id} — full update. Missing todo returns 404.
 todos.MapPut("/{id:guid}", (Guid id, UpdateTodoRequest request, TodoStore store) =>
 {
     var errors = Validate(request);
@@ -86,7 +108,7 @@ todos.MapPut("/{id:guid}", (Guid id, UpdateTodoRequest request, TodoStore store)
         : Results.Ok(updated);
 });
 
-// DELETE /todos/{id} — delete. Missing todo returns 404, success returns 204.
+// DELETE /api/v1/todos/{id} — delete. Missing todo returns 404, success returns 204.
 todos.MapDelete("/{id:guid}", (Guid id, TodoStore store) =>
 {
     var deleted = store.Delete(id);

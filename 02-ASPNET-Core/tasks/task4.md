@@ -9,13 +9,13 @@ Make one app read different settings in development and production, without chan
 ## Steps
 
 1. Create a new folder `task4` and run `dotnet new web -n Task4Api` inside it.
-2. Create a `ShopOptions` class with `Name` (string) and `MaxItemsPerOrder` (int). Bind it to a `"Shop"` section with `builder.Services.Configure<ShopOptions>(...)`.
+2. Create a `ShopOptions` class with `Name` (string), `MaxItemsPerOrder` (int), and `ApiKey` (string, default `""`). Bind it to a `"Shop"` section with `builder.Services.Configure<ShopOptions>(...)`. The API key lives in the options class like any other setting — I do not read it with a magic string.
 3. In `appsettings.json`, set `Shop.Name` to `"Dev Shop"` and `MaxItemsPerOrder` to `5`.
 4. Create `appsettings.Production.json` with `Shop.Name` set to `"Real Shop"` and `MaxItemsPerOrder` set to `20`.
 5. Add `GET /shop` that returns the settings and logs them with `LogInformation` using placeholders, not string concatenation.
 6. Run the app normally (development). Call `GET /shop`. Write down the values.
 7. Run it again with `ASPNETCORE_ENVIRONMENT=Production dotnet run`. Call `GET /shop`. Write down the values. They must be different.
-8. Add a fake secret: set an environment variable `Shop__ApiKey` and read it with `IConfiguration["Shop:ApiKey"]`. Log only that the key exists, never its value.
+8. Add a fake secret: set an environment variable `Shop__ApiKey` and read it through the options object (`options.Value.ApiKey`). Log only whether the key is set, never its value. Reading it with `IConfiguration["Shop:ApiKey"]` would work, but it is a magic string that skips the options pattern — the checklist in this task asks for the options pattern, so I use the options pattern for the key too.
 
 ## Acceptance Criteria
 
@@ -28,6 +28,6 @@ Make one app read different settings in development and production, without chan
 ## My Review Checklist
 
 - [ ] Is any secret in Git? Search the files for the key value.
-- [ ] Are settings read through the options pattern, not magic strings everywhere?
+- [ ] Are settings read through the options pattern, including the API key — not magic strings like `IConfiguration["Shop:ApiKey"]` anywhere?
 - [ ] Does the log line include enough data to debug, and no secret?
 - [ ] If the production server forgets an environment variable, what value does the app use? Is that safe?

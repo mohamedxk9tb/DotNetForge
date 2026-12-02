@@ -8,7 +8,7 @@ Answer all 10 questions. No notes, no search. Then check `exam-solutions.md`.
 
 ### Q1
 
-You build a small internal service with 5 endpoints. Your team has 3 developers. Which style fits best, and why?
+I build a small internal service with 5 endpoints. My team has 3 developers. Which style fits best, and why?
 
 A. Controllers, because Minimal APIs cannot handle 5 endpoints.
 B. Minimal APIs, because they are short, direct, and easy to read for a small service.
@@ -17,7 +17,7 @@ D. GraphQL, because every API should use GraphQL.
 
 ### Q2
 
-Your middleware logs the request, but the endpoint never runs. What is the most likely cause?
+My middleware logs the request, but the endpoint never runs. What is the most likely cause?
 
 A. The middleware is registered after the `Map` calls.
 B. The middleware forgot to call `await next(context)`.
@@ -26,21 +26,37 @@ D. The log level is set to `Warning`.
 
 ### Q3
 
-A service holds the current user's shopping cart. Which lifetime is correct?
+A service holds the current request's correlation ID and the time the request started. Which lifetime is correct?
 
 A. Singleton, because it is fastest.
-B. Transient, because a new cart every time is safest.
-C. Scoped, because one instance per request keeps each user's data separate.
-D. Singleton, because the cart never changes.
+B. Transient, because a new instance every time is safest.
+C. Scoped, because one instance per request holds exactly this request's data.
+D. Singleton, because the data never changes.
 
 ### Q4
 
-A client sends a todo with an empty title. What should the API return?
+Read this code. `appsettings.json` sets `Shop.MaxItemsPerOrder` to `0`. What happens at startup?
 
-A. 200 with the todo saved and an empty title.
-B. 500, because the client made a mistake.
-C. 400 with a clear error shape that names the problem.
-D. 404, because the title was not found.
+```csharp
+builder.Services.AddOptions<ShopOptions>()
+    .Bind(builder.Configuration.GetSection("Shop"))
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+
+public sealed class ShopOptions
+{
+    [Required]
+    public string Name { get; set; } = "My Shop";
+
+    [Range(1, 100)]
+    public int MaxItemsPerOrder { get; set; } = 10;
+}
+```
+
+A. The app starts on the default value `10`, because validation only warns.
+B. The app fails fast at startup, because `0` breaks the `[Range(1, 100)]` rule.
+C. The endpoint returns 400 the first time a client calls `/shop`.
+D. Nothing happens: `ValidateOnStart` only checks the section name, not the values.
 
 ---
 
@@ -117,12 +133,12 @@ D. The endpoint should return 201 instead of 200.
 
 ### Q8
 
-Your `Program.cs` has grown to 900 lines with 25 endpoints, validation copied in each one, and three different error shapes. I ask you to fix it. What do you change, and in what order? Name at least three concrete steps.
+My `Program.cs` has grown to 900 lines with 25 endpoints, validation copied in each one, and three different error shapes. I need to fix it. What do I change, and in what order? Name at least three concrete steps.
 
 ### Q9
 
-Your API runs in development, staging, and production. Each environment needs a different database connection string and a different log level. A teammate suggests putting all three connection strings in `appsettings.json` and committing the file. What is wrong with that plan, and what do you do instead?
+My API runs in development, staging, and production. Each environment needs a different database connection string and a different log level. A teammate suggests putting all three connection strings in `appsettings.json` and committing the file. What is wrong with that plan, and what do I do instead?
 
 ### Q10
 
-You must change the response of `GET /api/v1/todos`: the field `title` becomes `name`, and a new field `dueDate` is added. A mobile app in production uses the old shape. How do you ship this change without breaking the mobile app? Explain the steps.
+I must change the response of `GET /api/v1/todos`: the field `title` becomes `name`, and a new field `dueDate` is added. A mobile app in production uses the old shape. How do I ship this change without breaking the mobile app? Explain the steps.

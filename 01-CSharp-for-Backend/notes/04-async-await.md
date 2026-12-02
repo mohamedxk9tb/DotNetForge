@@ -1,58 +1,18 @@
 # 04 — Async and Await
 
-## The real problem
+## TL;DR
 
-Your API calls a payment service. The call takes 2 seconds. While it waits, the thread that handles the request does nothing. It just sits and waits. If 100 users pay at the same time, 100 threads sit and wait. Your server runs out of threads. New requests queue up. The site feels slow, then it stops answering. The CPU is almost idle. The problem is not the CPU. The problem is that threads are blocked waiting for the network. A backend spends most of its time waiting: for a database, for an API, for a file. Blocking a thread while you wait is a waste of your most limited resource.
+I make I/O async so a waiting request frees its thread for another request. I `await` everything, I pass the `CancellationToken` through, and I only run calls in parallel when they do not depend on each other.
 
-## Options
+## The problem I hit
 
-Option 1: Do everything synchronously. Call the API, wait, then continue. The code is simple and easy to follow. It works for a small app with few users.
+My API called a payment service, and the call took 2 seconds. While it waited, the thread that handled the request did nothing. It just sat and waited. With 100 users paying at the same time, 100 threads sat and waited, my server ran out of threads, new requests queued up, and the site stopped answering. The CPU was almost idle. The problem was not the CPU. The problem was that threads were blocked waiting for the network. A backend spends most of its time waiting: for a database, for an API, for a file.
 
-Option 2: Use `async` and `await` with `Task`. When the code waits for the network, the thread is freed to handle another request. When the answer comes back, the code continues.
+> 💡 **Why this matters:** I do not make code async to make it faster for one user. I make it async so the server can serve many users at once.
 
-Option 3: Start many tasks and wait for all of them with `Task.WhenAll`. This runs independent calls at the same time instead of one after another.
-
-## Trade-offs
-
-Option 1 is the easiest to write and debug. You lose scale. Each waiting request holds a thread. Under load, the server runs out of threads long before it runs out of CPU.
-
-Option 2 costs a little syntax: `async Task`, `await`, and no `void` for async methods. You gain scale. The same server can handle many more waiting requests because threads are freed while they wait.
-
-Option 3 is fast when calls do not depend on each other. You gain speed. You lose simplicity. If one call fails, you must decide what happens to the others. If you start too many calls at once, you can overload the service you call.
-
-## My decision and why
-
-Use Option 2 as the default for all I/O in a backend: database calls, HTTP calls, and file reads. Use Option 3 only for independent calls, and only after you know each call is safe to run in parallel. I do not make code async to make it faster for one user. I make it async so the server can serve many users at once. The rule is simple: if the code waits for something outside the process, it should be async. If it only does CPU work, keep it sync.
-
-## Code
+## How it works
 
 ```csharp
-// Simulate a slow call to a payment service.
-static async Task<bool> ChargeAsync(int orderId, CancellationToken token)
-{
-    await Task.Delay(500, token); // Wait without blocking a thread.
-    Console.WriteLine($"Charged order {orderId}");
-    return true;
-}
-
-// Simulate loading an order from a database.
-static async Task<string> LoadOrderAsync(int orderId, CancellationToken token)
-{
-    await Task.Delay(300, token);
-    return $"Order {orderId}";
-}
-
-// Run two independent calls at the same time, then wait for both.
-static async Task ProcessOrderAsync(int orderId, CancellationToken token)
-{
-    Task<string> orderTask = LoadOrderAsync(orderId, token);
-    Task<bool> chargeTask = ChargeAsync(orderId, token);
-
-    await Task.WhenAll(orderTask, chargeTask);
-
-    Console.WriteLine($"{orderTask.Result} charged: {chargeTask.Result}");
-}
-
 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
 
 try
@@ -64,45 +24,79 @@ catch (OperationCanceledException)
 {
     Console.WriteLine("The work was cancelled before it finished.");
 }
+
+// The two calls below are fake and independent: ChargeAsync does not
+// need the loaded order, so I start both and wait for both. In a real
+// checkout the charge depends on the loaded order, so I would await the
+// load first and only charge after it succeeds.
+static async Task ProcessOrderAsync(int orderId, CancellationToken token)
+{
+    Task<string> orderTask = LoadOrderAsync(orderId, token);
+    Task<bool> chargeTask = ChargeAsync(orderId, token);
+
+    try
+    {
+        await Task.WhenAll(orderTask, chargeTask);
+    }
+    catch (Exception ex)
+    {
+        // One call failed. I say which one, and I do not pretend both ran.
+        Console.WriteLine($"Order {orderId} failed: {ex.GetType().Name}: {ex.Message}");
+        Console.WriteLine($"Load done: {orderTask.IsCompletedSuccessfully}, charge done: {chargeTask.IsCompletedSuccessfully}");
+        return;
+    }
+
+    string orderName = await orderTask;
+    bool charged = await chargeTask;
+    Console.WriteLine($"{orderName} charged: {charged}");
+}
+
+static async Task<string> LoadOrderAsync(int orderId, CancellationToken token)
+{
+    await Task.Delay(300, token);
+    return $"Order {orderId}";
+}
+
+static async Task<bool> ChargeAsync(int orderId, CancellationToken token)
+{
+    await Task.Delay(500, token);
+    Console.WriteLine($"Charged order {orderId}");
+    return true;
+}
 ```
 
-## Line-by-line walkthrough
+`await Task.Delay(500, token)` pauses this method without blocking the thread. The thread goes back to the pool and can serve another request. `Task.WhenAll` waits until both tasks finish. The token cancels the work after 5 seconds, so a hanging request cannot run forever. (The `try`/`catch` shape here is the same one note 05 explains in full.)
 
-`static async Task<bool> ChargeAsync(...)` returns a `Task<bool>`. The `async` keyword lets the method use `await` inside it. The method returns a task that will hold a `bool` when it finishes.
+> ⚠️ **Watch out:** `.Result` and `.Wait()` block on async code, and that can deadlock the server. I always `await`. I also never use `async void` — it cannot be awaited, and its exceptions crash the process.
 
-`await Task.Delay(500, token);` pauses this method for 500 milliseconds. It does not block the thread. The thread goes back to the pool and can serve another request.
+## What can go wrong
 
-`CancellationToken token` lets the caller cancel the work. `Task.Delay` checks the token and throws `OperationCanceledException` if cancellation is requested.
+I start too many parallel tasks. Ten calls in parallel is fine. Ten thousand is not: I overload the database or the payment service. I forget the cancellation token, and a request that never cancels runs forever and holds resources. I start a task and never await it, so its exception is lost. I make a CPU-only method async for no reason, which adds cost with no gain.
 
-`Task<string> orderTask = LoadOrderAsync(...)` starts the load and returns a task at once. It does not wait. The next line starts the charge at the same time. Both run together.
+> 📌 **Remember:** `async` spreads all the way up to the caller. If I await inside a method, the method is async, and its caller awaits it too.
 
-`await Task.WhenAll(orderTask, chargeTask);` waits until both tasks finish. Only then does the code continue to print the result.
+## When to use it
 
-`using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));` creates a token that cancels itself after 5 seconds. This stops a request that hangs forever.
+| Case | What I use |
+| --- | --- |
+| Database, HTTP, or file I/O | `async` / `await`, token passed through |
+| Two calls that do not depend on each other | Start both, then `await Task.WhenAll` |
+| A call that depends on another call's result | `await` the first call, then start the second |
+| Pure CPU work | Sync code — `async` adds nothing here |
+| A task that may hang | A `CancellationToken` with a timeout |
 
-The `try` and `catch` around the calls handles cancellation cleanly instead of crashing.
+## Try it
 
-## What can go wrong in production
+1. Copy the code above into a new console project and run it.
+2. Time the parallel version against a version that awaits one call, then the other.
+3. Change the timeout to 100 ms and watch the cancellation get caught cleanly.
 
-The most common bug is `async void`. It cannot be awaited, and its exceptions crash the process. Never use `async void` except for an event handler. Another bug is blocking on async code with `.Result` or `.Wait()`. That can deadlock the server. Always `await`. A third problem is starting too many parallel tasks. Ten calls in parallel is fine. Ten thousand is not. It can overload the database or the payment service. A fourth problem is forgetting the cancellation token. A request that never cancels can run forever and hold resources.
+## Exit checklist
 
-## How to debug it
-
-If a request hangs, check where it waits. Add a log line before and after each `await`. If the "before" line prints and the "after" line never does, the call is stuck. Check the timeout and the cancellation token. If the code deadlocks, search for `.Result` or `.Wait()` on a task. Replace them with `await`. If the work is slow, check whether independent calls run one after another. If they do, run them together with `Task.WhenAll`, but only if they are truly independent. If an exception is lost, check for `async void` or a task that was started but never awaited.
-
-## How I review this in a PR
-
-I check that every I/O method is async and that the `async` keyword spreads all the way up to the caller. I look for `.Result`, `.Wait()`, and `async void` and reject them. I check that a `CancellationToken` is passed through, not dropped. I check that `Task.WhenAll` is used only for independent work, and that the code handles the case where one task fails. I also check that the code does not use `async` for pure CPU work, which adds cost with no gain.
-
-## Common mistakes
-
-1. Using `async void` instead of `async Task`.
-2. Blocking with `.Result` or `.Wait()` instead of awaiting.
-3. Starting a task and never awaiting it, so its exception is lost.
-4. Forgetting to pass the `CancellationToken` to the inner calls.
-5. Running dependent calls in parallel and reading a result that is not ready yet.
-6. Making a CPU-only method async for no reason.
-7. Catching a general `Exception` around an `await` and hiding a cancellation as a normal error.
+- [ ] Every I/O method is async, all the way up to the caller.
+- [ ] No `.Result`, no `.Wait()`, no `async void` anywhere.
+- [ ] The `CancellationToken` reaches every inner call.
+- [ ] `Task.WhenAll` is used only for calls that do not depend on each other, and a failure of one call is handled, not ignored.
 
 ---
 

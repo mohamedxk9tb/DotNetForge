@@ -48,6 +48,7 @@ app.Run();
 public sealed record CreateTodoRequest(
     [Required(ErrorMessage = "Title is required.")]
     [StringLength(100, MinimumLength = 1)]
+    [RegularExpression(@".*\S.*", ErrorMessage = "Title cannot be only spaces.")]
     string Title,
 
     [Range(1, 5, ErrorMessage = "Priority must be between 1 and 5.")]

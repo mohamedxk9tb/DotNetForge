@@ -2,7 +2,7 @@
 
 ## Q1. B
 
-`string?` means the value can be null. `string` without `?` means it must have a value. The compiler warns you when you use a `string?` without a null check.
+`string?` means the value can be null. `string` without `?` means it must have a value. The compiler warns me when I use a `string?` without a null check.
 
 ## Q2. B
 
@@ -10,7 +10,7 @@
 
 ## Q3. B
 
-A LINQ query does nothing until you use its result. `ToList()`, `foreach`, `Count()`, or `First()` runs it. If the source list changes before you use the query, the result changes too.
+`"0"` parses to a number, but it is zero, so `ParsePrice` throws `ArgumentOutOfRangeException`. That catch must come before the `ArgumentException` catch, because `ArgumentOutOfRangeException` is a kind of `ArgumentException` — if the general catch came first, it would swallow the specific one. (Laziness is still covered in Q6: the query there runs only inside the `foreach`, after `40` is added.)
 
 ## Q4. B
 
@@ -22,7 +22,7 @@ An async method that returns a value must return `Task<T>`. Here the value is an
 
 ## Q6. It prints `20`, `30`, `40`
 
-The query is lazy. It does not run when it is created. It runs inside the `foreach`, after `40` was added. So the result includes `40`. If you had called `ToList()` before adding `40`, the result would be `20` and `30` only.
+The query is lazy. It does not run when it is created. It runs inside the `foreach`, after `40` was added. So the result includes `40`. If I had called `ToList()` before adding `40`, the result would be `20` and `30` only.
 
 ## Q7. `Small`, `Medium`, `Large`
 
@@ -38,4 +38,4 @@ I gain short code that reads like the business question: filter paid orders, gro
 
 ## Q10. Faster, and the risk
 
-Run both calls at the same time with `Task.WhenAll`. Start the payment task and the shipping task without awaiting them, then await both together. The request takes about as long as the slower call, not the sum of both. The risk is overload: if you start too many parallel calls, you can hit the payment or shipping service too hard, or use too many connections. Limit the number of parallel calls, and handle the case where one call fails while the other succeeds.
+I run both calls at the same time with `Task.WhenAll`. I start the payment task and the shipping task without awaiting them, then I await both together. The request takes about as long as the slower call, not the sum of both. The risk is overload: if I start too many parallel calls, I can hit the payment or shipping service too hard, or use too many connections. I limit the number of parallel calls, and I handle the case where one call fails while the other succeeds.

@@ -13,16 +13,22 @@ var app = builder.Build();
 // A group keeps the /api/v1/todos prefix (and version) in one place.
 var todos = app.MapGroup("/api/v1/todos");
 
-todos.MapGet("/", () =>
+// In a real app this store is a service. Here it is one seeded todo,
+// so the 404 paths below are real: an unknown id is not found.
+var store = new Dictionary<Guid, Todo>
 {
-    // In a real app this list comes from a service or database.
-    return Results.Ok(new List<Todo>());
-});
+    [Guid.Parse("11111111-1111-1111-1111-111111111111")] = new(
+        Guid.Parse("11111111-1111-1111-1111-111111111111"), "Learn Minimal APIs", false)
+};
+
+todos.MapGet("/", () => Results.Ok(store.Values.ToList()));
 
 todos.MapGet("/{id:guid}", (Guid id) =>
 {
     // ":guid" makes the route match only valid GUIDs.
-    return Results.NotFound(new { Error = $"Todo {id} was not found." });
+    return store.TryGetValue(id, out var todo)
+        ? Results.Ok(todo)
+        : Results.NotFound(new { Error = $"Todo {id} was not found." });
 });
 
 todos.MapPost("/", (CreateTodoRequest request) =>
@@ -33,22 +39,34 @@ todos.MapPost("/", (CreateTodoRequest request) =>
     }
 
     var todo = new Todo(Guid.NewGuid(), request.Title, false);
+    store[todo.Id] = todo;
     return Results.Created($"/api/v1/todos/{todo.Id}", todo);
 });
 
 todos.MapPut("/{id:guid}", (Guid id, UpdateTodoRequest request) =>
 {
+    if (!store.ContainsKey(id))
+    {
+        return Results.NotFound(new { Error = $"Todo {id} was not found." });
+    }
     if (string.IsNullOrWhiteSpace(request.Title))
     {
         return Results.BadRequest(new { Error = "Title is required." });
     }
 
     var updated = new Todo(id, request.Title, request.IsDone);
+    store[id] = updated;
     return Results.Ok(updated);
 });
 
-// Delete returns 204 No Content: done, nothing to send back.
-todos.MapDelete("/{id:guid}", (Guid id) => Results.NoContent());
+// Delete returns 204 No Content for a todo that exists, and 404 when the
+// id is unknown. A 204 for a missing todo would lie to the client.
+todos.MapDelete("/{id:guid}", (Guid id) =>
+{
+    return store.Remove(id)
+        ? Results.NoContent()
+        : Results.NotFound(new { Error = $"Todo {id} was not found." });
+});
 
 app.Run();
 

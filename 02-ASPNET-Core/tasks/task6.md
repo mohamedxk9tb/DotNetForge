@@ -13,7 +13,7 @@ Design and build a small REST API for a library: books and authors. Practice nou
    - Same for authors. Use `/api/v1/` as the prefix.
 2. Now write the bad version first: create endpoints named `/getBooks`, `/createBook`, `/deleteBookById`. Run them. Write down what feels wrong.
 3. Rewrite them the REST way with a `MapGroup("/api/v1/books")` and the same for authors. Delete the bad routes.
-4. Add pagination to `GET /api/v1/books`: accept `?page=1&pageSize=10`, default page 1 and page size 10, max page size 50. Return the page of books plus the total count.
+4. Add pagination to `GET /api/v1/books`: accept `?page=1&pageSize=10`, default page 1 and page size 10. Clamp the values: `page = Math.Max(page, 1)` and `pageSize = Math.Clamp(pageSize, 1, 50)`. A negative `pageSize` must never reach `Take(-1)` — that throws and returns a 500. Return the page of books plus the total count.
 5. Add the right status codes: 200 for read, 201 for create, 204 for delete, 400 for bad input, 404 for a missing book.
 6. Add a second version: `GET /api/v2/books` that returns the same books plus a new field `publishedYear`. Keep v1 working exactly as before.
 7. Test every endpoint with `curl`. Write the full route table in the README of your task folder.
@@ -23,7 +23,7 @@ Design and build a small REST API for a library: books and authors. Practice nou
 - [ ] The route table is written before the code, in `design.md`.
 - [ ] No URL contains a verb like `get`, `create`, or `delete`.
 - [ ] Pagination works: `?page=2&pageSize=2` returns the second page.
-- [ ] `pageSize=100` is capped at 50.
+- [ ] `pageSize=100` is capped at 50, and `pageSize=-5` is clamped to 1 instead of returning a 500.
 - [ ] v1 still works after v2 is added, with the old shape unchanged.
 - [ ] Delete returns 204 with an empty body.
 

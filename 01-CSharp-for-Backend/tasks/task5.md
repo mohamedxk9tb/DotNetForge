@@ -10,9 +10,9 @@ Build a small payment checker that fails loudly and clearly. Bad input gets a cl
 
 A console app that reads a price as text, parses it, and charges it.
 
-- `ParsePrice` uses `decimal.TryParse`. Bad input throws `ArgumentException` with a clear message.
+- `ParsePrice` uses `decimal.TryParse`. Text that is not a number throws `ArgumentException`; a number that is zero or negative throws `ArgumentOutOfRangeException`. Both carry a clear message.
 - `Charge` throws a custom `PaymentFailedException` when the amount is over 1000.
-- The app tries three inputs: `"120"`, `"abc"`, and `"1500"`.
+- The app tries four inputs: `"120"`, `"abc"`, `"1500"`, and `"0"`.
 - Each case is caught separately and prints a different message.
 - A final catch for unknown errors logs the type and message, then rethrows with `throw;`.
 
@@ -22,13 +22,14 @@ A console app that reads a price as text, parses it, and charges it.
 2. Create `PaymentFailedException` as a `sealed` class that inherits from `Exception`.
 3. Write `ParsePrice` with `TryParse` and a guard for a negative price.
 4. Write `Charge` with the 1000 limit.
-5. Write a method that runs one input through `ParsePrice` and `Charge` inside a try block.
-6. Add catch blocks in order: `ArgumentException`, then `PaymentFailedException`, then `Exception`.
+5. Write a method that runs one input through `ParsePrice` and `Charge` inside a try block. Wrap the calls to that method in a top-level try/catch that prints a clear message if an unknown error escapes through the rethrow.
+6. Add catch blocks in order: `ArgumentOutOfRangeException`, then `ArgumentException`, then `PaymentFailedException`, then `Exception`.
 7. Run the app with all three inputs and check the output.
 
 ## Acceptance criteria
 
 - [ ] `"120"` charges fine.
+- [ ] `"0"` prints a bad input message (out of range), not a crash.
 - [ ] `"abc"` prints a bad input message, not a crash.
 - [ ] `"1500"` prints a payment failed message.
 - [ ] Catch blocks are ordered from specific to general.

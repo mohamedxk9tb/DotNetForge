@@ -11,15 +11,17 @@ public sealed record Todo(
     bool IsDone,
     DateTime CreatedAt);
 
-/// <summary>Body of POST /todos. The title is required.</summary>
+/// <summary>Body of POST /api/v1/todos. The title is required.</summary>
 public sealed record CreateTodoRequest(
     [Required(ErrorMessage = "Title is required.")]
     [StringLength(200, MinimumLength = 1, ErrorMessage = "Title must be 1 to 200 characters.")]
+    [RegularExpression(@".*\S.*", ErrorMessage = "Title cannot be only spaces.")]
     string Title);
 
-/// <summary>Body of PUT /todos/{id}. Full update: title and done flag.</summary>
+/// <summary>Body of PUT /api/v1/todos/{id}. Full update: title and done flag.</summary>
 public sealed record UpdateTodoRequest(
     [Required(ErrorMessage = "Title is required.")]
     [StringLength(200, MinimumLength = 1, ErrorMessage = "Title must be 1 to 200 characters.")]
+    [RegularExpression(@".*\S.*", ErrorMessage = "Title cannot be only spaces.")]
     string Title,
     bool IsDone);

@@ -8,20 +8,22 @@ Solve these after the easy problems. Each one mixes two or three ideas from the 
 
 **Story:** You built a shopping cart API. Two users test it at the same time. User A adds a book. User B lists their cart and sees the book. User B never added anything. The bug report says "the cart is haunted."
 
-**Goal:** Find the lifetime bug, fix it, and prove the fix: after the fix, user B sees an empty cart. Write down, in one sentence, what the bug was and why the fix works.
+**Goal:** Find the lifetime bug, fix it, and prove the fix: after the fix, user B sees an empty cart AND user A still sees the book. Write down, in one sentence, what the bug was and why the fix works.
 
 **Hints:**
 - Look at how the cart service is registered: singleton, scoped, or transient?
-- A service that holds one user's data must not live longer than one request.
+- A singleton cart is shared by every user — that is the leak.
+- Scoped is NOT the fix: a scoped cart is empty on the next request, so user A would see an empty cart too. Scoped means one instance per request, not one instance per user.
+- The real fix is a store keyed by user: a singleton `ConcurrentDictionary<string, List<string>>` keyed by user id, so each user reads only their own list.
 - Test with two `curl` calls in a row and compare the results before and after the fix.
 
 ---
 
 ## Problem 2 — One Error Shape, Everywhere
 
-**Story:** Your API has 6 endpoints. Three return `{ "error": "..." }`. One returns a plain string. Two return a stack trace. The mobile team is angry: they have to write different error code for every endpoint.
+**Story:** Your API has 6 endpoints. Three return `{ "Error": "..." }`. One returns a plain string. Two return a stack trace. The mobile team is angry: they have to write different error code for every endpoint.
 
-**Goal:** Make every endpoint return the same error shape: `{ "error": "..." }` for simple errors, and `{ "error": "Validation failed.", "errors": [...] }` for validation. Add error-handling middleware that catches any unhandled exception and returns 500 with `{ "error": "Something went wrong." }`. No stack trace may ever reach a client.
+**Goal:** Make every endpoint return the same error shape: `{ "Error": "..." }` for simple errors, and `{ "Error": "Validation failed.", "Errors": [...] }` for validation. Add error-handling middleware that catches any unhandled exception and returns 500 with `{ "Error": "Something went wrong." }`. No stack trace may ever reach a client.
 
 **Hints:**
 - Put the error middleware first in the pipeline, so it catches errors from later steps.
@@ -38,7 +40,7 @@ Solve these after the easy problems. Each one mixes two or three ideas from the 
 
 **Hints:**
 - Read `page` and `pageSize` as query parameters with default values.
-- Clamp the page size with `Math.Min(pageSize, 50)` and `Math.Max(page, 1)`.
+- Clamp the page size with `Math.Clamp(pageSize, 1, 50)` and `Math.Max(page, 1)`. A negative `pageSize` must never reach `Take(-1)` — that throws and returns a 500.
 - Use `Skip((page - 1) * pageSize).Take(pageSize)` on the list.
 - Return an object like `{ "items": [...], "total": 50000, "page": 1, "pageSize": 20 }`.
 

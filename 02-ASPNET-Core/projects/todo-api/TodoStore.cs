@@ -12,9 +12,11 @@ public sealed class TodoStore
 {
     private readonly ConcurrentDictionary<Guid, Todo> _todos = new();
 
-    public IEnumerable<Todo> GetAll()
+    public List<Todo> GetAll()
     {
-        return _todos.Values.OrderBy(t => t.CreatedAt).ToList();
+        // ThenBy Id: two todos created in the same tick share a CreatedAt,
+        // and without the second key the order is not deterministic.
+        return _todos.Values.OrderBy(t => t.CreatedAt).ThenBy(t => t.Id).ToList();
     }
 
     public Todo? GetById(Guid id)
@@ -25,6 +27,13 @@ public sealed class TodoStore
 
     public Todo Add(string title)
     {
+        // Guard at the store too, not only in the endpoint: a future caller
+        // must not be able to save an empty title straight into the store.
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            throw new ArgumentException("Title cannot be empty.", nameof(title));
+        }
+
         var todo = new Todo(Guid.NewGuid(), title, IsDone: false, DateTime.UtcNow);
         _todos[todo.Id] = todo;
         return todo;
@@ -32,14 +41,22 @@ public sealed class TodoStore
 
     public Todo? Update(Guid id, string title, bool isDone)
     {
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            throw new ArgumentException("Title cannot be empty.", nameof(title));
+        }
+
         if (!_todos.TryGetValue(id, out var existing))
         {
             return null;
         }
 
         var updated = existing with { Title = title, IsDone = isDone };
-        _todos[id] = updated;
-        return updated;
+
+        // Compare-and-swap: if another request deleted the todo after my
+        // read, TryUpdate fails and I return null instead of bringing
+        // the deleted todo back to life.
+        return _todos.TryUpdate(id, updated, existing) ? updated : null;
     }
 
     public bool Delete(Guid id)

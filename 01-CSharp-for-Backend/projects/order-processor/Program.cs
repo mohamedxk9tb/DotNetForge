@@ -32,7 +32,7 @@ try
     Order? unpaid = orders.FirstOrDefault(o => !o.IsPaid);
     if (unpaid is not null)
     {
-        Order paidOrder = unpaid with { Status = "Paid", IsPaid = true };
+        Order paidOrder = unpaid with { Status = OrderStatus.Paid, IsPaid = true };
         bool charged = await ChargeAsync(paidOrder, cts.Token);
         Console.WriteLine($"{Describe(paidOrder)} Charged: {charged}");
         Console.WriteLine($"Old version still says: {unpaid.Status}");
@@ -60,10 +60,13 @@ static async Task<List<Order>> LoadOrdersAsync(CancellationToken token)
     await Task.Delay(300, token);
     return new List<Order>
     {
-        new(1, "Sara", 100m, "Created", "SAVE10", true),
-        new(2, "Omar", 250m, "Paid", null, true),
-        new(3, "Sara", 50m, "Created", null, false),
-        new(4, "Lina", 600m, "Paid", "SAVE20", true),
+        // Order 1 is Paid, not Created: a paid order cannot sit in Created.
+        new(1, "Sara", 100m, OrderStatus.Paid, "SAVE10", true),
+        new(2, "Omar", 250m, OrderStatus.Paid, null, true),
+        new(3, "Sara", 50m, OrderStatus.Created, null, false),
+        // Lina's order is 700 with SAVE20, so its final total is 560:
+        // over 500, so the "large paid order" arm in Describe runs.
+        new(4, "Lina", 700m, OrderStatus.Paid, "SAVE20", true),
     };
 }
 
@@ -72,7 +75,7 @@ static async Task<bool> ChargeAsync(Order order, CancellationToken token)
 {
     if (order.FinalTotal <= 0)
     {
-        throw new ArgumentException("Order total must be positive.", nameof(order));
+        throw new ArgumentOutOfRangeException(nameof(order), "Order total must be more than zero.");
     }
 
     await Task.Delay(500, token);
@@ -82,10 +85,10 @@ static async Task<bool> ChargeAsync(Order order, CancellationToken token)
 
 static string Describe(Order order) => order switch
 {
-    { Status: "Cancelled" } => $"Order {order.Id} was cancelled.",
-    { Status: "Paid", FinalTotal: > 500 } => $"Order {order.Id} is a large paid order.",
-    { Status: "Paid" } => $"Order {order.Id} is paid.",
-    { Status: "Shipped" } => $"Order {order.Id} is on its way.",
+    { Status: OrderStatus.Cancelled } => $"Order {order.Id} was cancelled.",
+    { Status: OrderStatus.Paid, FinalTotal: > 500 } => $"Order {order.Id} is a large paid order.",
+    { Status: OrderStatus.Paid } => $"Order {order.Id} is paid.",
+    { Status: OrderStatus.Shipped } => $"Order {order.Id} is on its way.",
     { IsPaid: false, Total: 0 } => $"Order {order.Id} is free and unpaid.",
     _ => $"Order {order.Id} is in state {order.Status}."
 };

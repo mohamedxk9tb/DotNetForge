@@ -1,6 +1,6 @@
 # Level 1 Exam - Modern C# for Backend
 
-Answer all 10 questions. No notes. No AI. Write your answers on paper or in a file, then check them in `exam-solutions.md`.
+I answer all 10 questions. No notes. No AI. I write my answers on paper or in a file, then I check them in `exam-solutions.md`.
 
 ## Multiple choice
 
@@ -14,20 +14,20 @@ D. The string is a value type.
 ### Q2. What does this line do?
 
 ```csharp
-var paid = order with { Status = "Paid" };
+var paid = order with { Status = OrderStatus.Paid };
 ```
 
-A. It changes the `Status` of `order` to "Paid".
-B. It creates a new record with `Status` set to "Paid". The old record does not change.
+A. It changes the `Status` of `order` to `Paid`.
+B. It creates a new record with `Status` set to `Paid`. The old record does not change.
 C. It deletes the old record.
 D. It copies only the `Status` field.
 
-### Q3. A LINQ query is lazy. What does that mean?
+### Q3. `ParsePrice` throws `ArgumentOutOfRangeException` for `"0"` and `ArgumentException` for `"abc"`. Which catch block handles `"0"`, and why does the order of the catch blocks matter?
 
-A. It runs slowly.
-B. It runs only when you use its result, for example with `ToList()` or a `foreach`.
-C. It runs on a background thread.
-D. It runs only once per day.
+A. The `ArgumentException` catch, because it comes first in the file.
+B. The `ArgumentOutOfRangeException` catch, because it is more specific and `ArgumentOutOfRangeException` is a kind of `ArgumentException`.
+C. The general `Exception` catch, because `"0"` is a valid number.
+D. No catch block: `"0"` is not an error, so nothing is thrown.
 
 ### Q4. Which method signature is correct for an async method that returns a number?
 
@@ -75,8 +75,8 @@ Console.WriteLine(Describe(600));
 
 ## Design / trade-off questions
 
-### Q8. Your API returns a 500 error when a user sends an order with no email. The email field is optional in the business rules. What is the fix I would use, and why is adding a `?.` at the crash line not enough?
+### Q8. My API returns a 500 error when a user sends an order with no email. The email field is optional in the business rules. What is my fix, and why is adding a `?.` at the crash line not enough?
 
-### Q9. You need a report: total paid sales per customer, sorted from largest to smallest. A junior writes three loops and a dictionary. I write one LINQ chain. What do I gain, and what must I be careful about with lazy evaluation?
+### Q9. I need a report: total paid sales per customer, sorted from largest to smallest. I used to write three loops and a dictionary. Now I write one LINQ chain. What do I gain, and what must I be careful about with lazy evaluation?
 
-### Q10. Your code calls a payment API and a shipping API for the same order. The two calls do not depend on each other. You run them one after another, and the request takes 4 seconds. How would you make it faster with async, and what is the risk if you start too many parallel calls at once?
+### Q10. My code calls a payment API and a shipping API for the same order. The two calls do not depend on each other. I run them one after another, and the request takes 4 seconds. How do I make it faster with async, and what is the risk if I start too many parallel calls at once?

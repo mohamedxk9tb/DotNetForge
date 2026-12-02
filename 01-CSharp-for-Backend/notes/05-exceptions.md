@@ -1,45 +1,67 @@
 # 05 — Exceptions
 
-## The real problem
+## TL;DR
 
-A user tries to pay. The payment service is down. Your code catches the error, writes nothing to the log, and returns a success message. The user thinks they paid. The order ships. The money never arrives. The bug was not the payment failure. Payment services fail. The bug was the silent catch. It hid the failure and let bad data flow forward. In a backend, the worst error is not a crash. A crash is loud and you fix it fast. The worst error is a quiet one that corrupts data for hours.
+I catch only what I can handle, in order from specific to general. I log what I cannot handle and I never swallow an exception. For expected business failures that happen often, I return a result type instead of throwing.
 
-## Options
+## The problem I hit
 
-Option 1: Catch every exception in one place with `catch (Exception)` and return a generic error. It is simple, but it hides the real cause.
+A user tried to pay. The payment service was down. My code caught the error, wrote nothing to the log, and returned a success message. The user thought they paid. The order shipped. The money never arrived. The bug was not the payment failure — payment services fail. The bug was the silent catch. It hid the failure and let bad data flow forward. In a backend, the worst error is not a crash. A crash is loud and I fix it fast. The worst error is a quiet one that corrupts data for hours.
 
-Option 2: Catch only the exceptions you can handle, in order from most specific to most general. Let the rest go up to a central handler that logs them and returns a safe error.
+> 💡 **Why this matters:** a catch block must do one of three things: retry with a limit, return a clear error, or log and rethrow. If it does none of these, it should not exist.
 
-Option 3: Do not use exceptions for normal flow. Use a result type that says success or failure. Exceptions stay for real errors only, like a dead database or a bad config.
-
-## Trade-offs
-
-Option 1 feels safe because nothing crashes. You lose information. A timeout, a bad input, and a bug in your code all look the same. You cannot fix what you cannot see.
-
-Option 2 costs more thought. You must know which exceptions each call can throw. You gain clear logs and a correct response for each case: retry a timeout, reject bad input, and fail fast on a bug.
-
-Option 3 is clean for expected failures like "user not found" or "out of stock". You gain code that shows failure in the type system. You lose simplicity, because every caller must check the result. For a small codebase, that can feel heavy.
-
-## My decision and why
-
-Use Option 2 as the default, and use Option 3 for expected business failures that happen often. Catch what you can handle. Log what you cannot. Never swallow an exception. I write a catch block that does one of three things: retries with a limit, returns a clear error to the caller, or logs and rethrows. If a catch block does none of these, it should not exist.
-
-## Code
+## How it works
 
 ```csharp
-public sealed class PaymentFailedException : Exception
+try
 {
-    public PaymentFailedException(string message) : base(message)
+    RunOne("120");
+    RunOne("abc");
+    RunOne("1500");
+    RunOne("0");
+}
+catch (Exception ex)
+{
+    Console.WriteLine($"Example stopped: {ex.GetType().Name}: {ex.Message}");
+}
+
+static void RunOne(string text)
+{
+    try
     {
+        decimal price = ParsePrice(text);
+        Charge(price);
+    }
+    catch (ArgumentOutOfRangeException ex)
+    {
+        // A number that is out of range: zero or negative. Bad input, not a bug.
+        Console.WriteLine($"Bad input: {ex.Message}");
+    }
+    catch (ArgumentException ex)
+    {
+        // Text that is not a number at all.
+        Console.WriteLine($"Bad input: {ex.Message}");
+    }
+    catch (PaymentFailedException ex)
+    {
+        Console.WriteLine($"Payment failed: {ex.Message}");
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"Unexpected error: {ex.GetType().Name}: {ex.Message}");
+        throw;
     }
 }
 
 static decimal ParsePrice(string text)
 {
-    // TryParse avoids an exception for bad input. No try block needed.
-    if (!decimal.TryParse(text, out decimal price) || price < 0)
+    if (!decimal.TryParse(text, out decimal price))
     {
-        throw new ArgumentException("Price must be a positive number.", nameof(text));
+        throw new ArgumentException("Price must be a number.", nameof(text));
+    }
+    if (price <= 0)
+    {
+        throw new ArgumentOutOfRangeException(nameof(text), "Price must be more than zero.");
     }
     return price;
 }
@@ -53,64 +75,56 @@ static void Charge(decimal amount)
     Console.WriteLine($"Charged {amount}");
 }
 
-try
+public sealed class PaymentFailedException : Exception
 {
-    decimal price = ParsePrice("120");
-    Charge(price);
-}
-catch (ArgumentException ex)
-{
-    // Bad input from the caller. This is a 400 error, not a server bug.
-    Console.WriteLine($"Bad input: {ex.Message}");
-}
-catch (PaymentFailedException ex)
-{
-    // A known business failure. Log it and tell the user clearly.
-    Console.WriteLine($"Payment failed: {ex.Message}");
-}
-catch (Exception ex)
-{
-    // Unknown error. Log it with detail, then fail safely.
-    Console.WriteLine($"Unexpected error: {ex.GetType().Name}: {ex.Message}");
-    throw;
+    public PaymentFailedException(string message) : base(message)
+    {
+    }
 }
 ```
 
-## Line-by-line walkthrough
+The catch blocks run from specific to general: `ArgumentOutOfRangeException` before `ArgumentException`, because the first is a kind of the second. `throw;` rethrows the same exception without losing the stack trace. `throw ex;` would reset the trace and hide where the error started.
 
-`public sealed class PaymentFailedException : Exception` creates a custom exception. It has one clear meaning: the payment failed for a business reason. The caller can catch it by name.
+For expected failures, I use a result type instead of an exception:
 
-`ParsePrice` uses `decimal.TryParse` instead of `decimal.Parse`. `TryParse` returns false for bad input instead of throwing. That is better for input you do not trust.
+```csharp
+public sealed record Result<T>(bool IsSuccess, T? Value, string? Error)
+{
+    public static Result<T> Ok(T value) => new(true, value, null);
+    public static Result<T> Fail(string error) => new(false, default, error);
+}
+```
 
-`throw new ArgumentException(...)` is for bad input. `nameof(text)` names the bad argument so the log is useful.
+> ⚠️ **Watch out:** a retry without a limit makes a small outage worse. A failing service gets hit again and again until it falls over completely.
 
-`Charge` throws `PaymentFailedException` when the amount is over the limit. This is a business rule, not a bug.
+## What can go wrong
 
-The `catch` blocks are in order from specific to general. `ArgumentException` comes first. `PaymentFailedException` comes next. The general `Exception` comes last. If the order were reversed, the general catch would swallow the specific ones.
+I catch `Exception` too early, in a low-level method that does not know what the user should see. The low-level code should let the error rise to a place that does know. I throw a general `Exception` instead of a specific type, and the caller cannot tell a timeout from a bug.
 
-`throw;` at the end rethrows the same exception without losing the stack trace. `throw ex;` would reset the trace and hide where the error started. Never use `throw ex;`.
+> 📌 **Remember:** the exception type is the category. I read the type first, then the message, then the inner exception — the real cause is often one level down.
 
-## What can go wrong in production
+## When to use it
 
-A silent catch is the most dangerous bug. It turns a failure into wrong data. A catch that logs but continues as if nothing happened is almost as bad. Another risk is catching `Exception` too early, in a low-level method. The low-level code does not know what the user should see. It should let the error rise to a place that does know. A third risk is throwing a general `Exception` instead of a specific type. The caller cannot tell a timeout from a bug. A fourth risk is a retry without a limit. A failing service gets hit again and again until it falls over completely.
+| Case | What I use |
+| --- | --- |
+| Bad input I can check first | `TryParse` or a guard, no try block |
+| A value out of range (zero or negative price) | `ArgumentOutOfRangeException` |
+| Text that is not a number at all | `ArgumentException` |
+| An expected business failure (over the limit, out of stock) | A custom exception, or a `Result<T>` |
+| An error I cannot handle here | Log it and let it rise to a central handler |
 
-## How to debug it
+## Try it
 
-Read the full stack trace, not just the message. The stack trace shows the exact line and the path the code took. Check the exception type first. It tells you the category of the problem. Check the inner exception if there is one. The real cause is often one level down. Add the input values to the log. An error without its input is hard to reproduce. Reproduce the bug with the smallest input that fails. Then fix the cause, not the catch. If you find an empty catch block, treat it as a bug even if nothing is broken right now.
+1. Copy the code above into a new console project and run it. Read each line of output and match it to its catch block.
+2. Swap the two `ArgumentException` catch blocks and run it again with `"0"`.
+3. Replace `throw;` with `throw ex;` in a test, print the stack trace, and see what disappears.
 
-## How I review this in a PR
+## Exit checklist
 
-I search for empty catch blocks and for `catch (Exception)` that returns success. Both are rejected. I check that catch blocks go from specific to general. I check that `throw;` is used, not `throw ex;`. I check that a custom exception has a clear name and a useful message. I check that bad input is handled with `TryParse` or a guard instead of a try block. I also check that retries have a limit and a delay, and that the log includes the input and the exception type.
-
-## Common mistakes
-
-1. Catching an exception and doing nothing with it.
-2. Catching `Exception` and returning success.
-3. Using `throw ex;` instead of `throw;`, which loses the stack trace.
-4. Using exceptions for normal flow, like using a throw to mean "not found".
-5. Catching the general `Exception` before the specific one, so the specific catch never runs.
-6. Throwing a general `Exception` instead of a specific type.
-7. Retrying forever without a limit or a delay, which makes a small outage worse.
+- [ ] No empty catch block, and no catch that returns success after an error.
+- [ ] Catch blocks run from specific to general.
+- [ ] A rethrow uses `throw;`, never `throw ex;`.
+- [ ] Every retry has a limit and a delay, and every log line has the input and the exception type.
 
 ---
 

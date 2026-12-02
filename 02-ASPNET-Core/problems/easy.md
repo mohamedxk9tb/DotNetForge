@@ -21,7 +21,7 @@ Solve these after reading notes 01–06. Each one is small. If you get stuck for
 
 **Story:** Your todo app saves todos with empty titles. Users complain that their list is full of blank rows.
 
-**Goal:** Add `POST /todos` that returns 400 with `{ "error": "Title is required." }` when the title is empty or only spaces, and 201 with the created todo when the title is fine.
+**Goal:** Add `POST /todos` that returns 400 with `{ "Error": "Title is required." }` when the title is empty or only spaces, and 201 with the created todo when the title is fine.
 
 **Hints:**
 - Check the title with `string.IsNullOrWhiteSpace`.
@@ -34,7 +34,7 @@ Solve these after reading notes 01–06. Each one is small. If you get stuck for
 
 **Story:** Your API has a list of 3 books in memory. A client asks for a book that does not exist, and your API crashes instead of answering.
 
-**Goal:** Add `GET /books/{id}` that returns the book with 200 when it exists, and 404 with `{ "error": "Book {id} was not found." }` when it does not.
+**Goal:** Add `GET /books/{id}` that returns the book with 200 when it exists, and 404 with `{ "Error": "Book {id} was not found." }` when it does not.
 
 **Hints:**
 - Keep the books in a `List<Book>` in memory.
