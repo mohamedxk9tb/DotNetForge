@@ -12,7 +12,7 @@ If middleware never calls `await next(context)`, the pipeline stops there. The r
 
 ### Q3 — C
 
-Scoped gives one instance per request, and the correlation ID and start time belong to this request only. A singleton would share one request's data with every later request. Note what scoped does not do: it is per request, not per user — a cart that must survive across requests needs a store keyed by user id, not a scoped service.
+Scoped gives one instance per request, and the correlation ID and start time belong to this request only. A singleton would share one request's data with every later request. Note what scoped does not do: it is per request, not per user — a cart that must survive across requests needs a singleton store keyed by user id, with a thread-safe value, not a scoped service.
 
 ### Q4 — B
 
@@ -26,11 +26,11 @@ The container is told that `IGreeter` maps to `Greeter`. When the endpoint runs,
 
 ### Q6 — B
 
-The empty title fails the `[Required]` and `[StringLength]` rules. `TryValidateObject` returns false, so the endpoint returns 400 and never creates the todo. Validation runs before any data is saved.
+The empty title fails the `[Required]` and `[StringLength]` rules. `TryValidateObject` returns false, so the endpoint returns 400 with the one error shape — `{ "Error": "Validation failed.", "Errors": [{ "Field": "Title", "Message": "The Title field is required." }] }` — and never creates the todo. Validation runs before any data is saved.
 
 ### Q7 — C
 
-`CartService` is registered as a singleton, so one instance serves every request from every user. Its `List<string>` is shared. User A adds an item, user B sees it. Scoped would stop the leak inside one request, but it would not keep a cart across requests — a real per-user cart needs a store keyed by user id.
+`CartService` is registered as a singleton, so one instance serves every request from every user. Its `List<string>` is shared. User A adds an item, user B sees it. Scoped would stop the leak inside one request, but it would not keep a cart across requests — a real per-user cart needs a singleton store keyed by user id, with a thread-safe value, for example a `ConcurrentDictionary<string, ConcurrentBag<string>>`.
 
 ## Part C — Design and Trade-offs
 
@@ -43,8 +43,12 @@ The empty title fails the `[Required]` and `[StringLength]` rules. `TryValidateO
 
 ### Q9 — Example answer
 
-Connection strings are secrets. Committing them to Git exposes them to everyone with access to the repo, including future teammates and anyone who gets a copy. Instead, I keep safe defaults in `appsettings.json`, I put real secrets in environment variables (or a secret store), and I use `appsettings.{Environment}.json` for per-environment settings that are not secret. I read them with the options pattern, in typed form.
+Connection strings are secrets. Committing them to Git exposes them to everyone with access to the repo, including anyone who gets a copy later. Instead, I keep safe defaults in `appsettings.json`, I put real secrets in environment variables (or a secret store), and I use `appsettings.{Environment}.json` for per-environment settings that are not secret. I read them with the options pattern, in typed form.
 
 ### Q10 — Example answer
 
 I do not change v1. I ship the new shape as v2: `GET /api/v2/todos`. I keep v1 working for the mobile app. I tell clients about v2 and give them time to move. I only remove v1 after no client uses it anymore. If I must add a field to v1, I only add fields — never rename or remove one — because adding a field rarely breaks a client that ignores unknown fields.
+
+### Q11 — Example answer
+
+The error handler runs first and the endpoint runs last: error handler, HTTPS and static files, routing, authentication, authorization, then the endpoint. After the endpoint runs, the response travels back up the same steps. Registering `UseAuthorization` before `UseAuthentication` is wrong because authorization needs to know who the caller is first — authentication answers "who is calling?" and authorization answers "may this caller do this?", so the identity step must come before the permission step.

@@ -34,6 +34,11 @@ Microsoft has no single EF Core learning path, so use this module plus the offic
 - **EF Core first app tutorial** — Build your first EF Core app, step by step. Best for Level 3.
   - https://learn.microsoft.com/en-us/ef/core/get-started/overview/first-app
 
+### Backend Skills
+
+- **Overview of ASP.NET Core Authentication** — The official Microsoft Learn overview. It explains authentication schemes, JWT bearer and cookie handlers, and how authorization builds the `ClaimsPrincipal` that policies check. Best for Level 4.
+  - https://docs.microsoft.com/en-us/aspnet/core/security/authentication/
+
 ### C# for Backend
 
 - **Get started with C#** — The official Microsoft Learn path for C#, part 1. It teaches C# from the start. Best for Level 1.
@@ -57,4 +62,5 @@ Microsoft has no single EF Core learning path, so use this module plus the offic
 - Stuck on C# syntax? Start with the C# path or the freeCodeCamp C# course.
 - Stuck on APIs? Start with the ASP.NET Core path.
 - Stuck on data or slow queries? Start with the EF Core module and docs.
+- Stuck on auth, roles, or caching? Start with the authentication overview above.
 - One course at a time. Finish it, then come back to the roadmap.

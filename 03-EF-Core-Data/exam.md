@@ -1,6 +1,6 @@
 # Level 3 Exam — Data with EF Core
 
-Answer all 10 questions. Do not look at `exam-solutions.md` until you finish. Time: 45 minutes.
+Answer all 11 questions. Do not look at `exam-solutions.md` until you finish. Time: 45 minutes.
 
 ## Part A — Multiple Choice (4 questions)
 
@@ -36,6 +36,8 @@ D. Do not use a transaction. Transactions are too slow for orders.
 
 ### Q5. Read this code. How many database queries run when there are 30 products, and what is the problem?
 
+Assume each product has a different category, and no category is already tracked.
+
 ```csharp
 var products = await db.Products.ToListAsync();
 foreach (var p in products)
@@ -66,10 +68,12 @@ var page = await db.Products
     .ToListAsync();
 ```
 
-## Part C — Design and Trade-offs (3 questions)
+## Part C — Design and Trade-offs (4 questions)
 
 ### Q8. A category has 2,000 products. A user opens the category page, which shows 20 products and the category name. You can use `Include` or `Select` into a DTO. Which do you choose, and why? When would you choose the other one?
 
 ### Q9. Your team needs to change the database: rename a column and add a new table. One developer says, "Just edit the production database by hand, it is faster." Explain why the team should use a migration instead, and what can go wrong if they edit by hand.
 
 ### Q10. A feed page shows new products as users scroll down, forever, with no page numbers. The table will grow to 1,000,000 rows. Would you use offset pagination (`Skip` / `Take`) or cursor pagination? Explain your choice, including one cost of the option you did not choose.
+
+### Q11. Look at the timeline diagram in note 05. Two buyers buy the last item at the same time. Both read stock 1, both save stock 0. What went wrong, and what does the last box of the diagram say is the fix? What does the number of rows changed tell me?

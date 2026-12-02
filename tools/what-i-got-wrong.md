@@ -26,6 +26,8 @@ I wrote this repo while learning, and I got things wrong. I fixed each mistake b
 
 **The rule now:** Every request in `tools/api-testing/` must call an endpoint that exists in the project today. I run each `.http` file against the running project before I commit it. No planned endpoints, no guessed routes.
 
+**I broke my own rule again:** I wrote this rule, but `tools/api-testing/todo-api.http` still called `/todos` while the project serves `/api/v1/todos` — all 10 requests returned `404`, and the header comment claimed I had checked every request against `Program.cs`, which was false. I fixed it: every request now calls `/api/v1/todos`, the header states the real prefix and the `page` / `pageSize` query parameters, and I checked each request against `Program.cs` for real this time.
+
 ## 4. My refresh-token endpoint returned the token hash
 
 **What I did wrong:** When a user refreshed their token, my endpoint sent back the stored refresh-token hash in the response. The hash is the secret the server uses to check the token. Sending it to the client gave away the very value an attacker needs to forge a refresh.

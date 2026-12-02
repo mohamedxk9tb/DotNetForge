@@ -10,7 +10,7 @@
 
 ## Q3. B
 
-`"0"` parses to a number, but it is zero, so `ParsePrice` throws `ArgumentOutOfRangeException`. That catch must come before the `ArgumentException` catch, because `ArgumentOutOfRangeException` is a kind of `ArgumentException` — if the general catch came first, it would swallow the specific one. (Laziness is still covered in Q6: the query there runs only inside the `foreach`, after `40` is added.)
+`"0"` parses to a number, but it is zero, so `ParsePrice` throws `ArgumentOutOfRangeException`. That catch must come before the `ArgumentException` catch, because `ArgumentOutOfRangeException` is a kind of `ArgumentException` — if the general catch came first, it would swallow the specific one.
 
 ## Q4. B
 
@@ -22,7 +22,7 @@ An async method that returns a value must return `Task<T>`. Here the value is an
 
 ## Q6. It prints `20`, `30`, `40`
 
-The query is lazy. It does not run when it is created. It runs inside the `foreach`, after `40` was added. So the result includes `40`. If I had called `ToList()` before adding `40`, the result would be `20` and `30` only.
+The query is lazy. It does not run when it is created. It runs inside the `foreach`, after `40` was added. So the result includes `40`. If I had called `ToList()` before adding `40`, the result would be `20` and `30` only. That is laziness: the query runs only when it is used, not when it is created.
 
 ## Q7. `Small`, `Medium`, `Large`
 
@@ -38,4 +38,8 @@ I gain short code that reads like the business question: filter paid orders, gro
 
 ## Q10. Faster, and the risk
 
-I run both calls at the same time with `Task.WhenAll`. I start the payment task and the shipping task without awaiting them, then I await both together. The request takes about as long as the slower call, not the sum of both. The risk is overload: if I start too many parallel calls, I can hit the payment or shipping service too hard, or use too many connections. I limit the number of parallel calls, and I handle the case where one call fails while the other succeeds.
+I run both calls at the same time with `Task.WhenAll`. I start the payment task and the shipping task without awaiting them, then I await both together. The request takes about as long as the slower call, not the sum of both. For example, a 2-second payment call and a 2-second shipping call take about 2 seconds together, not 4. The risk is overload: if I start too many parallel calls, I can hit the payment or shipping service too hard, or use too many connections. I limit the number of parallel calls, and I handle the case where one call fails while the other succeeds.
+
+## Q11. About 500 ms, not 800 ms
+
+Both calls start at t = 0, so they run at the same time. The load finishes at 300 ms, the charge finishes at 500 ms, and `Task.WhenAll` returns when the slower one finishes — about 500 ms in total. It is not 800 ms because 800 ms is the sequential total: 300 ms plus 500 ms, one after the other. If I awaited the load first and only started the charge after it finished, the two calls would run one after the other and the total would be about 800 ms.

@@ -1,6 +1,6 @@
 # Level 1 Exam - Modern C# for Backend
 
-I answer all 10 questions. No notes. No AI. I write my answers on paper or in a file, then I check them in `exam-solutions.md`.
+I answer all 11 questions. No notes. No AI. I write my answers on paper or in a file, then I check them in `exam-solutions.md`.
 
 ## Multiple choice
 
@@ -75,8 +75,10 @@ Console.WriteLine(Describe(600));
 
 ## Design / trade-off questions
 
-### Q8. My API returns a 500 error when a user sends an order with no email. The email field is optional in the business rules. What is my fix, and why is adding a `?.` at the crash line not enough?
+### Q8. My API returns a 500 error — 500 means the server broke, not the request — when a user sends an order with no email. The email field is optional in the business rules. What is my fix, and why is adding a `?.` at the crash line not enough?
 
 ### Q9. I need a report: total paid sales per customer, sorted from largest to smallest. I used to write three loops and a dictionary. Now I write one LINQ chain. What do I gain, and what must I be careful about with lazy evaluation?
 
 ### Q10. My code calls a payment API and a shipping API for the same order. The two calls do not depend on each other. I run them one after another, and the request takes 4 seconds. How do I make it faster with async, and what is the risk if I start too many parallel calls at once?
+
+### Q11. Look at the async timeline diagram in note 04. My code starts two calls at the same time: LoadOrderAsync takes 300 ms and ChargeAsync takes 500 ms, and I wait for both with `Task.WhenAll`. How long does the whole thing take, and why is it not 800 ms? What would change if I awaited the load first and only started the charge after it finished?

@@ -1,6 +1,6 @@
 # Level 5 Exam — Architecture and Production
 
-Answer all 10 questions. Multiple choice: pick one answer. Code reading: read the code, then answer. Design questions: explain your decision and the trade-off.
+Answer all 11 questions. Multiple choice: pick one answer. Code reading: read the code, then answer. Design questions: explain your decision and the trade-off.
 
 ## Multiple Choice
 
@@ -89,3 +89,5 @@ ENTRYPOINT ["dotnet", "ShopApi.dll"]
 ### Q9. Your product list endpoint is slow in production. It returns all 50,000 products with no paging. List the steps you would take, in order, to find and fix the problem. What would you measure first, and what would you NOT do first?
 
 ### Q10. You are about to deploy a shop API that takes payments on a Friday evening. Your checklist has 3 failing items: no tested backup, the developer exception page is still on in production, and the release has no version tag. What do you do, and why? What is the smallest safe next step?
+
+### Q11. Look at the CQRS diagram in note 02. My dashboard needs the order total and the customer name for one screen. Which path in the diagram serves it, and what does that path read? What must the handler on that path never do, and why?

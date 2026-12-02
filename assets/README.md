@@ -6,16 +6,18 @@ Hand-drawn SVG diagrams for the hard ideas in DotNetForge. Each diagram is a sim
 
 | File | What it shows | Used in |
 |---|---|---|
-| `request-lifecycle.svg` | How one HTTP request travels through an ASP.NET Core app | Level 2 |
-| `middleware-pipeline.svg` | The middleware pipeline, in order | Level 2 |
-| `di-lifetimes.svg` | Transient vs Scoped vs Singleton lifetimes | Level 2 |
-| `ef-core-n-plus-1.svg` | The N+1 query problem: bad vs good | Level 3 |
-| `jwt-flow.svg` | Login, token, and protected request | Level 4 |
-| `clean-architecture.svg` | Clean Architecture layers and the dependency rule | Level 5 |
-| `caching-flow.svg` | Cache hit, cache miss, and invalidation on write | Level 4 |
-| `cqrs-flow.svg` | CQRS: commands and queries on separate paths | Level 5 |
-| `docker-deploy.svg` | From code to Docker image to running containers | Level 5 |
-| `testing-pyramid.svg` | Unit, integration, and end-to-end tests | Level 5 |
+| `request-lifecycle.svg` | How one HTTP request travels through an ASP.NET Core app | Level 2, note 02 — Routing and Middleware |
+| `middleware-pipeline.svg` | The middleware pipeline, in order | Level 2, note 02 — Routing and Middleware |
+| `di-lifetimes.svg` | Transient vs Scoped vs Singleton lifetimes | Level 2, note 03 — Dependency Injection |
+| `ef-core-n-plus-1.svg` | The N+1 query problem: bad vs good | Level 3, note 04 — Good Queries and the N+1 Problem |
+| `jwt-flow.svg` | Login, token, and protected request | Level 4, note 01 — JWT Auth |
+| `clean-architecture.svg` | Clean Architecture layers and the dependency rule | Level 5, note 01 — Clean Architecture |
+| `caching-flow.svg` | Cache hit, cache miss, and invalidation on write | Level 4, note 03 — Caching with Redis |
+| `cqrs-flow.svg` | CQRS Lite: commands and queries on separate paths, one shared store | Level 5, note 02 — CQRS |
+| `docker-deploy.svg` | From code to Docker image to running containers | Level 5, note 04 — Docker and Deployment |
+| `testing-pyramid.svg` | Unit, integration, and end-to-end tests | Level 5, note 03 — Testing with xUnit |
+| `refresh-token-rotation.svg` | Refresh token rotation: the old token dies and the new one lives 7 days | Level 6, note 06 — Refresh Token Rotation |
+| `outbox-flow.svg` | The outbox pattern: order and message in one transaction, publisher, queue, idempotent consumer | Level 6, note 03 — Messaging: RabbitMQ and the Outbox |
 
 ## Animated Diagrams
 
@@ -23,16 +25,16 @@ The `animated/` folder holds 6 animated versions (SMIL animation, no JavaScript)
 
 | File | What it shows | Used in |
 |---|---|---|
-| `animated/middleware-pipeline.svg` | A request travels through the middleware pipeline | Level 2 |
-| `animated/jwt-flow.svg` | Login, token, and protected request, step by step | Level 4 |
-| `animated/n-plus-1.svg` | Bad: 1 + N queries vs good: 1 query with `Include` | Level 3 |
-| `animated/di-lifetimes.svg` | Singleton vs Scoped vs Transient, side by side | Level 2 |
-| `animated/caching-flow.svg` | Cache hit (fast) vs cache miss (slow) | Level 4 |
-| `animated/cqrs-flow.svg` | Commands and queries on separate paths | Level 5 |
+| `animated/middleware-pipeline.svg` | A request travels through the middleware pipeline | Level 2, note 02 — Routing and Middleware |
+| `animated/jwt-flow.svg` | Login, token, and protected request, step by step | Level 4, note 01 — JWT Auth |
+| `animated/n-plus-1.svg` | Bad: 1 + N queries vs good: 1 query with `Include` | Level 3, note 04 — Good Queries and the N+1 Problem |
+| `animated/di-lifetimes.svg` | Singleton vs Scoped vs Transient, side by side | Level 2, note 03 — Dependency Injection |
+| `animated/caching-flow.svg` | Cache hit (fast) vs cache miss (slow) | Level 4, note 03 — Caching with Redis |
+| `animated/cqrs-flow.svg` | Commands and queries on separate paths, one shared store | Level 5, note 02 — CQRS |
 
 ## Icons
 
-The `icons/` folder holds 6 simple flat icons, one per level plus one for tools: `level-1.svg` to `level-5.svg` and `tools.svg`.
+The `icons/` folder holds 7 simple flat icons, one per level plus one for tools: `level-1.svg` to `level-6.svg` and `tools.svg`. The Level 1, Level 2, and Level 6 icons are shown at the top of their level READMEs.
 
 ## Color Palette
 

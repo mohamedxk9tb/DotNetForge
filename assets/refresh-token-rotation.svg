@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="420" viewBox="0 0 800 420" font-family="sans-serif">
+  <title>Refresh Token Rotation</title>
+  <rect width="800" height="420" fill="#ffffff"/>
+  <text x="400" y="34" text-anchor="middle" font-size="22" font-weight="bold" fill="#1a1a2e">Refresh Token Rotation</text>
+
+  <!-- step 1 -->
+  <rect x="20" y="80" width="175" height="110" rx="8" fill="#f5f5f5" stroke="#1a1a2e" stroke-width="2"/>
+  <text x="107" y="108" text-anchor="middle" font-size="14" font-weight="bold" fill="#1a1a2e">1. POST /refresh</text>
+  <text x="107" y="132" text-anchor="middle" font-size="12" fill="#555555">Client sends</text>
+  <text x="107" y="152" text-anchor="middle" font-size="12" fill="#555555">the old token</text>
+
+  <!-- step 2 -->
+  <rect x="215" y="80" width="175" height="110" rx="8" fill="#f5f5f5" stroke="#1a1a2e" stroke-width="2"/>
+  <text x="302" y="108" text-anchor="middle" font-size="14" font-weight="bold" fill="#1a1a2e">2. Find by hash</text>
+  <text x="302" y="132" text-anchor="middle" font-size="12" fill="#555555">Check expiry +</text>
+  <text x="302" y="152" text-anchor="middle" font-size="12" fill="#555555">family deadline</text>
+  <text x="302" y="172" text-anchor="middle" font-size="12" fill="#555555">(30 days)</text>
+
+  <!-- step 3 -->
+  <rect x="410" y="80" width="175" height="110" rx="8" fill="#fde8e8" stroke="#b91c1c" stroke-width="2"/>
+  <text x="497" y="108" text-anchor="middle" font-size="14" font-weight="bold" fill="#1a1a2e">3. One transaction</text>
+  <text x="497" y="132" text-anchor="middle" font-size="12" fill="#555555">Revoke old +</text>
+  <text x="497" y="152" text-anchor="middle" font-size="12" fill="#555555">save new</text>
+  <text x="497" y="172" text-anchor="middle" font-size="12" fill="#555555">(7 days)</text>
+
+  <!-- step 4 -->
+  <rect x="605" y="80" width="175" height="110" rx="8" fill="#e8f5e9" stroke="#1a1a2e" stroke-width="2"/>
+  <text x="692" y="108" text-anchor="middle" font-size="14" font-weight="bold" fill="#1a1a2e">4. Tokens back</text>
+  <text x="692" y="132" text-anchor="middle" font-size="12" fill="#555555">Access 15 min +</text>
+  <text x="692" y="152" text-anchor="middle" font-size="12" fill="#555555">refresh 7 days</text>
+
+  <!-- arrows -->
+  <line x1="195" y1="135" x2="210" y2="135" stroke="#b91c1c" stroke-width="2"/>
+  <polygon points="210,130 210,140 220,135" fill="#b91c1c"/>
+  <line x1="390" y1="135" x2="405" y2="135" stroke="#b91c1c" stroke-width="2"/>
+  <polygon points="405,130 405,140 415,135" fill="#b91c1c"/>
+  <line x1="585" y1="135" x2="600" y2="135" stroke="#b91c1c" stroke-width="2"/>
+  <polygon points="600,130 600,140 610,135" fill="#b91c1c"/>
+
+  <!-- notes -->
+  <rect x="20" y="230" width="760" height="60" rx="8" fill="#e8f5e9" stroke="#1a1a2e" stroke-width="2"/>
+  <text x="400" y="256" text-anchor="middle" font-size="14" font-weight="bold" fill="#1a1a2e">Old token dies in step 3</text>
+  <text x="400" y="278" text-anchor="middle" font-size="12" fill="#555555">A second use of it looks like reuse — that is note 07.</text>
+
+  <rect x="20" y="310" width="760" height="60" rx="8" fill="#f5f5f5" stroke="#1a1a2e" stroke-width="2"/>
+  <text x="400" y="336" text-anchor="middle" font-size="14" font-weight="bold" fill="#1a1a2e">I store only the hash, never the raw token</text>
+  <text x="400" y="358" text-anchor="middle" font-size="12" fill="#555555">FamilyExpiresAt is set once at login (now + 30 days) and never extended.</text>
+
+  <text x="400" y="404" text-anchor="middle" font-size="13" fill="#1a1a2e">Access token: 15 minutes. Refresh token: 7 days. Family: 30 days.</text>
+</svg>
