@@ -1,6 +1,6 @@
 # Glossary
 
-Every hard English term used in this repo, in alphabetical order. One line per term, in simple English. If a term is new to you, read its line here first, then go back to the note.
+The hard English terms used in this repo, in alphabetical order, including the Level 5 and Level 6 terms below. One line per term, in simple English. If a term is new to you, read its line here first, then go back to the note.
 
 - **Access token:** A short-lived token that proves who you are when you call a protected API.
 - **ACID:** Four rules for a safe database transaction: atomic, consistent, isolated, and durable.
@@ -26,7 +26,7 @@ Every hard English term used in this repo, in alphabetical order. One line per t
 - **CRUD:** The four basic data actions: create, read, update, and delete.
 - **DbContext:** The EF Core class that connects your code to the database and tracks your entities.
 - **Dead-letter queue:** A place where failed jobs or messages go after too many retries, so you can look at them later.
-- **Deadlock:** Two database operations block each other forever because each one waits for a lock the other one holds.
+- **Deadlock:** Two database operations block each other because each one waits for a lock the other one holds — until the database kills one of them.
 - **Dependency injection:** A way to give a class what it needs from the outside, instead of letting the class create it itself.
 - **Deployment:** Putting your app on a server so real users can reach it.
 - **Docker:** A tool that builds and runs containers for your app and its database.
@@ -50,7 +50,7 @@ Every hard English term used in this repo, in alphabetical order. One line per t
 - **JSON:** A simple text format for data sent between a client and an API.
 - **JWT:** A signed token that carries claims about a user, so an API can check who you are without a database call.
 - **Latency:** How long one request takes from start to finish.
-- **Lazy loading:** Loading related data only when you first use it, not when you load the main object.
+- **Lazy loading:** Loading related data only when you first use it, not when you load the main object. It is off by default in EF Core and needs the proxies package — without it, a navigation you did not load stays empty, it does not load itself.
 - **LINQ:** A C# way to filter, sort, and change lists and database queries with readable code.
 - **Logging:** Writing short records of what your app did, so you can find bugs later.
 - **Message queue:** A list of jobs or events that a worker reads one by one, so slow work does not block the API.
@@ -101,3 +101,13 @@ Every hard English term used in this repo, in alphabetical order. One line per t
 - **Validation:** Checking user input before you use it, like a missing name or a bad price.
 - **Value object:** A small object with no id, equal by its values, like a money amount or an address.
 - **Versioning:** A way to release a new version of your API without breaking old clients.
+
+- **ASP.NET Core:** The framework I use to build web APIs in .NET. Example: `app.MapGet("/products", ...)` defines one endpoint.
+- **Azure:** Microsoft's cloud, where I run my API (App Service) and my database (Azure SQL) so they stay on 24/7. Example: I deploy to a staging slot, test it, then swap it into production.
+- **EF Core:** Entity Framework Core, the tool that maps my C# classes to database tables and turns LINQ into SQL. Example: `db.Products.Where(p => p.Price < 100)`.
+- **OAuth/OIDC:** OAuth 2.0 is how an app gets permission to act for a user (scopes, access tokens); OpenID Connect (OIDC) adds login on top of it (an ID token that says who the user is). Example: "Sign in with Google" uses OIDC.
+- **RabbitMQ/Kafka:** Message brokers. RabbitMQ is a queue: one worker takes each job (send this email). Kafka is a log: many readers can replay the same events. Example: my order API publishes `OrderPlaced` and a worker sends the email later.
+- **SOLID:** Five design rules for clean classes: Single responsibility, Open/closed, Liskov substitution, Interface segregation, Dependency inversion. Example: one class does one job, and it depends on an interface, not a concrete database class.
+- **SignalR:** The ASP.NET Core library for live messages: the server pushes an update to the browser the moment something happens, with no refresh. Example: the buyer sees "Order shipped" at once.
+- **Testcontainers:** A library that starts a real database in a Docker container for a test, then deletes it. Example: my integration test runs migrations against a fresh SQL Server container.
+- **gRPC:** A fast way for two services to talk, using a `.proto` contract file and binary messages over HTTP/2. Example: my shop API asks a pricing service for a price with a typed client.

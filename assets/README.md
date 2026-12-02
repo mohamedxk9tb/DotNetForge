@@ -41,8 +41,12 @@ The `icons/` folder holds 6 simple flat icons, one per level plus one for tools:
 | Navy | `#1a1a2e` | Main text, titles, and primary boxes and fills |
 | Red | `#b91c1c` | Arrows, highlights, and warnings — use sparingly |
 | Gray | `#6b7280` | Secondary text, captions, and muted details |
+| Dark gray | `#555555` | Secondary text in some diagrams |
+| Light gray | `#f5f5f5` | Light box fills |
+| Light red | `#fde8e8` | Light warning fills |
+| Light green | `#e8f5e9` | Light success fills |
 
-All diagrams and icons use only these three colors plus white.
+All diagrams and icons use these colors plus white (`#ffffff`). The palette is navy, red, and gray as the main three, with the four light/dark shades above for fills and secondary text.
 
 ## Banner
 

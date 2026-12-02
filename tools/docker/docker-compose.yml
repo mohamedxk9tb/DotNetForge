@@ -12,7 +12,7 @@ services:
       SA_PASSWORD: "Dev-Password-1234!"
       MSSQL_PID: "Developer"
     ports:
-      - "1433:1433"
+      - "127.0.0.1:1433:1433"
     volumes:
       - sqlserver-data:/var/opt/mssql
     healthcheck:
@@ -27,12 +27,15 @@ services:
     image: redis:7-alpine
     container_name: dotnetforge-redis
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis-data:/data
-    command: redis-server --appendonly yes
+    # Redis needs a password: set REDIS_PASSWORD in the environment first.
+    # Without it, anyone on your network could read your cache.
+    command: redis-server --appendonly yes --requirepass "${REDIS_PASSWORD:?Set REDIS_PASSWORD before running compose}"
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      # ping needs the password now that requirepass is on
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5

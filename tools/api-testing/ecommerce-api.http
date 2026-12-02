@@ -1,0 +1,183 @@
+# Ecommerce API — REST Client requests
+# Level 5 capstone: 05-Architecture-Production/projects/ecommerce-api
+# How to use: install the "REST Client" extension in VS Code,
+# then click "Send Request" above any request.
+# Change @baseUrl if your API runs on a different port.
+#
+# Flow: run "Log in as admin" first. REST Client saves the token into
+# @adminToken automatically. Then create a product (admin only), then
+# create an order (any logged-in user). The API returns DTOs, never
+# entities, and list endpoints return { items, total, page, pageSize }.
+#
+# Demo users (dev-only defaults — change them with DemoAuth__* env vars):
+# admin / admin-dev-only (role Admin), customer / customer-dev-only.
+# The token lives 15 minutes. Log in again when it expires.
+
+@baseUrl = http://localhost:5000
+@adminToken = {{loginAdmin.response.body.accessToken}}
+@customerToken = {{loginCustomer.response.body.accessToken}}
+@productId = {{createProduct.response.body.id}}
+@orderId = {{createOrder.response.body.id}}
+
+### Health check (no auth)
+GET {{baseUrl}}/health
+
+### Log in as admin
+# @name loginAdmin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "admin-dev-only"
+}
+
+### Log in as customer
+# @name loginCustomer
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "customer",
+  "password": "customer-dev-only"
+}
+
+### Log in with a wrong password (expect 401)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "wrong-password"
+}
+
+### List products, page 1 (no auth)
+GET {{baseUrl}}/products?page=1&pageSize=2
+
+### Get one product by id (no auth)
+GET {{baseUrl}}/products/{{productId}}
+
+### Get a product that does not exist (expect 404)
+GET {{baseUrl}}/products/00000000-0000-0000-0000-000000000000
+
+### Create a product (admin only)
+# @name createProduct
+POST {{baseUrl}}/products
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Mechanical Keyboard",
+  "price": 79.99,
+  "stock": 25,
+  "category": "Accessories"
+}
+
+### Create a product as customer (expect 403 — only Admin can add products)
+POST {{baseUrl}}/products
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{
+  "name": "Should Fail",
+  "price": 10,
+  "stock": 5,
+  "category": "Accessories"
+}
+
+### Create a product with a bad price (expect 400)
+POST {{baseUrl}}/products
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Broken Product",
+  "price": -5,
+  "stock": 10,
+  "category": "Accessories"
+}
+
+### Update a product (admin only)
+PUT {{baseUrl}}/products/{{productId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Mechanical Keyboard",
+  "price": 89.99,
+  "stock": 20,
+  "category": "Accessories"
+}
+
+### List orders, page 1 (no auth)
+GET {{baseUrl}}/orders?page=1&pageSize=20
+
+### Create an order (logged-in user; uses the product created above)
+# @name createOrder
+POST {{baseUrl}}/orders
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{
+  "customerName": "Sara",
+  "items": [
+    {
+      "productId": "{{productId}}",
+      "quantity": 2
+    }
+  ]
+}
+
+### Create an order with quantity 0 (expect 400 — quantity is checked before the product lookup)
+POST {{baseUrl}}/orders
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{
+  "customerName": "Sara",
+  "items": [
+    {
+      "productId": "{{productId}}",
+      "quantity": 0
+    }
+  ]
+}
+
+### Create an order with no items (expect 400)
+POST {{baseUrl}}/orders
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{
+  "customerName": "Sara",
+  "items": []
+}
+
+### Create an order with no token (expect 401)
+POST {{baseUrl}}/orders
+Content-Type: application/json
+
+{
+  "customerName": "Sara",
+  "items": [
+    {
+      "productId": "{{productId}}",
+      "quantity": 1
+    }
+  ]
+}
+
+### Get one order by id (no auth)
+GET {{baseUrl}}/orders/{{orderId}}
+
+### Cancel an order (logged-in user; returns the stock)
+POST {{baseUrl}}/orders/{{orderId}}/cancel
+Authorization: Bearer {{customerToken}}
+
+### Cancel the same order again (expect 409 — only a Created order can be cancelled)
+POST {{baseUrl}}/orders/{{orderId}}/cancel
+Authorization: Bearer {{customerToken}}
+
+### Delete a product (admin only)
+DELETE {{baseUrl}}/products/{{productId}}
+Authorization: Bearer {{adminToken}}

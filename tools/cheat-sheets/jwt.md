@@ -50,14 +50,16 @@ See `assets/jwt-flow.svg` for the picture.
 
 | Place | Safe? |
 |---|---|
-| `httpOnly` cookie | Best for browsers — JavaScript cannot read it |
+| `httpOnly` cookie | Best for browsers — JavaScript cannot read it — but it needs CSRF protection (an anti-forgery token), because the browser sends the cookie on every request, even a forged one |
 | Memory (SPA variable) | OK — lost on refresh, but safe from XSS theft |
 | `localStorage` | Bad — any script on the page can steal it |
 | In the URL | Never — URLs end up in logs |
 
+Note: this repo uses `Authorization: Bearer` tokens, not cookies, so the CSRF risk of cookies does not apply here — but the moment you switch to cookies, you must add CSRF protection.
+
 ## The 7 Mistakes
 
-1. **Long secret?** No — use a long random secret, at least 32 characters.
+1. **Short secret?** No — use a long random secret, at least 32 characters.
 2. **Secret in code?** Never. User Secrets in dev, environment variables in production.
 3. **Password in the token?** Never. Tokens are readable by anyone.
 4. **Token never expires?** Never. 15 minutes is a good start.
@@ -68,16 +70,36 @@ See `assets/jwt-flow.svg` for the picture.
 ## Quick Check (C#)
 
 ```csharp
-// Make a token (login)
+// Make a token (login) — issuer and audience must match what the app validates,
+// or the token fails with IDX10205. The key comes from configuration, never from code.
+var key = new SymmetricSecurityKey(
+    Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!));
 var token = new JwtSecurityToken(
+    issuer: builder.Configuration["Jwt:Issuer"],
+    audience: builder.Configuration["Jwt:Audience"],
     claims: [new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
              new Claim(ClaimTypes.Role, "Customer")],
     expires: DateTime.UtcNow.AddMinutes(15),
     signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256));
 
-// Read a token (middleware does this for you)
+// Read a token (register the auth handler first, then the middleware)
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = builder.Configuration["Jwt:Issuer"],
+            ValidAudience = builder.Configuration["Jwt:Audience"],
+            IssuerSigningKey = key
+        };
+    });
+
 app.UseAuthentication();
 app.UseAuthorization();
 ```
 
-Order matters: `UseAuthentication()` first, then `UseAuthorization()`.
+Order matters: `AddAuthentication`/`AddJwtBearer` in `Program.cs` first, then `UseAuthentication()`, then `UseAuthorization()`.

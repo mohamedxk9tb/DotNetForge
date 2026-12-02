@@ -3,7 +3,7 @@
 [![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
 [![C# 14](https://img.shields.io/badge/C%23-14-239120?logo=csharp&logoColor=white)](https://learn.microsoft.com/dotnet/csharp/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-b91c1c.svg)](LICENSE)
-[![Levels: 5](https://img.shields.io/badge/Levels-5-1a1a2e.svg)](#the-5-levels)
+[![Levels: 5+1](https://img.shields.io/badge/Levels-5%2B1-1a1a2e.svg)](#the-5-levels)
 
 > A backend roadmap with the mindset I use when I build real systems. Not a language course.
 
@@ -26,7 +26,7 @@ You do not need work experience. You need time, patience, and a computer.
 
 ## What You Need Before You Start
 
-- **.NET 10 SDK** — download it free from Microsoft. Check it with `dotnet --version`.
+- **.NET 10 SDK** — download it free from Microsoft. Check it with `dotnet --version`. This track targets .NET 10 (LTS until 14 November 2028).
 - **Visual Studio Code** — free, light, and enough for the whole track. The C# extension helps a lot.
 - **Git** — to copy this repo and save your work.
 - **Docker (optional)** — only for Level 4 caching with Redis and for SQL Server. You can finish Levels 1 to 3 without it. See `tools/docker/README.md` when you need it.
@@ -55,6 +55,7 @@ flowchart LR
     C --> D[Level 4<br/>Real Backend Skills]
     D --> E[Level 5<br/>Architecture & Production]
     E --> F[Final Project<br/>Full Store API]
+    F --> G[Level 6<br/>Beyond the Roadmap<br/>optional appendix]
 ```
 
 Level 1 gives you the language. Level 2 gives you the API. Level 3 gives you the data. Level 4 makes it safe and fast. Level 5 shows you how I design and ship a real API.
@@ -67,9 +68,9 @@ Level 1 gives you the language. Level 2 gives you the API. Level 3 gives you the
 | [Level 2 — ASP.NET Core](02-ASPNET-Core/README.md) | Build REST APIs with ASP.NET Core: routing, Minimal APIs and controllers, dependency injection, middleware, and validation. |
 | [Level 3 — Data with EF Core](03-EF-Core-Data/README.md) | SQL for backend work, EF Core setup and migrations, relationships, good queries, the N+1 problem, transactions, and pagination. |
 | [Level 4 — Real Backend Skills](04-Backend-Skills/README.md) | JWT auth, roles and authorization, caching with Redis, background jobs, file uploads, and rate limiting. |
-| [Level 5 — Architecture and Production](05-Architecture-Production/README.md) | Clean architecture, CQRS, testing, logging, Docker deployment, and the final production-ready store API. |
+| [Level 5 — Architecture and Production](05-Architecture-Production/README.md) | Clean architecture, CQRS, testing, logging, Docker deployment, and the final production-shaped store API (JWT auth, persistent database, DTOs, paging). |
 
-After Level 5, there is an optional appendix: [06 — Beyond the Roadmap](06-Beyond-the-Roadmap/README.md) — SignalR, gRPC, messaging, Azure deployment, integration testing with Testcontainers, and refresh-token rotation. It is not a full level. Read a note only when you need it.
+After Level 5, there is an optional appendix: [06 — Beyond the Roadmap](06-Beyond-the-Roadmap/README.md) — SignalR, gRPC, messaging, Azure deployment, integration testing with Testcontainers, refresh-token rotation, and reuse detection, plus a small SignalR project and a 10-question exam. It is not a full level. Read a note only when you need it.
 
 When you want to go deeper, see [resources.md](resources.md): verified Microsoft Learn paths, free courses, and 5 backend books I recommend.
 
@@ -134,7 +135,7 @@ dotnet build DotNetForge.sln
 
 Every project has its own `.csproj` file, so it also runs on its own with a bare `dotnet run` from its folder. No setup steps, no files to copy.
 
-The API will print its local address, usually `http://localhost:5000` or `https://localhost:7000`. Open that address in your browser, or send requests with the `.http` files in `tools/api-testing/`.
+The API will print its local address, usually `http://localhost:5000` (check the console output for the real port — there is no `launchSettings.json` in the projects, so no fixed HTTPS port exists). Open that address in your browser, or send requests with the `.http` files in `tools/api-testing/`.
 
 To run any example quickly, use the helper script:
 
@@ -159,6 +160,10 @@ I keep growing this roadmap with everyone who uses it. If you find a mistake, a 
 3. Keep the style: simple English, short sentences, real code, no filler.
 
 Small fixes are welcome. A fixed typo helps the next student.
+
+## Last verified
+
+I last checked the links and the structure of this repo on **2 December 2026** (Cairo time): the 4 course links in `tools/resources/courses.md` open, the 5 books in `tools/resources/books.md` match `resources.md`, and the Level 5 capstone and Level 6 appendix match their READMEs. The code was not built here — `dotnet build` still needs to run on a machine with the .NET 10 SDK (see `05-Architecture-Production/projects/ecommerce-api/README.md` for what is still unverified).
 
 ## License
 

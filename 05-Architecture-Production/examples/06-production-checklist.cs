@@ -23,11 +23,12 @@ public static class ProductionStartupCheck
             return;
         }
 
-        var connection = config.GetConnectionString("Default");
+        // One connection string name in the whole track: "ShopDb".
+        var connection = config.GetConnectionString("ShopDb");
         if (string.IsNullOrWhiteSpace(connection))
         {
             throw new InvalidOperationException(
-                "Missing connection string 'Default' in production.");
+                "Missing connection string 'ShopDb' in production.");
         }
 
         if (connection.Contains("localhost", StringComparison.OrdinalIgnoreCase))

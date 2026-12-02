@@ -2,7 +2,13 @@
 # Usage:
 #   .\scripts\run-examples.ps1 -Help
 #   .\scripts\run-examples.ps1 -List
-#   .\scripts\run-examples.ps1 -Level 3 -Example 04-good-queries
+#   .\scripts\run-examples.ps1 -Level 3 -Example 04-good-queries-n-plus-1
+#   .\scripts\run-examples.ps1 -Level 2 -Example 01-minimal-api-vs-controller
+#
+# NOTE: the examples are short code snippets, not runnable projects.
+# A single .cs file runs with dotnet-script (install once:
+# dotnet tool install -g dotnet-script). A snippet that has no '#r nuget'
+# line needs no packages. A folder example runs with plain 'dotnet run'.
 #
 # The script finds the example under the level's examples/
 # directory and runs it with `dotnet run`.
@@ -21,18 +27,19 @@ function Show-Help {
 DotNetForge example runner
 
 Usage:
-  .\scripts\run-examples.ps1 -Level <1-5> -Example <name>   Run one example
+  .\scripts\run-examples.ps1 -Level <1-6> -Example <name>   Run one example
   .\scripts\run-examples.ps1 -List                          List all examples
   .\scripts\run-examples.ps1 -Help                          Show this help
 
 Parameters:
-  -Level <n>     Level number, 1 to 5
-  -Example <n>   Example name (without .cs), e.g. 04-good-queries
+  -Level <n>     Level number, 1 to 6 (6 is the Beyond the Roadmap appendix)
+  -Example <n>   Example name (without .cs), e.g. 04-good-queries-n-plus-1
   -List          List every example in every level
   -Help          Show this help
 
 Examples:
-  .\scripts\run-examples.ps1 -Level 3 -Example 04-good-queries
+  .\scripts\run-examples.ps1 -Level 3 -Example 04-good-queries-n-plus-1
+  .\scripts\run-examples.ps1 -Level 2 -Example 01-minimal-api-vs-controller
   .\scripts\run-examples.ps1 -List
 "@
 }
@@ -75,8 +82,8 @@ if ($Level -eq 0 -or [string]::IsNullOrWhiteSpace($Example)) {
     exit 1
 }
 
-if ($Level -lt 1 -or $Level -gt 5) {
-    Write-Error "-Level must be 1, 2, 3, 4 or 5."
+if ($Level -lt 1 -or $Level -gt 6) {
+    Write-Error "-Level must be 1, 2, 3, 4, 5 or 6."
     exit 1
 }
 

@@ -20,7 +20,7 @@ Use `decimal` for money. It is exact. `double` is fast but not exact: `0.1 + 0.2
 
 **4. Why is `.Result` dangerous on an async method?**
 
-`.Result` blocks the thread until the task finishes. In a web server it can freeze the request or cause a deadlock. Always `await` instead.
+`.Result` blocks the thread until the task finishes. In ASP.NET Core there is no `SynchronizationContext`, so the classic deadlock does not happen — but it blocks a thread and can starve the thread pool under load. Always `await` instead.
 
 **5. What is LINQ, and give one example.**
 
@@ -40,11 +40,11 @@ A Minimal API defines the route and the logic in one line, with little code. A c
 
 **8. What is dependency injection, and why do we use it?**
 
-Instead of making its own tools (`new DbContext()`), a class asks for them in its constructor. The framework gives them. This makes code testable: in a test, you can give a fake database instead of a real one.
+Instead of making its own tools (`new DbContext()`), a class asks for them in its constructor. The framework gives them. This makes code testable: in a test, you can give a `DbContext` with in-memory or SQLite options instead of the SQL Server one. (`DbContext` is a concrete class, not an interface — you do not fake it with an interface, you build it with different options.)
 
 **9. What is middleware, and what order does it run in?**
 
-Middleware is code that runs for every request, in a pipeline: exception handling, then auth, then routing, then your endpoint. Order matters — auth must run before the endpoint, or anyone can call it.
+Middleware is code that runs for every request, in a pipeline: exception handling, then routing, then authentication, then authorization, then your endpoint. Order matters — auth must run before the endpoint, or anyone can call it.
 
 **10. What status code do you return when you create a thing?**
 
@@ -80,7 +80,7 @@ EF Core normally tracks every row it loads, so it can save changes later. For re
 
 **17. How do you page a big list?**
 
-`.OrderBy(...).Skip(page * size).Take(size)`. Always sort first, or pages come back in random order. Always set a max page size, so no one asks for 100,000 rows at once.
+`.OrderBy(...).Skip((page - 1) * size).Take(size)`. Page 1 skips 0 rows, page 2 skips `size` rows. Always sort first, or pages come back in random order. Always set a max page size, so no one asks for 100,000 rows at once.
 
 **18. Why do money moves need a transaction?**
 
@@ -136,8 +136,8 @@ Logs answer "what happened, and to whom" (one order failed, here is why). Metric
 
 **29. What does Docker give you that `dotnet run` does not?**
 
-The same environment everywhere: same database, same Redis, same versions. "It works on my machine" stops being an excuse, because dev, test, and production run the same image.
+The same environment everywhere: same database, same Redis, same versions. "It works on my machine" stops being an excuse — in the Level 5 capstone (ecommerce-api), dev, test, and production run the same image.
 
 **30. A user reports "the site is slow". What do you check first?**
 
-First, ask: slow for everyone or one user? Slow on one page or all pages? Then check, in order: the slow query log, the N+1 queries, the cache hit rate, and the server CPU and memory. Measure before you guess. Fix the slowest real thing, not the thing you suspect.
+First, I make the slowness visible: I log slow queries and turn on request timing and metrics — without logging or metrics I am only guessing. Then I ask: slow for everyone or one user? Slow on one page or all pages? Then I check, in order: the slow query log, the N+1 queries, the cache hit rate, and the server CPU and memory. Measure before you guess. Fix the slowest real thing, not the thing you suspect.

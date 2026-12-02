@@ -48,11 +48,14 @@ public static class PerformanceExamples
     }
 
     // Good: one call for all ids, then map in memory.
+    // TryGetValue skips a missing id instead of crashing with KeyNotFoundException.
     public static List<string> GetNamesFast(
         List<int> ids, Func<List<int>, Dictionary<int, string>> loadMany)
     {
         var byId = loadMany(ids);
-        return ids.Select(id => byId[id]).ToList();
+        return ids.Where(id => byId.TryGetValue(id, out _))
+                  .Select(id => byId[id])
+                  .ToList();
     }
 
     // Paging: never return an unbounded list.

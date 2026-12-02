@@ -3,8 +3,13 @@
 # Usage:
 #   bash scripts/run-examples.sh --help
 #   bash scripts/run-examples.sh --list
-#   bash scripts/run-examples.sh --level 3 --example 04-good-queries
-#   bash scripts/run-examples.sh --level 2 --example 01-routing
+#   bash scripts/run-examples.sh --level 3 --example 04-good-queries-n-plus-1
+#   bash scripts/run-examples.sh --level 2 --example 01-minimal-api-vs-controller
+#
+# NOTE: the examples are short code snippets, not runnable projects.
+# A single .cs file runs with dotnet-script (install once:
+# dotnet tool install -g dotnet-script). A snippet that has no '#r nuget'
+# line needs no packages. A folder example runs with plain 'dotnet run'.
 #
 # The script finds the example folder under the level's examples/
 # directory and runs it with `dotnet run`.
@@ -18,18 +23,19 @@ show_help() {
 DotNetForge example runner
 
 Usage:
-  run-examples.sh --level <1-5> --example <name>   Run one example
+  run-examples.sh --level <1-6> --example <name>   Run one example
   run-examples.sh --list                           List all examples
   run-examples.sh --help                           Show this help
 
 Options:
-  --level <n>     Level number, 1 to 5
-  --example <n>   Example name (without .cs), e.g. 04-good-queries
+  --level <n>     Level number, 1 to 6 (6 is the Beyond the Roadmap appendix)
+  --example <n>   Example name (without .cs), e.g. 04-good-queries-n-plus-1
   --list          List every example in every level
   --help          Show this help
 
 Examples:
-  bash scripts/run-examples.sh --level 3 --example 04-good-queries
+  bash scripts/run-examples.sh --level 3 --example 04-good-queries-n-plus-1
+  bash scripts/run-examples.sh --level 2 --example 01-minimal-api-vs-controller
   bash scripts/run-examples.sh --list
 EOF
 }
@@ -70,10 +76,18 @@ while [ $# -gt 0 ]; do
       exit 0
       ;;
     --level)
+      if [ -z "${2:-}" ]; then
+        echo "Error: --level needs a value (1 to 6)." >&2
+        exit 1
+      fi
       LEVEL="$2"
       shift 2
       ;;
     --example)
+      if [ -z "${2:-}" ]; then
+        echo "Error: --example needs a value. Try --list to see the names." >&2
+        exit 1
+      fi
       EXAMPLE="$2"
       shift 2
       ;;
@@ -92,9 +106,9 @@ if [ -z "$LEVEL" ] || [ -z "$EXAMPLE" ]; then
 fi
 
 case "$LEVEL" in
-  1|2|3|4|5) ;;
+  1|2|3|4|5|6) ;;
   *)
-    echo "Error: --level must be 1, 2, 3, 4 or 5." >&2
+    echo "Error: --level must be 1, 2, 3, 4, 5 or 6." >&2
     exit 1
     ;;
 esac

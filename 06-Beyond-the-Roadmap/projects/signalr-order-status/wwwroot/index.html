@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SignalR Order Status Demo</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 560px; margin: 2rem auto; padding: 0 1rem; }
+  #log { border: 1px solid #ccc; padding: 1rem; min-height: 120px; white-space: pre-wrap; }
+  input, button { margin: 0.25rem 0; padding: 0.4rem; }
+</style>
+</head>
+<body>
+<h1>SignalR Order Status Demo</h1>
+<p>Log in, pick an order, and watch its status live. Open this page in two tabs, log in as two different users, and ship one order: only the tab watching that order updates.</p>
+
+<h2>1. Log in</h2>
+<p>Demo users: <code>alice</code> / <code>alice-dev-only</code> (owns order-1), <code>bob</code> / <code>bob-dev-only</code> (owns order-2), <code>admin</code> / <code>admin-dev-only</code>.</p>
+<input id="username" placeholder="username" value="alice">
+<input id="password" placeholder="password" value="alice-dev-only" type="password">
+<button id="loginBtn">Log in</button>
+<span id="who"></span>
+
+<h2>2. Watch an order</h2>
+<input id="orderId" placeholder="order id" value="order-1">
+<button id="watchBtn">Watch this order</button>
+<button id="shipBtn">Ship this order</button>
+
+<h2>Status</h2>
+<div id="log">Not connected yet.</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
+<script>
+let token = null;
+let connection = null;
+let orderId = null;
+const logEl = document.getElementById('log');
+const log = (msg) => { logEl.textContent += '\n' + msg; };
+
+async function loadOrderStatus(id) {
+  const res = await fetch('/orders/' + id, { headers: { Authorization: 'Bearer ' + token } });
+  if (!res.ok) { log('Could not load order ' + id + ' (' + res.status + ').'); return; }
+  const order = await res.json();
+  log('Current status of ' + order.id + ': ' + order.status);
+}
+
+document.getElementById('loginBtn').onclick = async () => {
+  const username = document.getElementById('username').value;
+  const password = document.getElementById('password').value;
+  const res = await fetch('/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password })
+  });
+  if (!res.ok) { log('Login failed (' + res.status + ').'); return; }
+  const data = await res.json();
+  token = data.accessToken;
+  document.getElementById('who').textContent = 'Logged in as ' + username + ' (' + data.role + ').';
+
+  connection = new signalR.HubConnectionBuilder()
+    .withUrl('/hubs/orders', { accessTokenFactory: () => token })
+    .withAutomaticReconnect() // retry on drop, with backoff, instead of staying dead
+    .build();
+
+  connection.on('OrderStatusChanged', (update) => {
+    log('Live update: order ' + update.orderId + ' is now ' + update.status + '.');
+  });
+
+  // SignalR never replays missed messages, so I reload the fresh order state after reconnecting.
+  connection.onreconnected(async () => {
+    log('Reconnected. Reloading the current order status...');
+    if (orderId) await loadOrderStatus(orderId);
+  });
+
+  await connection.start();
+  log('Connected to the hub.');
+};
+
+document.getElementById('watchBtn').onclick = async () => {
+  orderId = document.getElementById('orderId').value;
+  if (!connection) { log('Log in first.'); return; }
+  try {
+    await connection.invoke('JoinOrderGroup', orderId);
+    log('Watching ' + orderId + '.');
+    await loadOrderStatus(orderId);
+  } catch (err) {
+    log('Could not watch ' + orderId + ': ' + err.message);
+  }
+};
+
+document.getElementById('shipBtn').onclick = async () => {
+  orderId = document.getElementById('orderId').value;
+  const res = await fetch('/orders/' + orderId + '/ship', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + token }
+  });
+  if (!res.ok) { log('Ship failed (' + res.status + '). Only the owner or an admin can ship.'); return; }
+  const data = await res.json();
+  log('Shipped ' + data.id + '.');
+};
+</script>
+</body>
+</html>

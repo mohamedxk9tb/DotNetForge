@@ -1,28 +1,19 @@
 # 03 — Testing with xUnit
 
-Testing with xUnit: prove the rule works before you ship it.
+**TL;DR:** I prove a rule works with a test before I ship it.
+A test is a method with a `[Fact]` or `[Theory]` attribute, and a bug fix is not done until a failing test proves it first.
 
-## The real problem
+## The problem I hit
 
-You fix a price bug by hand, test it once, and ship it. Two weeks later, another developer changes the discount code. The bug comes back, and no one notices for a week. Customers are overcharged. Without tests, every change is a gamble. You cannot prove the old rules still work, or that the new rule works for edge cases. Tests are the proof that your code does what you think it does. xUnit is the standard test framework for .NET: a test is a method with a `[Fact]` or `[Theory]` attribute.
+I fixed a price bug by hand, tested it once, and shipped it. Two weeks later, another developer changed the discount code. The bug came back, and no one noticed for a week. Customers were overcharged.
 
-## Options
+Without tests, every change is a gamble. Tests are the proof that my code does what I think it does.
 
-**Option A: No tests, manual testing only.** Fast at first. You click through the app. But manual testing does not scale. You cannot re-run 100 clicks after every change. Bugs return silently.
+> ⚠️ **Watch out:** a test with no `Assert` always passes. That is false confidence, worse than no test at all.
 
-**Option B: Only integration tests, with a real database.** They prove the whole flow works, but they are slow, need a database, and fail for many reasons. When one fails, you do not know which part broke.
+## How it works
 
-**Option C: The test pyramid — many unit tests, some integration tests, few end-to-end tests.** Unit tests check one rule fast, with no database. Integration tests check the real database for the main flows. End-to-end tests check the full journey, only for critical paths. This is my choice.
-
-## Trade-offs
-
-Tests cost time. YAGNI applies: test the rules, the edge cases, and the code that breaks often, not trivial getters. Unit tests are fast but miss a wrong SQL query; integration tests catch that, but are slow and flaky. If a test fails randomly, developers stop trusting all tests. When NOT to test heavily: a throwaway prototype. A bug found by a test costs minutes. A bug found by a customer costs trust.
-
-## My decision and why
-
-I pick Option C. Each layer catches a different bug: unit tests catch rule bugs, integration tests catch wiring bugs, end-to-end tests catch user-facing bugs. Test behavior, not implementation: test "a negative price is rejected", not "the method calls Save once". If you test implementation, every refactor breaks the tests. A test must be fast, independent, and clear: the name says what it proves.
-
-## Code
+I follow the test pyramid: many fast unit tests, some integration tests, few end-to-end tests. I test behavior, not implementation: I test "a negative price is rejected", not "the method calls Save once".
 
 ```csharp
 using Xunit;
@@ -56,6 +47,14 @@ public class PriceCalculatorTests
         Assert.Equal(180, result);
     }
 
+    [Fact]
+    public void TotalWithMaxDiscount_ReturnsHalfPrice()
+    {
+        // 99 x 3 = 297, minus 50% = 148.50. I computed this by hand first.
+        var result = PriceCalculator.TotalWithDiscount(99, 3, 50);
+        Assert.Equal(148.50m, result);
+    }
+
     [Theory]
     [InlineData(-5, 1, 0)]
     [InlineData(100, 0, 0)]
@@ -68,43 +67,52 @@ public class PriceCalculatorTests
 }
 ```
 
-Run with: `dotnet test`. The test project needs the `xunit` and `xunit.runner.visualstudio` packages, and a reference to the project under test.
-
-## Line-by-line walkthrough
+The walkthrough, in short:
 
 - `PriceCalculator` is static and pure: no database, no clock, no random. Pure code is the easiest to test.
-- `[Fact]` marks one test case, named Method_Scenario_ExpectedResult. A failing name tells you what broke.
-- `[Theory]` with `[InlineData]` runs the same test with different inputs, covering edge cases without copy-paste. `Assert.Throws` proves bad input is rejected. A test that only checks happy paths is half a test.
+- `[Fact]` marks one test case, named Method_Scenario_ExpectedResult. A failing name tells me what broke.
+- `[Theory]` with `[InlineData]` runs the same test with different inputs, covering edge cases without copy-paste.
+- `Assert.Throws` proves bad input is rejected. A test that only checks happy paths is half a test.
 
-## What can go wrong in production
+Run it with `dotnet test`. The test project needs the `xunit` and `xunit.runner.visualstudio` packages, and a reference to the project under test.
+
+> 💡 **Why this matters:** a bug found by a test costs minutes. A bug found by a customer costs trust. Every bug fix gets a failing test first, then the fix.
+
+## What can go wrong
 
 - **Flaky tests:** a test depends on the date, a random number, or shared data. It passes on Monday and fails on Tuesday, so developers ignore it, then ignore a real failure too.
 - **Slow tests:** the suite takes 20 minutes, so no one runs it before a commit. Bugs ship.
-- **Tests that test nothing:** no `Assert`, so it always passes. False confidence.
 - **Brittle tests:** a test checks the exact SQL string. A harmless refactor breaks 30 tests, and the team deletes them.
-- **No test for the bug fix:** the bug returns in a month. Every bug fix gets a failing test first, then the fix.
+- **No test for the bug fix:** the bug returns in a month. Every bug fix gets a failing test first.
 
-## How to debug it
+## When to use it
 
-Run one test: `dotnet test --filter "TotalWithDiscount"`. When a test fails, read the name first, then the assertion: expected vs actual. If it fails only on the build server, check time zone, culture, or a missing variable; money and dates are the usual suspects. If it passes alone but fails with others, the tests share state: give each test its own data. Use `ITestOutputHelper` for debug output, because `Console.WriteLine` is swallowed by the runner.
+| Situation | My call |
+|---|---|
+| A rule, an edge case, code that breaks often | I test it. |
+| A throwaway prototype | I skip heavy testing. |
+| Pure logic (price, discount, validation) | Unit test: fast, no database. |
+| Real database behavior (column, migration, query) | Integration test, few of them. |
+| A critical user journey (checkout) | One end-to-end test, not fifty. |
 
-## How I review this in a PR
+## Try it
 
-- Does every new rule have a test? A new rule without a test is not done.
-- Are names clear? `Test1` is not a name. `TotalWithDiscount_ReducesPrice` is.
-- Does the test check behavior or implementation? A test that mocks 5 objects checks the wiring, not the rule.
-- Are edge cases covered? Zero, negative, empty, null, max value.
-- Is the test independent and fast? It must pass alone, in any order, and not sleep or call a real API.
-- Does the bug fix include a failing test that reproduces the bug first?
+1. I write a `[Fact]` for the happy path and one for a discount.
+2. I write a `[Theory]` with bad inputs: negative price, zero quantity, discount over 50.
+3. I break the formula on purpose (divide by 1000 instead of 100). My tests must fail.
+4. I fix the code, and I confirm the tests pass again.
 
-## Common mistakes
+> 📌 **Remember:** a test must be fast, independent, and clear. It must pass alone, in any order, and its name must say what it proves.
 
-1. **Testing private methods.** Test through the public method. A complex private method probably deserves its own class.
-2. **Too many mocks.** If you mock the database, email, clock, and logger for one rule, the rule is in the wrong place.
-3. **Copy-paste tests.** Ten tests that differ by one number should be one `[Theory]` with ten `[InlineData]` rows.
-4. **Testing with the production database.** Use a separate test database or an in-memory store.
-5. **Ignoring a failing test.** Skipping it hides the bug. Fix it, or delete it with a reason.
+## Exit checklist
+
+- [ ] Every new rule has a test.
+- [ ] Edge cases are covered: zero, negative, empty, max value.
+- [ ] Each test has an `Assert` and a clear name.
+- [ ] `dotnet test` passes, and breaking the code makes a test fail.
 
 ---
 
 ← Previous: [CQRS](02-cqrs.md) | [Next: Docker and Deployment →](04-docker-deployment.md) | [↑ Level contents](../README.md)
+
+Official docs: [Unit testing in .NET — Microsoft Learn](https://learn.microsoft.com/en-us/dotnet/core/testing/unit-testing-with-dotnet-test)

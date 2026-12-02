@@ -6,7 +6,7 @@ Caching makes slow things fast by keeping a copy of the answer. It also makes si
 
 | Situation | Why it helps |
 |---|---|
-| The data rarely changes (categories, settings, product list) | One slow query becomes one fast read |
+| The data rarely changes (categories, settings, catalog fields like name and description) | One slow query becomes one fast read |
 | The same query runs 100 times per second | The database gets a break |
 | The result is expensive to build (report, big join) | Build once, serve many times |
 | The data is public and shared by all users | One copy serves everyone |
@@ -15,7 +15,7 @@ Caching makes slow things fast by keeping a copy of the answer. It also makes si
 
 | Situation | Why it hurts |
 |---|---|
-| The data changes every second (stock, live price, balance) | Users see old numbers, and old numbers cost money |
+| The data changes every second (stock, live price, balance) | Users see old numbers, and old numbers cost money — so I cache catalog fields (name, description), never the live stock or price of a product |
 | The data belongs to one user only (my orders, my profile) | The cache key gets complex, and a leak shows my data to you |
 | The query is already fast (one row by ID, with an index) | The cache adds code and bugs for zero gain |
 | You cannot answer "when does this copy die?" | If you cannot invalidate it, do not cache it |

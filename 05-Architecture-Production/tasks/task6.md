@@ -12,10 +12,10 @@ Run the production checklist from note 06 against a small API, find at least 5 r
 2. Take the capstone project in `projects/ecommerce-api/`, or your own small API from an earlier task. Treat it as if it will go live tomorrow.
 3. Copy the checklist from note 06 into a file called `launch-checklist.md` in your project. Go through it item by item, honestly. Mark each item pass or fail. Do not mark an item as pass if you did not check it.
 4. Find at least 5 failing items. Common ones: no health check, developer exception page still on, no backup plan, secrets in `appsettings.json`, no version tag, no rate limiting, no rollback plan.
-5. Fix the 5 items you found. For example: add the startup check from the example, add a `/health` endpoint, turn off the developer exception page outside Development, move a secret to an environment variable, and tag the release `1.0.0`.
-6. Write a rollback plan in `launch-checklist.md`: which image tag to run, the exact command to run it, who runs it, and how you will know the rollback worked (which endpoint to check).
+5. Fix the 5 items you found. For example: add the startup check from the example, add a `/health` endpoint, turn off the developer exception page outside Development, move a secret to an environment variable, and tag the release `1.0.0`. Before that, build and tag the version before it, so a rollback has somewhere to go back to: `docker build -t ecommerce-api:0.9.0 .`, deploy `0.9.0`, then build and deploy `1.0.0`.
+6. Write a rollback plan in `launch-checklist.md`: which image tag to run, the exact command to run it, who runs it, and how you will know the rollback worked (which endpoint to check). The rollback tag is `0.9.0` — the version you built and deployed in step 5. A rollback to a tag that was never built does not exist.
 7. Write a runbook section: the backup restore steps (even if the backup is just a file copy for now), and what to do when the health check fails.
-8. Do a fake deploy: build the Docker image with the version tag, run it, call `/health`, and call one real endpoint. Then do a fake rollback: stop it, run the previous tag, and call `/health` again.
+8. Do a fake deploy: build the Docker image with the version tag, run it, call `/health`, and call one real endpoint. Then do a fake rollback: stop it, run the `0.9.0` tag, and call `/health` again.
 9. Ask a classmate or a reviewer to run your checklist against your API. Write down what they found that you missed.
 
 ## Acceptance criteria

@@ -34,11 +34,11 @@ Full list with links: [`tools/resources/courses.md`](tools/resources/courses.md)
 
 A short list. Each book is a deep dive for one part of backend work. Read one book at a time, after the matching level.
 
-- **Clean Code** by Robert C. Martin — Write code that other people can read and change. Best for Level 1.
-- **Designing Data-Intensive Applications** by Martin Kleppmann — How databases, storage, and data systems really work. Best for Level 3.
-- **The Pragmatic Programmer** by David Thomas and Andrew Hunt — Practical habits for a working programmer. Best for Level 1.
-- **Release It!** by Michael T. Nygard — How to design software that survives real production. Best for Level 5.
-- **Domain-Driven Design Distilled** by Vaughn Vernon — A short, clear start to domain-driven design. Best for Level 5.
+- **Clean Code** by Robert C. Martin (1st edition, 2008) — Write code that other people can read and change. Best for Level 1.
+- **Designing Data-Intensive Applications** by Martin Kleppmann (1st edition, 2017) — How databases, storage, and data systems really work. Best for Level 3.
+- **The Pragmatic Programmer** by David Thomas and Andrew Hunt (20th Anniversary Edition, 2nd edition, 2019) — Practical habits for a working programmer. Best for Level 1.
+- **Release It!** by Michael T. Nygard (2nd edition, 2018) — How to design software that survives real production. Best for Level 5.
+- **Domain-Driven Design Distilled** by Vaughn Vernon (1st edition, 2016) — A short, clear start to domain-driven design. Best for Level 5.
 
 Full list with notes: [`tools/resources/books.md`](tools/resources/books.md).
 

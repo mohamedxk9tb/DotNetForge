@@ -119,11 +119,31 @@ Track your way through DotNetForge. One box per step. Tick a box only when the s
 
 **Level 5 finished on:** _______________
 
+## Level 6 — Beyond the Roadmap (optional appendix)
+
+- [ ] Note 01 read (SignalR)
+- [ ] Note 02 read (gRPC)
+- [ ] Note 03 read (RabbitMQ and Kafka)
+- [ ] Note 04 read (Azure)
+- [ ] Note 05 read (Testcontainers)
+- [ ] Note 06 read (Refresh token rotation)
+- [ ] Note 07 read (Reuse detection)
+- [ ] Task 1 done
+- [ ] Task 2 done
+- [ ] Task 3 done
+- [ ] Task 4 done
+- [ ] Task 5 done
+- [ ] Task 6 done (covers notes 06 and 07)
+- [ ] Project: signalr-order-status runs
+- [ ] Exam done (no peeking at solutions)
+
+**Level 6 finished on:** _______________
+
 ---
 
 ## Whole Track
 
-- [ ] All 5 levels finished
+- [ ] All 5 levels finished (plus the Level 6 appendix, if you did it)
 - [ ] Final project reviewed with the code review checklist (`tools/code-review-checklist.md`)
 - [ ] I can explain the final project to another student, out loud, without notes
 

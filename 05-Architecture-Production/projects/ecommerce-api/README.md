@@ -1,6 +1,26 @@
 # Ecommerce API — Level 5 Capstone
 
-A small but production-shaped e-commerce API: products, orders, validation, error handling, logging, and a health check. It uses clean layers in one project, so it is easy to run and easy to grow.
+A small e-commerce API, production-shaped: products, orders, validation, JWT auth with an admin role, a persistent database, error handling, logging with a request Id, a health check, paging with totals, and Docker with a health check. I built it to show the whole level in one project — not to take real payments.
+
+## What it actually does
+
+- **Products:** list (paged), get one, create, update, delete. Create, update, and delete need the `Admin` role.
+- **Orders:** create, list (paged), get one, cancel. Creating and cancelling need a logged-in user.
+- **Auth:** JWT login at `POST /auth/login` (demo users, see below). Access tokens live 15 minutes.
+- **Persistence:** EF Core. SQLite by default (a local `shop.db` file, created on first run in Development). SQL Server when I run `docker-compose.yml`.
+- **Validation:** bad price, bad quantity, missing name, and missing product all fail with a clear 400 or 404. I check the quantity before I look up the product, so a bad quantity is a 400, not a 404.
+- **Stock:** creating an order reduces stock. An order for more than the stock fails. Cancelling an order returns the stock.
+- **Logging:** every request logs one line with request Id, method, path, time in milliseconds, and status code. Order and product creation log the new Id.
+- **Health check:** `/health` is the endpoint a load balancer or Docker calls to know if the app is alive.
+- **Paging:** list endpoints return `{ items, total, page, pageSize }`. Max page size is 50. No endpoint returns a bare list or an unbounded list.
+- **DTOs:** the API returns `ProductDto` and `OrderDto`, never entities.
+
+## What it does NOT do (yet)
+
+- **No real migrations.** In Development the app uses `EnsureCreated` to make the local database file. The real migration (`dotnet ef migrations add ...`) is the next step, and I do not claim one exists. In Production the database must already exist and be migrated by the deploy pipeline.
+- **No tests in this folder.** The test project (`tests/DotNetForge.Tests`) is added separately. See `tools/code-review-checklist.md`.
+- **No payments.** A payment provider goes behind an interface later. I never store card numbers.
+- **Demo login only.** The `/auth/login` users (`admin` / `customer`) are for learning. Their passwords come from environment variables, with dev-only defaults in Development. I never ship these defaults to production.
 
 ## Architecture
 
@@ -8,32 +28,30 @@ A small but production-shaped e-commerce API: products, orders, validation, erro
 Client (curl / front-end)
         |
         v
-Program.cs  — HTTP only: routes, status codes, error mapping
+Api/Program.cs  — HTTP only: routes, status codes, error mapping, auth
         |
         v
-EcommerceService.cs — validation, order rules, stock checks
+Services/EcommerceService.cs — validation, order rules, stock checks
         |
         v
 Models: Product.cs, Order.cs — data + order rules (computed Total)
         |
         v
-In-memory store (List<Product>, List<Order>)
-        |
-        v  (swap this layer later)
-EF Core + SQL Server repository
+Data/ShopDbContext.cs — EF Core: SQLite by default, SQL Server in compose
 ```
 
-Layers in one project, with clear folders in code:
+Layers in one project, in real folders with real namespaces:
 
-- `Models` — `Product.cs`, `Order.cs`. The Order keeps the rules: a computed `Total`, and `Order.Create` rejects a missing customer, an empty order, and a bad price or quantity.
-- `Services` — `EcommerceService.cs`. It owns the store, the validation, and the stock check. Creating an order reduces stock, and fails with a clear error when stock is not enough.
+- `Models` (`EcommerceApi.Models`) — `Product.cs`, `Order.cs`. The Order keeps the rules: a computed `Total`, and `Order.Create` rejects a missing customer, an empty order, and a bad price or quantity.
+- `Data` (`EcommerceApi.Data`) — `ShopDbContext.cs`. `DbSet<Product>`, `DbSet<Order>`, order lines as an owned collection.
+- `Services` (`EcommerceApi.Services`) — `EcommerceService.cs`. It owns the store, the validation, and the stock check. Creating an order reduces stock, and fails with a clear error when stock is not enough.
 - `Api` — `Program.cs`. It only maps HTTP to the service. No business rules live here.
 
 This is the Clean Architecture idea from note 01, in small form. The service does not know it is a web API. The API does not know how orders are stored.
 
 ## How to run
 
-You need the .NET 10 SDK.
+I need the .NET 10 SDK.
 
 ```bash
 cd projects/ecommerce-api
@@ -45,21 +63,37 @@ The API starts on `http://localhost:5000` by default (check the console output f
 ```bash
 curl http://localhost:5000/health
 curl http://localhost:5000/products
-curl http://localhost:5000/products?page=1&pageSize=2
+curl "http://localhost:5000/products?page=1&pageSize=2"
 ```
 
-Create a product:
+The first run creates `shop.db` next to the project and seeds three products. The data survives a restart — it lives in the file, not in memory.
+
+## Auth (demo login)
+
+Log in as admin to get a token (15 minutes), then use it on protected endpoints:
 
 ```bash
+# Log in (dev-only default passwords; change them with DemoAuth__AdminPassword)
+TOKEN=$(curl -s -X POST http://localhost:5000/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"admin","password":"admin-dev-only"}' | python3 -c "import sys,json;print(json.load(sys.stdin)['accessToken'])")
+
+# Create a product (admin only)
 curl -X POST http://localhost:5000/products \
+  -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"name":"Headphones","category":"Accessories","price":80,"stock":10}'
 ```
 
-Create an order. Use a real product Id from the `GET /products` response:
+Demo users: `admin` (role `Admin`) and `customer` (role `Customer`). Passwords come from `DemoAuth:AdminPassword` / `DemoAuth:CustomerPassword` (env vars `DemoAuth__AdminPassword` / `DemoAuth__CustomerPassword`). In Development only, a missing password falls back to a dev-only default and the app says so loudly. In Production a missing password means login stays off.
+
+The JWT signing key (`Jwt:Key`) also comes from the environment or user secrets, never from a committed file. In Development only, a missing key means the app generates a random one for the run — dev tokens will not survive a restart.
+
+Create an order. Use a real product Id from the `GET /products` response. Any logged-in user can order; `customer` works here:
 
 ```bash
 curl -X POST http://localhost:5000/orders \
+  -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"customerName":"Sara","items":[{"productId":"<id-here>","quantity":2}]}'
 ```
@@ -71,32 +105,45 @@ curl http://localhost:5000/orders
 curl http://localhost:5000/orders/<order-id-here>
 ```
 
+Cancel an order (logged-in user; only a `Created` order can be cancelled, and cancelling returns the stock):
+
+```bash
+curl -X POST http://localhost:5000/orders/<order-id-here>/cancel \
+  -H "Authorization: Bearer $TOKEN"
+```
+
 ## Endpoints
 
-| Method | Path | What it does |
-|---|---|---|
-| GET | `/health` | Health check: status, environment, time |
-| GET | `/products?page=1&pageSize=20` | List products, paged, max 50 per page |
-| GET | `/products/{id}` | One product, or 404 |
-| POST | `/products` | Create a product, or 400 on bad input |
-| GET | `/orders?page=1&pageSize=20` | List orders, paged, max 50 per page |
-| GET | `/orders/{id}` | One order, or 404 |
-| POST | `/orders` | Create an order, or 400 / 404 on bad input |
+| Method | Path | Auth | What it does |
+|---|---|---|---|
+| GET | `/health` | — | Health check: status, environment, time |
+| POST | `/auth/login` | — | Demo login, returns a JWT (15 min) |
+| GET | `/products?page=1&pageSize=20` | — | List products, paged, max 50 per page |
+| GET | `/products/{id}` | — | One product, or 404 |
+| POST | `/products` | Admin | Create a product, or 400 on bad input |
+| PUT | `/products/{id}` | Admin | Update a product, or 400 / 404 |
+| DELETE | `/products/{id}` | Admin | Delete a product, or 404 |
+| GET | `/orders?page=1&pageSize=20` | — | List orders, paged, max 50 per page |
+| GET | `/orders/{id}` | — | One order, or 404 |
+| POST | `/orders` | Logged in | Create an order, or 400 / 404 on bad input |
+| POST | `/orders/{id}/cancel` | Logged in | Cancel a `Created` order (returns stock), or 404 / 409 |
 
 Errors are safe: a bad request returns `{ "error": "..." }` with a clear message, and an unexpected error returns a generic message while the real details go to the server logs. No stack trace is sent to the client in production.
 
-## What the code shows
+List responses look like this:
 
-- **Validation:** bad price, bad quantity, missing name, and missing product all fail with a clear 400 or 404.
-- **Stock:** creating an order reduces stock. An order for more than the stock fails.
-- **Logging:** every request logs one line with method, path, time in milliseconds, and status code. Order and product creation log the new Id.
-- **Health check:** `/health` is the endpoint a load balancer or Docker calls to know if the app is alive.
-- **Paging:** list endpoints never return an unbounded list. Max page size is 50.
-- **No database yet:** the app runs with an in-memory store and needs no connection string. When I connect a real database, I will add its connection string as an environment variable and fail fast at startup if it is missing.
+```json
+{
+  "items": [ { "id": "...", "name": "Keyboard", "category": "Accessories", "price": 50, "stock": 20 } ],
+  "total": 3,
+  "page": 1,
+  "pageSize": 20
+}
+```
 
 ## Deployment notes
 
-A real multi-stage Dockerfile for this API is in this folder (`Dockerfile`, with a `.dockerignore` next to it). Build and run it:
+A real multi-stage Dockerfile for this API is in this folder (`Dockerfile`, with a `.dockerignore` next to it). It has a `HEALTHCHECK` that calls `/health` with `curl`. Build and run it:
 
 ```bash
 docker build -t ecommerce-api:1.0 .
@@ -104,44 +151,33 @@ docker run -p 8080:8080 ecommerce-api:1.0
 curl http://localhost:8080/health
 ```
 
-The same Dockerfile is explained line by line in `notes/04-docker-deployment.md`. The short version:
+The same Dockerfile is explained line by line in `notes/04-docker-deployment.md`.
 
-```dockerfile
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
-WORKDIR /src
-COPY *.csproj ./
-RUN dotnet restore
-COPY . ./
-RUN dotnet publish -c Release -o /app/publish --no-restore
+For local dev with a real database, use `docker-compose.yml` in this folder (API + SQL Server). It needs two environment variables — a strong SQL Server password and a JWT key of at least 32 characters:
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
-WORKDIR /app
-COPY --from=build /app/publish ./
-USER app
-EXPOSE 8080
-ENV ASPNETCORE_URLS=http://+:8080
-ENTRYPOINT ["dotnet", "EcommerceApi.dll"]
+```bash
+MSSQL_SA_PASSWORD='Your-Strong-Password-123' Jwt__Key='a-long-random-key-at-least-32-chars' docker compose up --build
+curl http://localhost:8080/health
 ```
 
-Rules for deploy: one image, one version tag (never `latest`), secrets in environment variables (never in the image), and a `.dockerignore` that excludes `bin`, `obj`, and `.git`. Before you deploy, run the production checklist in `notes/06-production-checklist.md`. For local dev with a database, use `docker-compose.yml` with an API service and a SQL Server service, and pass the connection string as an environment variable.
+The compose file sets `Database:Provider=sqlserver` and passes the connection string as an environment variable. The connection string name is `ShopDb` — the same name in the whole track.
 
-## Swapping the in-memory store for EF Core + SQL Server
+Rules for deploy: one image, one version tag (never `latest`), secrets in environment variables (never in the image), and a `.dockerignore` that excludes `bin`, `obj`, and `.git`. Before I deploy, I run the production checklist in `notes/06-production-checklist.md`.
 
-The store is a `List<Product>` and a `List<Order>` inside `EcommerceService`, behind its own methods. To swap it:
+## Swapping the database
 
-1. Add a `DbContext` with `DbSet<Product>` and `DbSet<Order>` in an Infrastructure project.
-2. Add an `IProductRepository` and `IOrderRepository` interface, and implement them with EF Core.
-3. Change `EcommerceService` to take the repositories in its constructor instead of holding the lists.
-4. Keep `Program.cs` the same. The endpoints do not change.
-5. Add a migration, run it on deploy, and set the connection string from an environment variable.
+The store is a `DbContext` (`Data/ShopDbContext.cs`) behind the service's methods. To change provider, I change configuration only:
+
+1. SQLite (default): `Database:Provider=sqlite`, connection string `Data Source=shop.db`. No server needed.
+2. SQL Server (compose or Azure): `Database:Provider=sqlserver`, connection string `Server=...;Database=ShopDb;...` from an environment variable.
+3. The next step is a real migration: `dotnet ef migrations add InitialCreate`, run on deploy. `EnsureCreated` in Development is a stand-in, not a migration.
 
 The Domain rules in `Order.Create` do not change. That is the point of the split.
 
 ## What to build next
 
-- **Real database:** EF Core + SQL Server, with migrations, as described above.
-- **Payments:** a payment provider behind an interface, so you can swap providers without touching the order code. Never store card numbers.
-- **Auth:** JWT login, with roles for admin and customer. Protect `POST /products` so only an admin can add products.
-- **Tests:** xUnit tests for `Order.Create` and for `EcommerceService` with an in-memory store, plus one integration test that calls `/health` and creates one order through the real API.
+- **Real migrations:** `dotnet ef migrations add`, run on deploy, as described above.
+- **Payments:** a payment provider behind an interface, so I can swap providers without touching the order code. Never store card numbers.
+- **Tests:** xUnit tests for `Order.Create` and for `EcommerceService` with an in-memory store, plus one integration test that calls `/health` and creates one order through the real API. The test project is `tests/DotNetForge.Tests`.
 - **CQRS:** split the order read and write handlers, as in note 02, when the dashboard reads get heavy.
 - **Observability:** metrics for requests per minute and errors per minute, and a dashboard for the slowest endpoints.

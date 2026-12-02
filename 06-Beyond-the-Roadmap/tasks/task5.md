@@ -10,10 +10,10 @@ Add integration tests to the shop API that run against a real SQL Server in a Do
 
 1. Read `notes/05-integration-testing-testcontainers.md`.
 2. Check that Docker is installed and running on your machine. Run `docker ps` to confirm.
-3. Create a test project and add the `Testcontainers.MsSql` package. Pin the SQL Server image version, for example `mcr.microsoft.com/mssql/server:2022-latest`.
+3. Create a test project and add the `Testcontainers.MsSql` package. Pin the SQL Server image version — a real pinned tag, for example `mcr.microsoft.com/mssql/server:2022-CU12-ubuntu-20.04`. (`2022-latest` is not pinned: it moves every month.)
 4. Add a fixture that starts one SQL Server container per test class, runs migrations against it, and deletes the container when the class is done.
 5. Write a test that saves an order through the real repository and reads it back. Check the total and the line count.
-6. Write a test that saves an order with a bad value that the database must reject, and check that it fails with a database error, not a silent pass.
+6. Write a test that saves an order with a bad value that the database must reject, and check that it fails with a database error, not a silent pass. Use the real database rule from note 05: the check constraint `CK_Product_Price_Positive` (`[Price] >= 0`) on `Product`, added with a migration (`dotnet ef migrations add AddPriceCheck`). Save a product with a negative price and check that `SaveChangesAsync` throws a `DbUpdateException`.
 7. Write a second test class that uses the same fixture pattern. Check that the two classes do not share data: each one creates its own orders.
 8. Run the full test suite twice in a row. Both runs must pass, with no order dependence.
 9. Run the tests in CI if your repo has a pipeline, or write down what the CI runner needs (Docker installed) so the tests can run there.

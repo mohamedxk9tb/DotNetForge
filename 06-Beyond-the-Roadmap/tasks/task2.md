@@ -9,12 +9,18 @@ Build a small pricing service with gRPC and call it from a shop API. The shop as
 ## Steps
 
 1. Read `notes/02-grpc-basics.md`.
-2. Create a gRPC service project for pricing, with a `.proto` file that defines `PriceService`, `PriceRequest`, and `PriceResponse`.
+2. Create a gRPC service project for pricing, with a `.proto` file that defines `PriceService`, `PriceRequest`, and `PriceResponse`. Add the packages the note names:
+
+```bash
+dotnet add package Grpc.AspNetCore      # server
+dotnet add package Grpc.Net.Client      # client
+dotnet add package Grpc.Tools           # generates code from the .proto file
+```
 3. Implement `GetPrice` on the server. Return a fixed price for a known product Id, and a `NotFound` error for an unknown one.
 4. Create a shop API project that references the same `.proto` file and calls the pricing service with a generated client.
 5. Add a deadline of 2 seconds to the call. If the pricing service is slow, the shop must return a clear error fast.
 6. Reuse one `GrpcChannel` for the whole app lifetime. Do not create a channel per request.
-7. Add a new field to `PriceResponse`, for example `currency`, with a new field number. Check that the old client still works.
+7. Add a new field to `PriceResponse`, for example `discount_percent` with a new field number. (`currency` already exists in the note's example, so it is not a new field.) Check that the old client still works.
 8. Test the service by hand with `grpcurl`, or with a small console client.
 9. Run `dotnet build` on both projects and fix every error.
 

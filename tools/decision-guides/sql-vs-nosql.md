@@ -16,7 +16,7 @@ For this track, the default answer is SQL. This guide explains why, and when the
 ## Why SQL Wins in This Track
 
 1. **Your data has relations.** An order has items. An item has a product. A product has a category. SQL was built for this.
-2. **Money needs transactions.** "Take the money AND reduce the stock" must be one action, not two. SQL transactions do this. Most NoSQL stores do not do it well.
+2. **Money needs transactions.** "Take the money AND reduce the stock" must be one action, not two. SQL transactions do this. Modern document stores caught up: MongoDB has multi-document ACID transactions since version 4.0, so "NoSQL cannot do transactions" is out of date — but transactions across different stores (SQL + NoSQL together) are still painful, and SQL is still the simplest place for money.
 3. **You can ask new questions later.** SQL lets you join and filter in ways you did not plan. With a document store, a new question can mean a painful migration.
 4. **EF Core speaks SQL first.** The whole track (Level 3 and 4) uses EF Core with SQLite and SQL Server. You learn one tool deeply.
 
@@ -47,5 +47,5 @@ Note: Redis is not a database for your real data. It is a cache. If Redis dies, 
 ## In This Track
 
 - Level 3: SQLite, then SQL Server. All data lives in SQL.
-- Level 4: Redis as a cache next to SQL. Cache can die; data cannot.
+- Level 4: Redis is available in `tools/docker/docker-compose.yml`, but it is not wired into the project — the project uses `AddDistributedMemoryCache` (in-memory). Cache can die; data cannot.
 - Level 5: the final project keeps SQL as the source of truth.

@@ -5,13 +5,17 @@ Short tables for EF Core. For full lessons, see Level 3.
 ## DbContext Setup
 
 ```csharp
+// The normal pattern in this repo: AddDbContext in Program.cs.
+// The connection string comes from configuration, never from code.
+builder.Services.AddDbContext<StoreContext>(options =>
+    options.UseSqlite(builder.Configuration.GetConnectionString("ShopDb")));
+
 public class StoreContext : DbContext
 {
+    public StoreContext(DbContextOptions<StoreContext> options) : base(options) { }
+
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Order> Orders => Set<Order>();
-
-    protected override void OnConfiguring(DbContextOptionsBuilder options)
-        => options.UseSqlite("Data Source=store.db");
 }
 ```
 
@@ -19,8 +23,9 @@ public class StoreContext : DbContext
 |---|---|
 | `DbContext` | Your door to the database |
 | `DbSet<T>` | One table (one per model) |
-| `OnConfiguring` | Picks the database provider |
+| `AddDbContext` | Registers the context in DI with its provider and connection string |
 | `OnModelCreating` | Extra rules: keys, indexes, relations |
+| `OnConfiguring` | A secondary option: picks the provider inside the context. I use it only when there is no DI (a console tool, a test helper) — never as the main pattern, because it puts a connection string in code. |
 
 ## Queries
 
@@ -44,8 +49,8 @@ public class StoreContext : DbContext
 | `db.Products.Add(product)` | Mark a new row to insert |
 | `db.Products.Update(product)` | Mark a row to update |
 | `db.Products.Remove(product)` | Mark a row to delete |
-| `await db.SaveChangesAsync()` | Send all changes to the database |
-| `await db.SaveChangesAsync()` in a transaction | All changes succeed, or none do |
+| `await db.SaveChangesAsync()` | Send all changes to the database — one save is already atomic: it succeeds fully or rolls back fully |
+| `await db.SaveChangesAsync()` in an explicit transaction | Only needed when more than one save must succeed or fail together |
 
 Nothing is saved until you call `SaveChangesAsync()`. That is a feature, not a bug.
 
@@ -84,8 +89,10 @@ Note: just reading `o.Items.Count` without loading it would not run any query. T
 You need the tools package once per project:
 
 ```bash
-dotnet tool install --global dotnet-ef
-dotnet add package Microsoft.EntityFrameworkCore.Design
+# Pin the tools to the .NET 10 line: an unpinned install pulls the newest
+# major version (11.0.0), which does not target net10.0.
+dotnet tool install --global dotnet-ef --version 10.0.15
+dotnet add package Microsoft.EntityFrameworkCore.Design --version 10.0.15
 ```
 
 ## Relationships
@@ -93,17 +100,27 @@ dotnet add package Microsoft.EntityFrameworkCore.Design
 | Relation | Example | Setup |
 |---|---|---|
 | One-to-many | One category, many products | `Category.Products` list + `Product.CategoryId` |
-| Many-to-many | Orders and products | EF Core makes the join table for you |
+| Many-to-many | Students and courses (one student takes many courses, one course has many students) | EF Core makes the join table for you |
+| Many-to-one | Orders and products (many orders, one product each — this is the model in this repo, not many-to-many) | `Order.ProductId` + `Order.Product` navigation |
 | One-to-one | User and profile | One navigation property on each side |
 
 ## Transactions
 
 ```csharp
+// Load the product first, check the stock, then save once.
+// One SaveChangesAsync is already atomic — I need an explicit transaction
+// only when more than one save must succeed or fail together.
+var product = await db.Products.FindAsync(productId);
+if (product is null)
+    throw new InvalidOperationException("Product was not found.");
+if (product.Stock < quantity)
+    throw new InvalidOperationException("Not enough stock.");
+
 await using var tx = await db.Database.BeginTransactionAsync();
 try
 {
     db.Orders.Add(order);
-    product.Stock -= 1;
+    product.Stock -= quantity;
     await db.SaveChangesAsync();
     await tx.CommitAsync();
 }

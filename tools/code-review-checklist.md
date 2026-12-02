@@ -36,10 +36,10 @@ Use this before you open a pull request, and when you review someone else's code
 ## Security
 
 - [ ] No secret, password, or key in the code. Ever.
-- [ ] Every endpoint checks auth. Public endpoints are public on purpose, not by mistake.
+- [ ] Every endpoint checks auth (Levels 4–5 only — Levels 2–3 have no auth yet, so this item does not apply to them). Public endpoints are public on purpose, not by mistake.
 - [ ] Roles are checked where they matter (admin-only actions).
 - [ ] User input is validated on the server, even if the client already checks it.
-- [ ] IDs in the URL belong to the logged-in user (no reading other users' data).
+- [ ] IDs in the URL belong to the logged-in user (Levels 4–5 only — no reading other users' data).
 - [ ] File uploads check type, size, and name. No path tricks (`../`).
 
 ## Performance
@@ -54,7 +54,7 @@ Use this before you open a pull request, and when you review someone else's code
 - [ ] The happy path has a test. The main error path has a test.
 - [ ] Tests do not depend on each other, and they do not depend on order.
 - [ ] Tests use a test database or fakes, never the real production database.
-- [ ] All tests pass: `dotnet test`.
+- [ ] All tests pass: `dotnet test tests/DotNetForge.Tests` (the shared test project — it is added separately; if it is not in your clone yet, this item is "not yet", not "pass").
 
 ## My Question
 

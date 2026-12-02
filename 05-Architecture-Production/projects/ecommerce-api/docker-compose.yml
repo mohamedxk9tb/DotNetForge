@@ -1,0 +1,54 @@
+# Ecommerce API — docker-compose (local dev with a real database)
+# WARNING: this file is for LOCAL learning only.
+# The SQL Server password comes from the environment, never from this file:
+#   MSSQL_SA_PASSWORD='Your-Strong-Password-123' Jwt__Key='a-long-random-key-at-least-32-chars' docker compose up
+# The API uses SQL Server here (Database:Provider=sqlserver) and the same
+# "ShopDb" connection string name as everywhere else in the track.
+# Run from this folder:
+#   docker compose up --build
+# Then: curl http://localhost:8080/health
+
+services:
+  api:
+    build: .
+    container_name: ecommerce-api
+    environment:
+      ASPNETCORE_URLS: "http://+:8080"
+      ASPNETCORE_ENVIRONMENT: "Development"
+      Database__Provider: "sqlserver"
+      ConnectionStrings__ShopDb: "Server=sqlserver;Database=ShopDb;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD before running compose};TrustServerCertificate=True"
+      Jwt__Issuer: "DotNetForge.EcommerceApi"
+      Jwt__Audience: "DotNetForge.EcommerceApi"
+      Jwt__Key: "${Jwt__Key:?Set Jwt__Key before running compose}"
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-CU12-ubuntu-20.04
+    container_name: ecommerce-sqlserver
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD before running compose}"
+      MSSQL_PID: "Developer"
+    ports:
+      - "127.0.0.1:1433:1433"
+    volumes:
+      - sqlserver-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD", "/opt/mssql-tools18/bin/sqlcmd", "-S", "localhost", "-U", "sa", "-P", "${MSSQL_SA_PASSWORD}", "-C", "-Q", "SELECT 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+volumes:
+  sqlserver-data:

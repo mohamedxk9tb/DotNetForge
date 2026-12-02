@@ -1,45 +1,53 @@
 # Level 5 — Architecture and Production
 
-Welcome to the last level of DotNetForge. Levels 1 to 4 taught you how to write C#, build APIs, and work with data. This level teaches you how to build software that survives real users: clean structure, tests, fast performance, safe deploys, and a checklist before launch.
+The last level of DotNetForge. Levels 1 to 4 taught me how to write C#, build APIs, and work with data. This level teaches me how to build software that survives real users: clean structure, tests, fast performance, safe deploys, and a checklist before launch.
 
-Think the way I do, not just like a coder. I ask: what breaks in production? What happens when the team grows? What happens when the load grows? This level answers those questions with small, practical steps.
+I think the way I do, not just like a coder. I ask: what breaks in production? What happens when the team grows? What happens when the load grows? This level answers those questions with small, practical steps.
 
-## Contents
+## Level map
 
-Read the notes in order. Each note has a matching task and example.
+| # | Note | Task | Example |
+|---|---|---|---|
+| 01 | [Clean Architecture](notes/01-clean-architecture.md) | [Task 1](tasks/task1.md) | `examples/01-clean-architecture.cs` |
+| 02 | [CQRS](notes/02-cqrs.md) | [Task 2](tasks/task2.md) | `examples/02-cqrs.cs` |
+| 03 | [Testing with xUnit](notes/03-testing-xunit.md) | [Task 3](tasks/task3.md) | `examples/03-testing-xunit.cs` |
+| 04 | [Docker and Deployment](notes/04-docker-deployment.md) | [Task 4](tasks/task4.md) | `examples/04-docker-deployment.cs` |
+| 05 | [Performance and Observability](notes/05-performance-observability.md) | [Task 5](tasks/task5.md) | `examples/05-performance-observability.cs` |
+| 06 | [Production Checklist](notes/06-production-checklist.md) | [Task 6](tasks/task6.md) | `examples/06-production-checklist.cs` |
 
-1. [Clean Architecture](notes/01-clean-architecture.md) — keep business rules in the center
-2. [CQRS](notes/02-cqrs.md) — split reads from writes
-3. [Testing with xUnit](notes/03-testing-xunit.md) — prove a rule works with tests
-4. [Docker and Deployment](notes/04-docker-deployment.md) — ship the same image everywhere
-5. [Performance and Observability](notes/05-performance-observability.md) — measure first, then fix what is slow
-6. [Production Checklist](notes/06-production-checklist.md) — a short checklist before every release
-
-- [Tasks](tasks/) — one practical task per note: `task1.md` to `task6.md`
-- [Examples](examples/) — one runnable example per note: `01-...cs` to `06-...cs`
 - [Problems](problems/) — `easy.md` (5 problems) and `medium.md` (5 problems)
-- [Capstone: ecommerce-api](projects/ecommerce-api/) — a full e-commerce API in structure: products, orders, validation, logging, health check, paging
+- [Capstone: ecommerce-api](projects/ecommerce-api/) — the final store API: products, orders, JWT auth with an admin role, EF Core persistence (SQLite by default), DTOs, paging with totals, logging, health check, Docker with a health check
 - [Exam](exam.md) — 10 questions, with answers in [exam-solutions.md](exam-solutions.md)
 
-## What you will learn
+## Assumes
 
-- **Clean Architecture:** keep business rules in the center, and keep the database, the web framework, and email on the outside, so a change in one place does not break five others.
-- **CQRS:** split reads from writes, because they have different jobs. Hand-rolled handlers, no extra packages.
-- **Testing with xUnit:** prove a rule works with `[Fact]` and `[Theory]`, cover edge cases, and keep a bug fix fixed.
-- **Docker and Deployment:** ship the same image everywhere, with a multi-stage build, a health check, and a version tag you can roll back to.
-- **Performance and Observability:** measure first, fix the N+1 query, add paging, and log one line per request so you can see what is slow.
-- **Production Checklist:** run a short checklist before every release: config, secrets, backups, health, logs, and a rollback plan.
+- I finished Levels 1 to 4: C#, Minimal APIs and controllers, EF Core, JWT auth, caching, and rate limiting.
+- I can run `dotnet run` and `dotnet test` from a terminal.
+
+## Unlocks
+
+- [06 — Beyond the Roadmap](../06-Beyond-the-Roadmap/README.md) (optional appendix): SignalR, gRPC, messaging, Azure, Testcontainers, refresh-token rotation.
+- My own real project, built with these habits.
+
+## After this level I can
+
+- Structure a real API in clean layers, and explain why each rule lives where it does.
+- Split reads from writes with CQRS Lite, and say when Full CQRS is over-engineering.
+- Prove a rule works with xUnit, and keep a bug fix fixed with a failing test first.
+- Ship the same Docker image everywhere, with a version tag and a rollback plan.
+- Find a slow endpoint with measurement, fix the N+1 query, and prove the fix with numbers.
+- Run a production checklist before a release, and stop the release when an item fails.
 
 ## How to use this level
 
-1. Read the notes in order, 01 to 06. Each note is 800 to 1100 words, in simple English. Each one starts with a real production problem, then options, trade-offs, my decision, code, and what can go wrong.
+1. Read the notes in order, 01 to 06. Each note is about 800 words, in simple English. Each one starts with a real production problem I hit, then shows how it works with code first, what can go wrong, and when I use it.
 2. Do the task that matches each note. Each task has a goal, steps, an acceptance checklist, and my review checklist. Do not skip the acceptance checklist.
-3. Read the example file for each note. The examples are short, valid C# 14 for .NET 10. For Docker, the example is a small `Program.cs` with a health check; the real Dockerfile is in `projects/ecommerce-api/Dockerfile`.
+3. I read the example file for each note. The examples are short C# 14 code snippets for .NET 10 — snippets, not runnable projects. For Docker, the example is a small `Program.cs` with a health check; the real Dockerfile is in `projects/ecommerce-api/Dockerfile`.
 4. Solve the problems in `problems/`. Easy first, then medium. Use the hints, not a full solution.
-5. Build the capstone project in `projects/ecommerce-api/`. It is a full e-commerce API in structure: products, orders, validation, logging, health check, and paging.
+5. Build the capstone project in `projects/ecommerce-api/`. It is the final store API: products, orders, JWT auth, a persistent database, DTOs, paging, logging, and a health check.
 6. Take the exam in `exam.md`, then check your answers in `exam-solutions.md`.
 
-You do not need a real database to finish this level. The examples and the capstone use an in-memory store, with a note on how to swap to EF Core + SQL Server. You do need the .NET 10 SDK to run the code. The code builds clean: run `dotnet build DotNetForge.sln` from the repo root to check it yourself.
+I do not need a server database to finish this level. The capstone uses a local SQLite file by default, so it runs at once with `dotnet run`. A real SQL Server runs in `docker-compose.yml` when I want it. I do need the .NET 10 SDK to run the code.
 
 ## Files
 
@@ -75,18 +83,29 @@ You do not need a real database to finish this level. The examples and the capst
   projects/
     ecommerce-api/
       README.md
-      Program.cs
-      Product.cs
-      Order.cs
-      EcommerceService.cs
+      EcommerceApi.csproj
+      appsettings.json
+      appsettings.example.json
+      Dockerfile
+      .dockerignore
+      docker-compose.yml
+      Api/
+        Program.cs
+      Data/
+        ShopDbContext.cs
+      Models/
+        Product.cs
+        Order.cs
+      Services/
+        EcommerceService.cs
 ```
 
 ## Capstone: Ecommerce API
 
-The capstone is a full e-commerce API, production-ready in structure. It has products and orders, validation, error handling, logging, a health check endpoint, and paging on every list. It runs with an in-memory store, so you can run it at once with `dotnet run`, and the README explains how to swap the store for EF Core + SQL Server.
+The capstone is a full e-commerce API, production-shaped — not production-ready. It has products and orders, validation, JWT auth with an admin role, a persistent database (SQLite by default, SQL Server in compose), DTOs instead of entities, paging with totals, update/delete/cancel endpoints, logging with a request Id, a health check, and a Dockerfile with a health check. It runs with a local database file, so I can run it at once with `dotnet run`.
 
-Endpoints: `GET /health`, `GET /products`, `POST /products`, `GET /products/{id}`, `GET /orders`, `POST /orders`, `GET /orders/{id}`. Full details, including how to run it, the architecture diagram, deployment notes, and what to build next (payments, real database, tests, auth), are in `projects/ecommerce-api/README.md`.
+Endpoints: `GET /health`, `POST /auth/login`, `GET /products`, `POST /products` (Admin), `PUT /products/{id}` (Admin), `DELETE /products/{id}` (Admin), `GET /products/{id}`, `GET /orders`, `POST /orders`, `GET /orders/{id}`, `POST /orders/{id}/cancel`. Full details, including how to run it, the architecture diagram, deployment notes, and what is still missing (real migrations, tests, payments), are in `projects/ecommerce-api/README.md`.
 
 ## After this level
 
-You have finished DotNetForge. You can now build a backend API, structure it cleanly, test it, ship it in Docker, measure it, and launch it safely. The next step is to build your own real project with these habits: start simple, measure before you optimize, test the rules, and never deploy without a checklist.
+I have finished DotNetForge. I can now build a backend API, structure it cleanly, test it, ship it in Docker, measure it, and launch it safely. The next step is to build my own real project with these habits: start simple, measure before I optimize, test the rules, and never deploy without a checklist.

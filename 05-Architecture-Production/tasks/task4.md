@@ -16,7 +16,29 @@ Put a small .NET 10 API into a Docker container with a multi-stage build, run it
 6. Run it: `docker run -d -p 8080:8080 --name shop shop-api:1.0.0`. Call `curl http://localhost:8080/health` and `curl http://localhost:8080/products`. Both must work.
 7. Stop the container, and run it again with a different environment variable, for example a different log level. Prove the same image runs with different config.
 8. Check the image size with `docker images shop-api`. Compare it with a single-stage build (build one on purpose, check the size, then delete it). The multi-stage image should be much smaller.
-9. Write a `docker-compose.yml` that runs the API and a SQL Server container together, with the connection string passed as an environment variable. You do not need a real database query yet; the API only needs to start and answer `/health`.
+9. Write a `docker-compose.yml` that runs the API and a SQL Server container together, with the connection string passed as an environment variable. You do not need a real database query yet; the API only needs to start and answer `/health`. Use this shape — a SQL Server container will not start without `ACCEPT_EULA`, a strong `MSSQL_SA_PASSWORD`, a pinned image, and a mapped port (or copy the working file from the capstone, `projects/ecommerce-api/docker-compose.yml`):
+
+```yaml
+services:
+  api:
+    build: .
+    environment:
+      ConnectionStrings__ShopDb: "Server=sqlserver;Database=ShopDb;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True"
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-CU12-ubuntu-20.04
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD}"
+    ports:
+      - "127.0.0.1:1433:1433"
+```
+
+Run it with `MSSQL_SA_PASSWORD='Your-Strong-Password-123' docker compose up --build`.
 
 ## Acceptance criteria
 

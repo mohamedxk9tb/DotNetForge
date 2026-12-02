@@ -39,6 +39,14 @@ public class PriceCalculatorTests
         Assert.Equal(180, result);
     }
 
+    [Fact]
+    public void TotalWithMaxDiscount_ReturnsHalfPrice()
+    {
+        // 99 x 3 = 297, minus 50% = 148.50. I computed this by hand first.
+        var result = PriceCalculator.TotalWithDiscount(99, 3, 50);
+        Assert.Equal(148.50m, result);
+    }
+
     [Theory]
     [InlineData(-5, 1, 0)]
     [InlineData(100, 0, 0)]

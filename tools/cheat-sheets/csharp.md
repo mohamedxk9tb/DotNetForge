@@ -55,8 +55,10 @@ public record OrderCreated(int OrderId, DateTime CreatedAt);
 | `ToList()` | Run the query and get a list |
 
 ```csharp
+// Real fields from the Level 5 capstone models: Product.Price, Order.Total,
+// Order.Status (a string: "Created", "Shipped", "Cancelled").
 var cheap = products.Where(p => p.Price < 100).OrderBy(p => p.Price).Take(10).ToList();
-var total = orders.Where(o => o.Paid).Sum(o => o.Total);
+var total = orders.Where(o => o.Status == "Created").Sum(o => o.Total);
 ```
 
 ## Async and Await
@@ -79,11 +81,13 @@ public async Task<Product?> GetProductAsync(int id, CancellationToken ct)
 ## Pattern Matching
 
 ```csharp
+// Order.Status is a string in this repo ("Created", "Shipped", "Cancelled").
+// There is no OrderStatus enum — this switch matches the real field.
 string label = order.Status switch
 {
-    OrderStatus.Paid => "Ready to ship",
-    OrderStatus.Pending => "Waiting for payment",
-    OrderStatus.Cancelled => "Closed",
+    "Created" => "Waiting for payment",
+    "Shipped" => "On its way",
+    "Cancelled" => "Closed",
     _ => "Unknown"
 };
 ```

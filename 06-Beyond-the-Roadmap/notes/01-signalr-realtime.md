@@ -1,40 +1,41 @@
 # 01 — SignalR: Real-Time Messages
 
-SignalR lets the server push messages to the browser the moment something happens, with no refresh.
+**TL;DR:** SignalR lets my server push a message to the browser the moment something happens, with no refresh.
+I push only what must be live. Everything else stays a normal request.
 
-## The real problem
+## The problem I hit
 
-A user places an order. The admin page should show it now, not after a refresh. A chat message should appear now. Polling the server every 2 seconds works, but it wastes requests and it is always late. With 1,000 users polling, the server does 500 useless requests per second. Real-time means the server talks first, when there is real news.
+A user places an order. The admin page should show it now, not after a refresh. Polling the server every 2 seconds works, but it wastes requests and it is always late. With 1,000 users polling, my server does 500 useless requests per second.
 
-## Options
+> ⚠️ **Watch out:** SignalR does not store messages. If the client is offline for 5 seconds, the update is gone. My client must reload the current state after reconnecting.
 
-**Option A: Polling.** The client asks every few seconds. Simple, works everywhere, but slow and wasteful.
+## How it works
 
-**Option B: Raw WebSockets.** Fast and full control, but you write the connection handling, the reconnect logic, and the fallback yourself. That is a lot of code for a small feature.
-
-**Option C: SignalR.** ASP.NET Core's library on top of WebSockets. It handles connections, groups, reconnects, and fallback to long polling when WebSockets are blocked. You write a hub and call clients by name.
-
-## Trade-offs
-
-Use SignalR when the user must see a change now: chat, live order status, notifications, a live dashboard. Do not use it when a normal request is enough. A product list does not need real-time. A "submit and see the result" form does not need it either.
-
-SignalR adds state: the server must remember who is connected. That makes scaling harder. One server is easy. Ten servers need a backplane, like Redis, so a message sent on server 1 reaches a client connected to server 7. That is real cost and real work.
-
-## My decision and why
-
-I pick SignalR for real-time features and polling for the rest. The rule is simple: push only what must be live. Everything else stays a normal request. I also plan for scale from day one: keep hub methods tiny, send small messages, and never store big data in the hub. The hub is a postman, not a database.
-
-## Code
+SignalR is ASP.NET Core's library on top of WebSockets. It handles connections, groups, reconnects, and fallback to long polling when WebSockets are blocked. I write a hub and call clients by name.
 
 ```csharp
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 
+// Only a logged-in user may join a group, and only for their own order.
+[Authorize]
 public sealed class OrdersHub : Hub
 {
     public async Task JoinOrderGroup(string orderId)
     {
+        // I check ownership on the server. A client can call any hub method
+        // with any Id, so I never trust the orderId it sends me.
+        var userId = Context.UserIdentifier
+            ?? throw new HubException("Unknown user.");
+        if (!await OrderBelongsToUserAsync(orderId, userId))
+            throw new HubException("You do not own this order.");
+
         await Groups.AddToGroupAsync(Context.ConnectionId, $"order-{orderId}");
     }
+
+    // Demo-only lookup. In the real app I read this from my order store.
+    private static Task<bool> OrderBelongsToUserAsync(string orderId, string userId)
+        => Task.FromResult(true);
 }
 
 // In Program.cs:
@@ -50,43 +51,67 @@ public sealed class OrderNotifier(IHubContext<OrdersHub> hub)
 }
 ```
 
-## Line-by-line walkthrough
+The client reconnects by itself and reloads the order state after it reconnects:
+
+```javascript
+const connection = new signalR.HubConnectionBuilder()
+    .withUrl("/hubs/orders")
+    .withAutomaticReconnect() // retry on drop, with backoff, instead of staying dead
+    .build();
+
+connection.onreconnected(async () => {
+    // SignalR never replays missed messages, so I fetch the fresh order state.
+    await loadOrderStatus(orderId);
+});
+
+await connection.start();
+await connection.invoke("JoinOrderGroup", orderId);
+```
+
+The walkthrough, in short:
 
 - `OrdersHub : Hub` is the SignalR hub. Clients connect to it.
-- `JoinOrderGroup` puts one connection into a group named after the order, so only that buyer gets the update.
+- `[Authorize]` on the hub means no anonymous client can call any hub method.
+- `JoinOrderGroup` checks ownership first, then puts one connection into a group named after the order, so only that buyer gets the update.
 - `AddSignalR()` registers SignalR. `MapHub<OrdersHub>("/hubs/orders")` sets the URL.
-- `IHubContext<OrdersHub>` lets normal code, like a service, send messages without being inside the hub.
-- `SendAsync("OrderShipped", orderId)` calls a client-side method named `OrderShipped`.
+- `.withAutomaticReconnect()` retries the connection. `onreconnected` reloads the current state, because missed messages are lost.
 
-## What can go wrong in production
+> 💡 **Why this matters:** the hub is a postman, not a database. I keep hub methods tiny, I send small messages, and I never store big data in the hub.
 
-- **No backplane on many servers.** A client on server 2 never gets a message sent from server 1. Users see random missing updates.
-- **Sending to everyone.** `Clients.All` on every small event floods 10,000 clients. Use groups.
-- **Big messages.** Sending a full order with 50 lines on every status change is slow. Send the Id and the new status only.
-- **Lost connection, lost message.** SignalR does not store messages. If the client is offline for 5 seconds, the update is gone. The client must reload the current state after reconnecting.
-- **No auth on the hub.** Anyone can join any group and read other people's order updates. Check the user in `OnConnectedAsync` or in the group method.
+## What can go wrong
 
-## How to debug it
+- **No backplane on many servers.** A client on server 2 never gets a message sent from server 1. Users see random missing updates. Ten servers need a backplane, like Redis.
+- **Sending to everyone.** `Clients.All` on every small event floods 10,000 clients. I use groups.
+- **No auth on the hub.** Anyone can join any group and read other people's order updates. I check the user in the group method, and I add `[Authorize]`.
 
-First, check the browser console: is the connection state `Connected` or `Disconnected`? If it never connects, check the hub URL and CORS. If it connects but no message arrives, check the group name on both sides: `order-42` and `order-42 ` are not the same. Add logging in the hub method and in the send call. If it works with one server but not with two, the backplane is missing or wrong.
+## When to use it
 
-## How I review this in a PR
+| Situation | My call |
+|---|---|
+| The user must see a change now: chat, live order status, notifications | SignalR. |
+| A product list, or a "submit and see the result" form | A normal request. No SignalR. |
+| One server, small feature | SignalR, no backplane yet. |
+| Ten servers, live updates for all users | SignalR with a Redis backplane. |
 
-- Is the hub method tiny? Business rules belong in a service, not in the hub.
-- Are messages sent to a group, not to everyone? `Clients.All` needs a strong reason.
-- Is the message small? An Id and a status, not a full object graph.
-- Is the hub protected? Can a user join another user's group?
-- What happens on reconnect? Does the client reload the current state?
-- Does the PR add SignalR where a normal request would do? Ask why it must be live.
+## Try it
 
-## Common mistakes
+1. I add an `OrdersHub` with `[Authorize]` and an ownership check in `JoinOrderGroup`.
+2. I register SignalR and map the hub at `/hubs/orders`.
+3. I open two browser tabs on two different orders: shipping order A must not update the tab watching order B.
+4. I stop the server for 5 seconds, start it again, and check that the page reloads the current order status after reconnecting.
 
-1. **Putting business logic in the hub.** The hub only moves messages. Rules live in services.
-2. **Using `Clients.All` by default.** It is the easiest call and the most expensive one.
-3. **Trusting the client.** A client can call any hub method with any Id. Check ownership on the server.
-4. **Forgetting the backplane.** It works on your machine with one server and breaks in production with three.
-5. **No reconnect handling.** The client shows old data forever after a short network drop.
+> 📌 **Remember:** I never trust the client. A client can call any hub method with any Id. Ownership is checked on the server, every time.
+
+## Exit checklist
+
+- [ ] The hub has `[Authorize]` and the group method checks ownership.
+- [ ] Messages go to a group, not to everyone.
+- [ ] The message carries only the order Id and the new status.
+- [ ] The client uses `.withAutomaticReconnect()` and reloads state in `onreconnected`.
+- [ ] I have a plan for more than one server (backplane) or I know I do not need one yet.
 
 ---
 
 ← Previous: [Production Checklist](../../05-Architecture-Production/notes/06-production-checklist.md) | [Next: gRPC Basics →](02-grpc-basics.md) | [↑ Appendix contents](../README.md)
+
+Official docs: [SignalR overview — Microsoft Learn](https://learn.microsoft.com/en-us/aspnet/core/signalr/introduction)

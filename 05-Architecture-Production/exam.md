@@ -84,7 +84,7 @@ ENTRYPOINT ["dotnet", "ShopApi.dll"]
 
 ## Design / Trade-off
 
-### Q8. A team wants Full CQRS with separate read and write databases for a small shop API with 3 endpoints and 100 users a day. What would you recommend, and why? What would change your mind?
+### Q8. A team wants Full CQRS with separate read and write databases for a small shop API with 3 endpoints and 100 users a day. The options are: **Option A** — one model for reads and writes (classic CRUD); **Option B** — CQRS Lite, separate Command and Query handlers on one database; **Option C** — Full CQRS with separate read and write databases. What would you recommend, and why? What would change your mind?
 
 ### Q9. Your product list endpoint is slow in production. It returns all 50,000 products with no paging. List the steps you would take, in order, to find and fix the problem. What would you measure first, and what would you NOT do first?
 

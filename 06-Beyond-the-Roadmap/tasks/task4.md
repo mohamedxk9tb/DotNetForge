@@ -13,6 +13,8 @@ Deploy a small shop API to Azure App Service with a real database, using a stagi
 3. Create an App Service (Standard tier, S1 or higher) and an Azure SQL Database (free or basic tier) in the same resource group. I need Standard or higher because Deployment Slots do not work on the Free (F1) tier — there is no slot to deploy to on F1, so the staging slot in the steps below would be impossible.
 4. Add a `/health` endpoint to the shop API if it does not have one. It must return 200 when the app is alive.
 5. Make the API read the connection string from configuration, with a fail-fast error if it is missing. Remove any connection string or secret from the code and from git history if one was ever committed.
+
+> ⚠️ **Watch out:** rewriting published git history breaks every clone of the repo. Do it in this order, and only if the secret was really committed: **first rotate the secret** (make a new connection string / key in Azure, so the leaked one stops working), **then** clean the history with `git filter-repo` (install it first; it is not built into git), **then** force-push and tell every teammate to re-clone — a normal `git pull` will not fix their copy. If the repo is shared and you cannot coordinate a re-clone, rotate the secret and leave the history alone: a rotated secret is safe even if the old one stays visible in an old commit.
 6. Put the real connection string in App Settings in the Azure portal. Never put it in `appsettings.json` in the repo.
 7. Publish the API and deploy it to a staging slot. Test `https://<your-app>-staging.azurewebsites.net/health` in the browser.
 8. Run the database migrations against the Azure SQL database as part of the deploy.

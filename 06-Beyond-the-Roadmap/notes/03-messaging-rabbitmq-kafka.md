@@ -1,99 +1,113 @@
 # 03 — Messaging: RabbitMQ and Kafka
 
-A message queue lets one part of the system send work to another part without waiting for the answer.
+**TL;DR:** a message queue lets one part of my system send work to another part without waiting for the answer.
+I use RabbitMQ for one-worker jobs and Kafka for event streams — and I never publish a message outside the same database transaction that saves the order.
 
-## The real problem
+## The problem I hit
 
-A user places an order. The API must save the order, send a confirmation email, update stock, and tell the warehouse. Doing all of that inside one request is slow, and if the email server is down, the whole order fails. The user only cares that the order is saved. The rest can happen a few seconds later. A queue breaks one big fragile request into small steps that can retry on their own.
+A user places an order. My API must save the order, send a confirmation email, update stock, and tell the warehouse. Doing all of that inside one request is slow, and if the email server is down, the whole order fails. The user only cares that the order is saved. The rest can happen a few seconds later. A queue breaks one big fragile request into small steps that can retry on their own.
 
-## Options
+> ⚠️ **Watch out:** queues deliver at least once, not exactly once. Duplicates will happen. Every consumer of mine must be idempotent: handling the same message twice is safe.
 
-**Option A: Do it all in the request.** Simple, but slow and fragile. One slow step blocks the user, and one failure fails everything.
+## How it works
 
-**Option B: RabbitMQ.** A message broker. A producer sends a message to a queue, and a consumer reads it later. Great for tasks like sending emails, where each message is handled once. Messages are removed after they are read.
-
-**Option C: Kafka.** A distributed log. Messages stay in a topic for days, many consumers can read the same message, and you can replay old messages. Great for event streams and audit logs. Heavier to run than RabbitMQ.
-
-## Trade-offs
-
-Use RabbitMQ when each message is a job for one worker: send this email, resize this image, charge this card. Use Kafka when many systems need the same event, or when you need to replay history: every order event, every click, every audit record.
-
-Do not use either when a simple database table would do. A queue adds a new server to run, monitor, and debug. If the work must happen now and the user waits for the result, a direct call is better than a queue. A queue is for "do it soon", not "do it now".
-
-## My decision and why
-
-I pick RabbitMQ for task queues and Kafka for event streams, and a plain database outbox table when the team is small. The key question is: who needs this message, and when? One worker, soon: RabbitMQ. Many readers, forever: Kafka. And I never trust the network: every consumer must be idempotent, meaning handling the same message twice is safe. Queues deliver at least once, not exactly once, so duplicates will happen.
-
-## Code
+I use the outbox pattern: I save the order and the message in one database transaction, in an outbox table. A small publisher reads the outbox and sends the message to RabbitMQ. If the process crashes between the two steps, the message is still in the outbox, so nothing is lost.
 
 ```csharp
-// Producer: publish an event after the order is saved
+// Producer: the outbox publisher sends what the database already saved.
 public sealed class OrderEventPublisher(IConnection connection)
 {
     public async Task PublishOrderPlacedAsync(Guid orderId, CancellationToken ct)
     {
         using var channel = await connection.CreateChannelAsync(ct);
-        await channel.QueueDeclareAsync("orders.placed", durable: true, exclusive: false, autoDelete: false);
+        await channel.ExchangeDeclareAsync("orders.dlx", ExchangeType.Fanout, durable: true); // dead-letter exchange
+        await channel.QueueDeclareAsync("orders.placed.dlq", durable: true, exclusive: false, autoDelete: false);
+        await channel.QueueBindAsync("orders.placed.dlq", "orders.dlx", routingKey: "");
+        var args = new Dictionary<string, object?> { ["x-dead-letter-exchange"] = "orders.dlx" };
+        await channel.QueueDeclareAsync("orders.placed", durable: true, exclusive: false, autoDelete: false, arguments: args);
         var body = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { OrderId = orderId }));
         var props = new BasicProperties { Persistent = true };
-        await channel.BasicPublishAsync(exchange: "", routingKey: "orders.placed", mandatory: false, basicProperties: props, body: body);
+        await channel.BasicPublishAsync(exchange: "", routingKey: "orders.placed",
+            mandatory: false, basicProperties: props, body: body);
     }
 }
 
-// Consumer: handle the message, and ack only after the work is done
-public sealed class OrderPlacedConsumer(IConnection connection)
+// Consumer: a hosted service. The channel lives as long as the service does.
+public sealed class OrderPlacedConsumer(IConnection connection, ILogger<OrderPlacedConsumer> logger)
+    : BackgroundService
 {
-    public async Task StartAsync(CancellationToken ct)
+    private IChannel? _channel;
+
+    protected override async Task ExecuteAsync(CancellationToken ct)
     {
-        using var channel = await connection.CreateChannelAsync(ct);
-        var consumer = new AsyncEventingBasicConsumer(channel);
+        _channel = await connection.CreateChannelAsync(ct);
+        var consumer = new AsyncEventingBasicConsumer(_channel);
         consumer.ReceivedAsync += async (_, ea) =>
         {
-            await SendConfirmationEmailAsync(ea.Body);
-            await channel.BasicAckAsync(ea.DeliveryTag, multiple: false);
+            try
+            {
+                var orderId = JsonSerializer.Deserialize<OrderPlaced>(ea.Body.Span).OrderId;
+                await SendConfirmationEmailAsync(orderId, ct);
+                await _channel.BasicAckAsync(ea.DeliveryTag, multiple: false);
+            }
+            catch (Exception ex)
+            {
+                // I never ack a failed message. Nack sends it to the dead-letter exchange.
+                logger.LogError(ex, "Failed to handle order message.");
+                await _channel.BasicNackAsync(ea.DeliveryTag, multiple: false, requeue: false);
+            }
         };
-        await channel.BasicConsumeAsync("orders.placed", autoAck: false, consumer);
+        await _channel.BasicConsumeAsync("orders.placed", autoAck: false, consumer);
+        await Task.Delay(Timeout.Infinite, ct);
     }
+
+    // The real email sender. It checks a sent-orders table first, so a redelivery
+    // never sends the same email twice.
+    private Task SendConfirmationEmailAsync(Guid orderId, CancellationToken ct)
+        => Task.CompletedTask; // Replace with the real mail call + sent-order check.
+
+    private sealed record OrderPlaced(Guid OrderId);
 }
 ```
 
-## Line-by-line walkthrough
+The walkthrough, in short:
 
-- `QueueDeclareAsync` with `durable: true` makes the queue survive a broker restart. Without it, a restart deletes the queue.
-- `Persistent = true` makes the message survive a restart too. Durable queue plus non-persistent message still loses the message.
-- `BasicPublishAsync` sends the message to the queue named `orders.placed`.
 - `autoAck: false` means the consumer must ack by hand. Auto-ack deletes the message before the work is done.
-- `BasicAckAsync` runs after the email is sent. If the worker crashes before the ack, RabbitMQ gives the message to another worker.
 
-## What can go wrong in production
+> 💡 **Why this matters:** the order and the message are saved in one transaction. Without the outbox, my process can crash after saving the order and before publishing, and the email is lost forever with no trace.
 
-- **Message lost.** Non-durable queue or non-persistent message, and a restart deletes the work.
+## What can go wrong
+
 - **Message handled twice.** A crash after the work but before the ack means a redelivery. Without idempotency, the user gets two emails or two charges.
-- **Poison message.** A bad message crashes the consumer every time. It retries forever and blocks the whole queue. You need a dead-letter queue for messages that fail too many times.
-- **Queue grows forever.** The producer is faster than the consumer, and nobody notices until the disk is full. Monitor queue depth.
-- **Outbox missing.** The order is saved but the message is never sent, because the process crashed between the two steps. Save the order and the message in one database transaction, then publish from the outbox table.
+- **Outbox missing.** The order is saved but the message is never sent, because the process crashed between the two steps. I save the order and the message in one database transaction, then publish from the outbox table.
 
-## How to debug it
+## When to use it
 
-Check the queue first: is the message in the queue, or did it never arrive? The RabbitMQ management UI shows queue depth and consumer count. If the queue grows, the consumer is slow or dead — check its logs. If messages arrive but nothing happens, check the ack: a consumer that never acks looks busy while doing nothing. If one message blocks everything, look for a poison message and move it to the dead-letter queue by hand.
+| Situation | My call |
+|---|---|
+| One worker, soon: send this email, resize this image | RabbitMQ. |
+| Many readers, forever: every order event, every audit record | Kafka. I can replay old messages. |
+| The work must happen now and the user waits for the result | A direct call, not a queue. |
+| A small team, one server | A plain database outbox table, no broker yet. |
 
-## How I review this in a PR
+## Try it
 
-- Is the consumer idempotent? Show what happens if the same message arrives twice.
-- Is the message durable and persistent? If not, ask what happens on a broker restart.
-- Is there a dead-letter queue? A retry loop with no exit is a production incident waiting to happen.
-- Is the ack after the work, not before? Ack before work means lost work on a crash.
-- Is the message small? A message should carry an Id, not a full object. The consumer loads fresh data.
-- Is there a reason for a queue here? A direct call may be simpler.
+1. I start RabbitMQ locally and open the management UI to watch queue depth.
+2. I save an order and its outbox row in one transaction, then publish from the outbox.
+3. I kill the worker mid-task and check that RabbitMQ gives the message to another worker.
+4. I send the same message twice and check that only one email is sent.
 
-## Common mistakes
+> 📌 **Remember:** a message carries an Id, not a full object. The consumer loads fresh data. And I ack only after the work is done.
 
-1. **Auto-ack on.** The message is deleted before the work is done, so a crash loses it.
-2. **Not idempotent.** Handling a message twice charges the user twice.
-3. **No dead-letter queue.** One bad message blocks the whole queue forever.
-4. **Saving the order but not the message.** Use the outbox pattern: one transaction for both.
-5. **Kafka for a simple job queue.** Kafka is a log, not a task queue. RabbitMQ fits one-worker jobs better.
+## Exit checklist
+
+- [ ] The order and the outbox row save in one transaction.
+- [ ] The queue is durable and the message is persistent.
+- [ ] The consumer is idempotent, with try/catch and `BasicNackAsync` to a dead-letter exchange.
+- [ ] The worker acks only after the work is done.
 
 ---
 
 ← Previous: [gRPC Basics](02-grpc-basics.md) | [Next: Azure Deployment Basics →](04-azure-deployment-basics.md) | [↑ Appendix contents](../README.md)
+
+Official docs: [RabbitMQ .NET client — rabbitmq.com](https://www.rabbitmq.com/client-libraries/dotnet)

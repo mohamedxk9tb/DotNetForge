@@ -9,7 +9,7 @@ Both build HTTP APIs in ASP.NET Core. The question is not "which is better". The
 | Small API, few endpoints, learning project | Minimal API |
 | Microservice with 5–15 endpoints | Minimal API |
 | Big API, 30+ endpoints, many teams | Controller |
-| You need filters, versioning, and complex model binding in many places | Controller |
+| You need versioning and complex model binding in many places | Controller |
 | You are learning ASP.NET Core | Minimal API first, then learn controllers in Level 2 |
 
 ## Minimal API
@@ -29,7 +29,7 @@ app.MapGet("/todos/{id}", async (int id, TodoDb db) =>
 
 - Big files get messy fast when endpoints grow.
 - Shared logic (validation, auth checks) is harder to reuse.
-- Testing one endpoint means testing the whole route setup.
+- Shared logic is harder to isolate for testing: one file holds many endpoints, so testing one endpoint pulls in the shared setup.
 
 ## Controller
 
@@ -67,4 +67,4 @@ public class TodosController : ControllerBase
 - Level 2 teaches both, Minimal API first.
 - Level 3 project (Store API) uses Minimal APIs.
 - Level 4 project (Auth Store API) uses Minimal APIs with auth.
-- Level 5 final project (Store API) uses controllers, because a production API needs the structure.
+- Level 5 final project (ecommerce-api) uses Minimal APIs, with the logic in a service layer — controllers are not required for a production-shaped API.
