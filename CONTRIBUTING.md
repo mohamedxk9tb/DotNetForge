@@ -73,7 +73,6 @@ I add it to [`resources.md`](resources.md) or to `tools/resources/books.md` / `t
 
 ## Before I Send a Pull Request
 
-- [ ] My text is in my voice ("I"), in simple English, with no idioms.
 - [ ] Every hard term I used is defined in `tools/glossary.md`, and I used one term per idea.
 - [ ] My note is 300–600 words, and never over 800.
 - [ ] My note has exactly 3 callouts, in the right places.
