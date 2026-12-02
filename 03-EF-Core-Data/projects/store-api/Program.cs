@@ -10,12 +10,16 @@ builder.Services.AddDbContext<StoreDbContext>(options =>
 var app = builder.Build();
 
 // Create the database from migrations and seed it on first run.
-// In production, run migrations in the deploy step instead.
-using (var scope = app.Services.CreateScope())
+// Development only: in production, run migrations in the deploy step
+// instead, so a production start never seeds demo data.
+if (app.Environment.IsDevelopment())
 {
-    var db = scope.ServiceProvider.GetRequiredService<StoreDbContext>();
-    await db.Database.MigrateAsync();
-    await SeedData.SeedAsync(db);
+    using (var scope = app.Services.CreateScope())
+    {
+        var db = scope.ServiceProvider.GetRequiredService<StoreDbContext>();
+        await db.Database.MigrateAsync();
+        await SeedData.SeedAsync(db);
+    }
 }
 
 app.MapGet("/", () => Results.Ok(new { name = "Store API", version = "1.0" }));

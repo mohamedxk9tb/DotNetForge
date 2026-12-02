@@ -3,11 +3,26 @@
 # How to use: install the "REST Client" extension in VS Code,
 # then click "Send Request" above any request.
 # Change @baseUrl if your API runs on a different port.
+#
+# I checked every request below against Program.cs. The API has only
+# these endpoints: GET /, GET /products, GET /products/{id},
+# POST /products, and POST /products/{id}/purchase. There is no
+# /health, no /categories, no /orders, and no PUT or DELETE on
+# /products. GET /products understands only these query parameters:
+# search, categoryId, page, pageSize — I never send ?maxPrice or
+# ?sort, the handler would ignore them. The real transaction is
+# POST /products/{id}/purchase with { "quantity": 2 }: the order and
+# the stock change save together in one SaveChangesAsync call.
+#
+# Flow: run "Create a product" first. REST Client saves its id into
+# @productId automatically, and the purchase requests below reuse it.
+# The seed data has category 1 = Electronics, so I use categoryId 1.
 
 @baseUrl = http://localhost:5000
+@productId = {{createProduct.response.body.id}}
 
-### Health check
-GET {{baseUrl}}/health
+### API root (the real smoke check — there is no /health endpoint)
+GET {{baseUrl}}/
 
 ### Get all products
 GET {{baseUrl}}/products
@@ -15,14 +30,14 @@ GET {{baseUrl}}/products
 ### Get products, page 2, 5 per page
 GET {{baseUrl}}/products?page=2&pageSize=5
 
-### Get products, filtered by max price
-GET {{baseUrl}}/products?maxPrice=100
-
 ### Get products, search by name
-GET {{baseUrl}}/products?search=mouse
+GET {{baseUrl}}/products?search=phone
 
-### Get products, sorted by price (highest first)
-GET {{baseUrl}}/products?sort=price_desc
+### Get products, filtered by category
+GET {{baseUrl}}/products?categoryId=1
+
+### Get products, search + category + paging together
+GET {{baseUrl}}/products?search=phone&categoryId=1&page=1&pageSize=5
 
 ### Get one product by id
 GET {{baseUrl}}/products/1
@@ -31,6 +46,7 @@ GET {{baseUrl}}/products/1
 GET {{baseUrl}}/products/9999
 
 ### Create a product
+# @name createProduct
 POST {{baseUrl}}/products
 Content-Type: application/json
 
@@ -52,51 +68,45 @@ Content-Type: application/json
   "categoryId": 1
 }
 
-### Update a product
-PUT {{baseUrl}}/products/1
+### Create a product with a category that does not exist (expect 400)
+POST {{baseUrl}}/products
 Content-Type: application/json
 
 {
-  "name": "Mechanical Keyboard Pro",
-  "price": 89.99,
-  "stock": 20,
-  "categoryId": 1
+  "name": "Orphan Product",
+  "price": 10,
+  "stock": 5,
+  "categoryId": 9999
 }
 
-### Get all categories
-GET {{baseUrl}}/categories
-
-### Get one category with its products
-GET {{baseUrl}}/categories/1
-
-### Create an order (tests the transaction: order + stock change together)
-POST {{baseUrl}}/orders
+### Buy a product (the real transaction: order + stock change together)
+POST {{baseUrl}}/products/{{productId}}/purchase
 Content-Type: application/json
 
 {
-  "customerName": "Ali",
-  "items": [
-    { "productId": 1, "quantity": 2 },
-    { "productId": 2, "quantity": 1 }
-  ]
+  "quantity": 2
 }
 
-### Create an order with more stock than exists (expect 400 or 409)
-POST {{baseUrl}}/orders
+### Buy more than the stock (expect 400 — "Not enough stock.")
+POST {{baseUrl}}/products/{{productId}}/purchase
 Content-Type: application/json
 
 {
-  "customerName": "Ali",
-  "items": [
-    { "productId": 1, "quantity": 9999 }
-  ]
+  "quantity": 9999
 }
 
-### Get all orders
-GET {{baseUrl}}/orders
+### Buy with quantity 0 (expect 400)
+POST {{baseUrl}}/products/{{productId}}/purchase
+Content-Type: application/json
 
-### Get one order by id
-GET {{baseUrl}}/orders/1
+{
+  "quantity": 0
+}
 
-### Delete a product (expect 204)
-DELETE {{baseUrl}}/products/1
+### Buy a product that does not exist (expect 404)
+POST {{baseUrl}}/products/9999/purchase
+Content-Type: application/json
+
+{
+  "quantity": 1
+}

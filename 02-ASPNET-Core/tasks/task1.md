@@ -13,8 +13,13 @@ Build one tiny API two ways: first as a Minimal API, then as a controller. Compa
    - `GET /books` returns a list of 3 books (id, title, author).
    - `POST /books` accepts `{ "title": "...", "author": "..." }`, checks the title is not empty, and returns 201 with the created book.
 3. Run the app. Test both endpoints with `curl`. Write down the status codes you get.
-4. Now add a controller: create `BooksController.cs` with the same two endpoints, using `[ApiController]`, `[Route("api/books")]`, `[HttpGet]`, and `[HttpPost]`.
-5. Run the app again. Test the controller endpoints with `curl`. Compare the code: count the lines of each version.
+4. Now add a controller: create `BooksController.cs` with the same two endpoints, using `[ApiController]`, `[Route("api/books")]`, `[HttpGet]`, and `[HttpPost]`. Before that works, I must wire controllers up in `Program.cs` — the `dotnet new web` template does not include this, so without it every request to `/api/books` returns 404:
+   ```csharp
+   builder.Services.AddControllers(); // right after CreateBuilder(args)
+
+   app.MapControllers();              // right after Build()
+   ```
+5. Run the app again. Test the controller endpoints with `curl`. If `/api/books` still returns 404, I check first that I added both lines above. Compare the code: count the lines of each version.
 6. Delete one version. Keep the style you would choose for a small service, and write 5 lines in a `decision.md` file explaining your choice.
 
 ## Acceptance Criteria

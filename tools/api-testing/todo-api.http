@@ -3,31 +3,30 @@
 # How to use: install the "REST Client" extension in VS Code,
 # then click "Send Request" above any request.
 # Change @baseUrl if your API runs on a different port.
+#
+# I checked every request below against Program.cs. The API has only
+# these 5 endpoints, all under /todos, and the id is a GUID, so I use
+# a real GUID everywhere, never /todos/1. There is no /health endpoint
+# and no query parameter: GET /todos takes no filter, so I never send
+# one. The create body is { "title": "..." } only, and the update body
+# is { "title": "...", "isDone": true }.
+#
+# Flow: run "Create a todo" first. REST Client saves its id into
+# @todoId automatically, and the requests below reuse it.
 
 @baseUrl = http://localhost:5000
-
-### Health check
-GET {{baseUrl}}/health
+@todoId = {{createTodo.response.body.id}}
 
 ### Get all todos
 GET {{baseUrl}}/todos
 
-### Get all todos (only open ones)
-GET {{baseUrl}}/todos?done=false
-
-### Get one todo by id
-GET {{baseUrl}}/todos/1
-
-### Get a todo that does not exist (expect 404)
-GET {{baseUrl}}/todos/9999
-
 ### Create a todo
+# @name createTodo
 POST {{baseUrl}}/todos
 Content-Type: application/json
 
 {
-  "title": "Learn Minimal APIs",
-  "done": false
+  "title": "Learn Minimal APIs"
 }
 
 ### Create a todo with a missing title (expect 400)
@@ -35,29 +34,43 @@ POST {{baseUrl}}/todos
 Content-Type: application/json
 
 {
-  "done": false
 }
 
+### Get one todo by id (uses the id from "Create a todo" above)
+GET {{baseUrl}}/todos/{{todoId}}
+
+### Get a todo that does not exist (expect 404 — a valid GUID, no match)
+GET {{baseUrl}}/todos/00000000-0000-0000-0000-000000000000
+
 ### Update a todo (mark done)
-PUT {{baseUrl}}/todos/1
+PUT {{baseUrl}}/todos/{{todoId}}
 Content-Type: application/json
 
 {
   "title": "Learn Minimal APIs",
-  "done": true
+  "isDone": true
 }
 
 ### Update a todo that does not exist (expect 404)
-PUT {{baseUrl}}/todos/9999
+PUT {{baseUrl}}/todos/00000000-0000-0000-0000-000000000000
 Content-Type: application/json
 
 {
   "title": "Ghost task",
-  "done": true
+  "isDone": true
+}
+
+### Update a todo with a missing title (expect 400)
+PUT {{baseUrl}}/todos/{{todoId}}
+Content-Type: application/json
+
+{
+  "title": "",
+  "isDone": false
 }
 
 ### Delete a todo (expect 204)
-DELETE {{baseUrl}}/todos/1
+DELETE {{baseUrl}}/todos/{{todoId}}
 
 ### Delete a todo that does not exist (expect 404)
-DELETE {{baseUrl}}/todos/9999
+DELETE {{baseUrl}}/todos/00000000-0000-0000-0000-000000000000

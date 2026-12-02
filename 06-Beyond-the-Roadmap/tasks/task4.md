@@ -9,8 +9,8 @@ Deploy a small shop API to Azure App Service with a real database, using a stagi
 ## Steps
 
 1. Read `notes/04-azure-deployment-basics.md`.
-2. Create a free Azure account and a resource group for this task. Set a budget alert of 10 dollars on the resource group.
-3. Create an App Service (free tier) and an Azure SQL Database (free or basic tier) in the same resource group.
+2. Create a free Azure account and a resource group for this task. Set a budget alert of 75 dollars on the resource group. I pick 75 because the Standard tier below costs about 70 dollars a month, so a 10-dollar alert would fire on day one. I delete the resource group when I finish the task, so the meter stops.
+3. Create an App Service (Standard tier, S1 or higher) and an Azure SQL Database (free or basic tier) in the same resource group. I need Standard or higher because Deployment Slots do not work on the Free (F1) tier — there is no slot to deploy to on F1, so the staging slot in the steps below would be impossible.
 4. Add a `/health` endpoint to the shop API if it does not have one. It must return 200 when the app is alive.
 5. Make the API read the connection string from configuration, with a fail-fast error if it is missing. Remove any connection string or secret from the code and from git history if one was ever committed.
 6. Put the real connection string in App Settings in the Azure portal. Never put it in `appsettings.json` in the repo.
