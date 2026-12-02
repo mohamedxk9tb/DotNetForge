@@ -42,7 +42,7 @@ var cheap = await db.Products
 
 I filter in the database, not in my code: `WHERE` runs before any row reaches my app. I select only the columns I need, never `SELECT *`. I use `LEFT JOIN` when empty groups must still appear — an `INNER JOIN` would hide them. I group by `Id` and `Name` together: two categories can share a name, and grouping by name alone would merge them into one row.
 
-💡 **Why this matters:** one missing `WHERE` can load a million rows into memory and crash my API. The filter line is the most important line in the query.
+> 💡 **Why this matters:** one missing `WHERE` can load a million rows into memory and crash my API. The filter line is the most important line in the query.
 
 ### SQLite here, SQL Server there
 
@@ -64,7 +64,7 @@ I write LINQ once, and EF Core translates `Skip` / `Take` to the right dialect. 
 - A `JOIN` with no condition makes a cross join: 1,000 rows times 1,000 rows.
 - Sorting a big table with no index forces a full sort, and the page times out.
 
-⚠️ **Watch out:** string concatenation with user input is SQL injection. I always use parameters, never build SQL from user text.
+> ⚠️ **Watch out:** string concatenation with user input is SQL injection. I always use parameters, never build SQL from user text.
 
 ## When to use it
 
@@ -81,7 +81,7 @@ I write LINQ once, and EF Core translates `Skip` / `Take` to the right dialect. 
 2. Run `EXPLAIN QUERY PLAN` before a slow query in a SQLite tool. If I see `SCAN Products`, the database reads the whole table: I need an index or a better filter.
 3. Fix the LINQ, print the SQL again, and check that it changed.
 
-📌 **Remember:** filter in SQL, take only what I need, and cap every list. A query that is fast on 5 rows can still fail on 50,000.
+> 📌 **Remember:** filter in SQL, take only what I need, and cap every list. A query that is fast on 5 rows can still fail on 50,000.
 
 ## Exit checklist
 
@@ -92,4 +92,4 @@ I write LINQ once, and EF Core translates `Skip` / `Take` to the right dialect. 
 
 ---
 
-← Previous: [API Design](../../02-ASPNET-Core/notes/06-api-design.md) | [Next: EF Core Setup and Migrations →](02-ef-core-setup-migrations.md) | [↑ Level contents](../README.md)
+← Previous: [API Design](../../02-ASPNET-Core/notes/06-api-design.md) | [Next: EF Core Setup and the DbContext →](02-ef-core-setup-migrations.md) | [↑ Level contents](../README.md)

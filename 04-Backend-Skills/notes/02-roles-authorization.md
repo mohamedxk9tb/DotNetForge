@@ -71,7 +71,7 @@ app.MapGet("/orders/{id:int}", (int id, ClaimsPrincipal user) =>
 
 `RequireAuthorization("AdminOnly")` runs before my handler. No valid token means `401`. A valid token with the wrong role means `403`. Inside the order endpoint, I read the user id from the token, not from the client — and the ownership check is the key: the role says "User", ownership says "this User". Both checks matter.
 
-💡 **Why this matters:** the check runs before my code, so a forgotten check inside the handler cannot open an admin endpoint. The rule is visible at the top of the endpoint, and a new developer sees it at once.
+> 💡 **Why this matters:** the check runs before my code, so a forgotten check inside the handler cannot open an admin endpoint. The rule is visible at the top of the endpoint, and a new developer sees it at once.
 
 ## What can go wrong
 
@@ -80,7 +80,7 @@ app.MapGet("/orders/{id:int}", (int id, ClaimsPrincipal user) =>
 - Trusting a `userId` from the request body or query string. The id must come from the token.
 - Using `"admin"` in one place and `"Admin"` in another. Constants stop this.
 
-⚠️ **Watch out:** a front-end check is for user experience only. The front-end can be bypassed in seconds. The server check is the security.
+> ⚠️ **Watch out:** a front-end check is for user experience only. The front-end can be bypassed in seconds. The server check is the security.
 
 ## When to use it
 
@@ -97,7 +97,7 @@ app.MapGet("/orders/{id:int}", (int id, ClaimsPrincipal user) =>
 2. I decode the token and look at the `role` claim. If the role is missing, my login code did not add it.
 3. I try to read another user's order as a normal user. I must get `403`.
 
-📌 **Remember:** authentication is "who are you?" Authorization is "what can you do?" I need both, on the server, on every endpoint.
+> 📌 **Remember:** authentication is "who are you?" Authorization is "what can you do?" I need both, on the server, on every endpoint.
 
 ## Exit checklist
 
@@ -108,4 +108,4 @@ app.MapGet("/orders/{id:int}", (int id, ClaimsPrincipal user) =>
 
 ---
 
-← Previous: [JWT Auth](01-jwt-auth.md) | [Next: Caching with Redis →](03-caching-redis.md) | [↑ Level contents](../README.md)
+← Previous: [JWT Traps](07-jwt-traps.md) | [Next: Caching with Redis →](03-caching-redis.md) | [↑ Level contents](../README.md)

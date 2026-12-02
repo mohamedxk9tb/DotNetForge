@@ -1,24 +1,23 @@
 # 05 — Integration Testing with Testcontainers
 
 **TL;DR:** Testcontainers starts a real database in a Docker container for my tests, then throws it away.
-Unit tests prove the rules. These tests prove the real database works.
+Unit tests prove the rules; these tests prove the real database works.
 
 ## The problem I hit
 
-My unit tests use fake repositories. They prove the rules work, but they do not prove the real database works. A wrong column name or a query that SQL Server rejects will pass every unit test and fail in production. I need tests that hit a real database, but a shared test database is slow and dirty. Each test run needs its own fresh database.
+My unit tests use fake repositories. They prove the rules work, but not the real database: a wrong column name or a query SQL Server rejects passes unit tests and fails in production. I need tests that hit a real database, but a shared test database is slow and dirty. Each run needs a fresh database.
 
 > ⚠️ **Watch out:** the in-memory provider is not SQL Server. It accepts queries the real database rejects, so it gives false confidence. I never use it for a database test.
 
 ## How it works
 
-The test starts a fresh SQL Server container, runs migrations, runs the test, and deletes the container. Real database, clean state, no sharing. It needs Docker on the machine.
+The test starts a fresh SQL Server container, runs migrations, runs the test, and deletes it. Real database, clean state, no sharing. It needs Docker on the machine.
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
 using Testcontainers.MsSql;
 
-// The context takes DbContextOptions, not a raw connection string.
-// That is how AddDbContext builds it in the real app too.
+// The context takes DbContextOptions, not a raw connection string. That is how AddDbContext builds it in the real app too.
 public sealed class ShopDbContext(DbContextOptions<ShopDbContext> options) : DbContext(options)
 {
     public DbSet<Order> Orders => Set<Order>();
@@ -27,14 +26,13 @@ public sealed class ShopDbContext(DbContextOptions<ShopDbContext> options) : DbC
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         // A real database rule: a negative price must fail in the database, not only in C#.
-        // I add it with a migration: dotnet ef migrations add AddPriceCheck
+        // Add it with a migration: dotnet ef migrations add AddPriceCheck
         modelBuilder.Entity<Product>()
             .ToTable(t => t.HasCheckConstraint("CK_Product_Price_Positive", "[Price] >= 0"));
     }
 }
 
-// One container per test class, shared with IClassFixture. No collection definition:
-// a collection no test class uses is dead code.
+// One container per test class, shared with IClassFixture. No collection definition: a collection no test class uses is dead code.
 public sealed class ShopDbFixture : IAsyncLifetime
 {
     // Pinned image, never latest: latest today is not latest next month.
@@ -48,7 +46,7 @@ public sealed class ShopDbFixture : IAsyncLifetime
     {
         await _db.StartAsync();
         await using var context = CreateContext();
-        await context.Database.MigrateAsync(); // real migrations, against the fresh container
+        await context.Database.MigrateAsync(); // real migrations against the fresh container
     }
 
     public ShopDbContext CreateContext()
@@ -82,10 +80,10 @@ public sealed class OrderRepositoryTests(ShopDbFixture fixture) : IClassFixture<
 
 The walkthrough, in short:
 
-- `MsSqlBuilder().WithImage(...)` pins the SQL Server version. The container must match production.
-- `InitializeAsync` starts the container and runs `MigrateAsync()`, so the schema is real and current. A comment that says "run migrations here" is not a migration.
-- `IClassFixture<ShopDbFixture>` shares one container across one test class. One container per test is slow for no reason.
-- `CreateContext()` builds the context from `DbContextOptions`. The context never takes a raw string.
+- `MsSqlBuilder().WithImage(...)` pins the SQL Server version, so the container matches production.
+- `InitializeAsync` starts the container and runs `MigrateAsync()`, so the schema is real, current. A comment that says "run migrations here" is not a migration.
+- `IClassFixture<ShopDbFixture>` shares one container across one test class. One container per test is slow.
+- `CreateContext()` builds the context from `DbContextOptions`, never from a raw string.
 - `.Include(o => o.Lines)` loads the lines with the order. Without it, `found.Total` is 0.
 
 > 💡 **Why this matters:** a wrong column name or a bad mapping fails here, in a test, not in production at 3 AM.
@@ -99,17 +97,17 @@ The walkthrough, in short:
 | Situation | My call |
 |---|---|
 | Pure logic: a price calculation | Unit test. No container. |
-| Repository, migration, or API test that saves and reads data | Testcontainers, few of them. |
-| 200 container tests | Too many. I test the database behavior, not every rule. |
-| No Docker on the machine | I cannot run these tests at all. I install Docker first. |
+| Repository, migration, or API test that saves and reads data | Testcontainers, few. |
+| 200 container tests | Too many. I test database behavior, not every rule. |
+| No Docker on the machine | I cannot run these tests. I install Docker first. |
 
 ## Try it
 
 1. I check Docker is running: `docker ps`.
-2. I add a fixture that starts one SQL Server container per test class and runs `MigrateAsync()`.
-3. I write a test that saves an order and reads it back, with `.Include(o => o.Lines)`.
-4. I write a test that saves a product with a negative price and checks that the database rejects it (the check constraint from this note).
-5. I run the suite twice in a row. Both runs must pass, in any order.
+2. I add a fixture that starts one SQL Server container per test class and runs migrations.
+3. I write a test that saves an order and reads it back with `.Include(o => o.Lines)`.
+4. I write a test that saves a product with a negative price and checks the database rejects it (the check constraint here).
+5. I run the suite twice in a row: both runs must pass, in any order.
 
 > 📌 **Remember:** each test creates its own data and cleans up after itself. If my tests must run in a fixed order, the design is wrong.
 
@@ -118,7 +116,7 @@ The walkthrough, in short:
 - [ ] Tests run against a real SQL Server container, not the in-memory provider.
 - [ ] The image version is pinned, not `latest`.
 - [ ] One container is shared per test class, via `IClassFixture`.
-- [ ] Each test creates its own data and does not read another test's data.
+- [ ] Each test creates its own data and never reads another test's data.
 
 ---
 

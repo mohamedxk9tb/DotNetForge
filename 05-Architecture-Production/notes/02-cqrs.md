@@ -1,21 +1,21 @@
 # 02 — CQRS
 
-**TL;DR:** I split reads from writes, because they have different jobs.
+**TL;DR:** I split reads from writes: they have different jobs.
 My Command side keeps the rules. My Query side stays fast and simple.
 
 ## The problem I hit
 
-I had a shop API. One endpoint created an order. Another listed orders for the admin dashboard, which needs the order, customer name, product names, total, and status in one screen.
+I had a shop API. One endpoint created an order. Another listed orders for the admin dashboard, which needs order, customer name, product names, total, and status in one screen.
 
-At first, I used one model for both. The read got slow, so I added joins. The write side grew too: it checks stock, applies a discount, and sends an email. The same Order class had 30 fields, half for reads, half for writes.
+At first, I used one model for both. The read got slow, so I added joins. The write side grew too: it checks stock, applies a discount, sends an email. The same Order class had 30 fields, half for reads, half for writes.
 
-Then I changed the read query, and order creation broke. The dashboard is read 1000 times per minute; creation happens 10 times per minute. One model cannot serve both well.
+Then I changed the read query, and order creation broke. The dashboard is read 1000 times per minute, creation happens 10 times per minute. One model cannot serve both well.
 
 > ⚠️ **Watch out:** a Query handler must never change data. If I add "mark as viewed" inside a Query, a read becomes a write, and caching breaks.
 
 ## How it works
 
-I use CQRS Lite: separate Command and Query handlers, one database. No MediatR package. Just interfaces and small handlers.
+I use CQRS Lite: separate Command and Query handlers, one database. No MediatR package — just interfaces and small handlers.
 
 ```csharp
 public sealed record CreateOrderCommand(string CustomerName, List<OrderItem> Items);
@@ -61,10 +61,10 @@ public sealed class GetOrderByIdHandler(List<OrderDetailsDto> store)
 
 The walkthrough, in short:
 
-- `CreateOrderCommand` is a record: only input data, no logic. Its items carry a product Id and a quantity — no price.
-- I load the price with `TryGetValue`. A missing product is an error, not a crash.
+- `CreateOrderCommand` is a record: only input data, no logic. Its items carry a product Id and a quantity, no price.
+- I load the price with `TryGetValue`: a missing product is an error, not a crash.
 - I check `price > 0 && quantity > 0` for every line before I compute the total.
-- `GetOrderByIdHandler` finds by Id only. No rules, no side effects. It returns null when the order is missing, so the caller can return 404.
+- `GetOrderByIdHandler` finds by Id only: no rules, no side effects. It returns null when the order is missing, so the caller returns 404.
 - `OrderDetailsDto` is a read model, shaped for the screen. No extra fields.
 
 > 💡 **Why this matters:** a dashboard change cannot break order creation, because the two sides do not share a handler. I change the read model without touching the write rules.
@@ -72,7 +72,7 @@ The walkthrough, in short:
 ## What can go wrong
 
 - **Query that writes.** A developer adds "mark as viewed" inside a Query handler. Now a read changes data and caching breaks. I never write in a Query.
-- **Command that returns a big read model.** The client depends on 50 fields. I return only the Id, or a small result.
+- **Command that returns a big read model.** The client depends on 50 fields. I return only the Id or a small result.
 
 ## When to use it
 
@@ -85,10 +85,10 @@ The walkthrough, in short:
 
 ## Try it
 
-1. I take one endpoint that both creates and lists orders.
+1. I take one endpoint that creates and lists orders.
 2. I write `CreateOrderCommand` + `CreateOrderHandler` for the write side.
 3. I write `GetOrderByIdQuery` + `GetOrderByIdHandler` for the read side.
-4. I write a test: a Command with a quantity of 0 throws; a Query for a missing Id returns null.
+4. I write a test: a Command with quantity 0 throws; a Query for a missing Id returns null.
 
 > 📌 **Remember:** a Command changes data and returns a small result. A Query only reads and returns a DTO shaped for one screen.
 

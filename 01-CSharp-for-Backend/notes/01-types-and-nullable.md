@@ -61,7 +61,7 @@ public sealed record Customer(string Name, string? Email);
 
 ## What can go wrong
 
-A nullable warning is a real bug report. In this repo the shared build settings leave `TreatWarningsAsErrors` off, so a warning does not fail my build — I treat every warning as a bug anyway, or warnings pile up and nobody reads them. A second trap is using `""` or `0` to mean "missing": an empty discount code and a missing discount code are not the same thing, and a report or a price rule will treat them the same and give a wrong result.
+A nullable warning is a real bug report. In this repo the shared build settings (`Directory.Build.props`) turn `TreatWarningsAsErrors` on, so a warning fails my build. I treat every warning as a bug, and the build enforces it: when my code warns, I fix the code — I never silence the warning to make the build pass. Warnings pile up fast when they are only advice, and nobody reads a list of 50 warnings, so the repo is set up to stop at the first one. A second trap is using `""` or `0` to mean "missing": an empty discount code and a missing discount code are not the same thing, and a report or a price rule will treat them the same and give a wrong result.
 
 > 📌 **Remember:** `string` means "I promise this is present". The compiler checks my promise. The runtime can still break it.
 
@@ -89,4 +89,4 @@ A nullable warning is a real bug report. In this repo the shared build settings 
 
 ---
 
-← [Start: DotNetForge README](../../../README.md) | [Next: Records and Immutability →](02-records-and-immutability.md) | [↑ Level contents](../README.md)
+← [Start: DotNetForge README](../../README.md) | [Next: Records and Immutability →](02-records-and-immutability.md) | [↑ Level contents](../README.md)

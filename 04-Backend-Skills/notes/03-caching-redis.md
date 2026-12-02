@@ -6,7 +6,7 @@ I cache the product list for 60 seconds, and I clear the cache on every write. T
 
 ## The problem I hit
 
-My store home page called the database on every visit. The product list query took 200 milliseconds, and with 100 users at the same time the database was slow for everyone. Then I added a cache and forgot to clear it: a price changed, and users bought at the old price for hours. Caching is simple to add and easy to get wrong.
+My store home page called the database on every visit. The product list took 200 milliseconds, and with 100 users at once the database was slow for everyone. Caching fixed the speed — and taught me the next lesson: note 08.
 
 ## How it works
 
@@ -27,8 +27,7 @@ public sealed class CacheService
     private readonly IDistributedCache _cache;
     private readonly ILogger<CacheService> _logger;
 
-    // One short lock against a stampede: when the cache is
-    // empty, only one request rebuilds it.
+    // One short lock against a stampede: only one request rebuilds.
     private readonly SemaphoreSlim _rebuildLock = new(1, 1);
 
     public async Task<(List<Product> Items, bool FromCache)> GetPagedProductsAsync(
@@ -46,14 +45,13 @@ public sealed class CacheService
         }
         catch (Exception ex)
         {
-            // Redis is down: I log it and fall back to the database.
-            // A cache failure must never take my API down.
+            // Redis is down: I log it and fall back.
             _logger.LogWarning(ex, "Cache read failed. Falling back to the source.");
             return (await loadFromSource(), false);
         }
 
-        // Short lock against a stampede: only one request rebuilds
-        // the page. The rest wait briefly, then read the fresh cache.
+        // Short lock: only one request rebuilds.
+        // The rest wait briefly, then read the fresh cache.
         var lockTaken = await _rebuildLock.WaitAsync(TimeSpan.FromSeconds(2));
         try
         {
@@ -77,8 +75,7 @@ public sealed class CacheService
 ```
 
 ```csharp
-// The endpoint: a DTO page + the X-Cache header, so I can see
-// HIT or MISS with curl.
+// A DTO page + X-Cache, so I see HIT or MISS with curl.
 app.MapGet("/products", async (HttpContext http, CacheService cache,
     int page = 1, int pageSize = 20) =>
 {
@@ -97,13 +94,9 @@ app.MapGet("/products", async (HttpContext http, CacheService cache,
 });
 ```
 
-I use `IDistributedCache` in my code. Locally I use in-memory cache, in production I use Redis, and the code stays the same — only the setup changes. The key name matters: `products:page:2:20` tells me exactly what the data is. I cache a page of DTOs with `Select` and pagination, never full tracked entities and never the whole table.
+I use `IDistributedCache` in my code. Locally I use in-memory cache, in production I use Redis, and the code stays the same — only the setup changes. The key names the data: `products:page:2:20`. I cache a page of DTOs, never tracked entities and never the whole table. The lock stops a stampede, and the write path clears the cache — both rules live in note 08.
 
-💡 **Why this matters:** a cache stampede is a classic failure. The cache expires, 100 requests miss at once, and all hit the database. The short lock stops that: one request rebuilds, the rest wait and read the fresh cache.
-
-### Cache invalidation on write
-
-I clear the cache on every product create, update, and delete. That is called cache invalidation on write — not "write-through invalidation". Write-through means writing to the cache and the store together, which is a different pattern. My rule: the write path clears, and the 60-second expiry is only a safety net, so even a missed clear goes stale for at most one minute.
+> 💡 **Why this matters:** `IDistributedCache` is the trick: my code never says Redis or memory. I swap the setup, not the code.
 
 ### Switching to Redis
 
@@ -124,12 +117,11 @@ I set `Redis:Connection` in config. The endpoint code does not change.
 
 ## What can go wrong
 
-- Stale data: a price changes, the cache is not cleared, and users buy at the old price. I always clear on write, and I test it.
-- A shared key for private data: `orders:user-5` must include the user id. A shared key for private data leaks data.
+- A shared key for private data leaks it: `orders:user-5` must include the user id.
 - A cache with no expiry: the data stays forever. I always set one.
 - A huge cached object: I cache a page of DTOs, not the whole table.
 
-⚠️ **Watch out:** to inspect my keys I run `SCAN 0 MATCH products:* COUNT 100` in `redis-cli` — never `KEYS products:*`. `KEYS` blocks the whole Redis server while it scans every key, and on a busy production server that is an outage I caused myself.
+> ⚠️ **Watch out:** a key that forgets the page number serves page 1 to everyone. My key names the page, the size — and the user, when the data is private.
 
 ## When to use it
 
@@ -143,18 +135,17 @@ I set `Redis:Connection` in config. The endpoint code does not change.
 ## Try it
 
 1. First request is a miss (`X-Cache: MISS`), second is a hit (`X-Cache: HIT`).
-2. I update a product price. The next request is a miss again, with the new price.
-3. I stop Redis (or the cache) and check that the API still answers from the database.
+2. I stop Redis and check that the API still answers from the database.
 
-📌 **Remember:** the database is the source of truth. Always. I clear the fast copy when the truth changes.
+> 📌 **Remember:** the database is the source of truth. Always. I clear the fast copy when the truth changes.
 
 ## Exit checklist
 
 - [ ] My key is clear, my expiry is set, and my write path clears the cache.
 - [ ] I cache a page of DTOs, never the whole table or tracked entities.
-- [ ] A cache failure falls back to the database, and I have a stampede lock.
-- [ ] I inspect keys with `SCAN`, never with `KEYS`.
+- [ ] A cache failure falls back to the database.
+- [ ] I read note 08 for the stampede lock and the invalidation rules.
 
 ---
 
-← Previous: [Roles and Authorization](02-roles-authorization.md) | [Next: Background Jobs →](04-background-jobs.md) | [↑ Level contents](../README.md)
+← Previous: [Roles and Authorization](02-roles-authorization.md) | [Next: Caching: Invalidation and Stampedes →](08-caching-invalidation.md) | [↑ Level contents](../README.md)

@@ -115,6 +115,6 @@ The walkthrough, in short:
 
 ---
 
-← Previous: [Messaging: RabbitMQ and Kafka](03-messaging-rabbitmq-kafka.md) | [Next: Integration Testing with Testcontainers →](05-integration-testing-testcontainers.md) | [↑ Appendix contents](../README.md)
+← Previous: [Messaging: Kafka](08-messaging-kafka.md) | [Next: Integration Testing with Testcontainers →](05-integration-testing-testcontainers.md) | [↑ Appendix contents](../README.md)
 
 Official docs: [Deploy to Azure App Service — Microsoft Learn](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/azure-apps/)

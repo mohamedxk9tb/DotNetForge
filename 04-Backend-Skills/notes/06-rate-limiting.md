@@ -73,7 +73,7 @@ app.MapGet("/products", () =>
 
 `AddPolicy("login", ...)` creates a named policy, and `RequireRateLimiting("login")` applies it. `RateLimitPartition.GetFixedWindowLimiter` makes one limiter per IP, so one bad user never blocks everyone. `PermitLimit = 5` and `Window = 1 minute` mean 5 requests per minute, and `QueueLimit = 0` means a request over the limit fails at once instead of waiting. `app.UseRateLimiter()` must run before my endpoints.
 
-💡 **Why this matters:** I use two different limits because login and reads are different risks. Login gets 5 per minute — a bot's first target. Reads get 100 per minute — loose enough that a normal user never hits it. One global limit for every endpoint would be wrong for both.
+> 💡 **Why this matters:** I use two different limits because login and reads are different risks. Login gets 5 per minute — a bot's first target. Reads get 100 per minute — loose enough that a normal user never hits it. One global limit for every endpoint would be wrong for both.
 
 ## What can go wrong
 
@@ -82,7 +82,7 @@ app.MapGet("/products", () =>
 - Rate limiting in memory does not work across many servers. Each server has its own count. For many servers, I use a shared store such as Redis.
 - Behind a proxy, I must configure forwarded headers, or every user looks like the proxy IP.
 
-⚠️ **Watch out:** a `429` with no `Retry-After` header is a broken contract. I always send the header, and I log `429` responses: a sudden rise is a signal — either an attack, or a bug in my own client.
+> ⚠️ **Watch out:** a `429` with no `Retry-After` header is a broken contract. I always send the header, and I log `429` responses: a sudden rise is a signal — either an attack, or a bug in my own client.
 
 ## When to use it
 
@@ -99,7 +99,7 @@ app.MapGet("/products", () =>
 2. I check the `429` response headers. `Retry-After` must be there, with seconds to wait.
 3. I log the `429` responses in my test notes.
 
-📌 **Remember:** rate limiting is a seatbelt, not a wall. It protects good users from bad traffic, and it buys me time to find and block the real attack.
+> 📌 **Remember:** rate limiting is a seatbelt, not a wall. It protects good users from bad traffic, and it buys me time to find and block the real attack.
 
 ## Exit checklist
 
@@ -110,4 +110,4 @@ app.MapGet("/products", () =>
 
 ---
 
-← Previous: [File Upload](05-file-upload.md) | [Next: Clean Architecture →](../../05-Architecture-Production/notes/01-clean-architecture.md) | [↑ Level contents](../README.md)
+← Previous: [File Download, Storage, and Limits](10-file-download-storage.md) | [Next: Clean Architecture →](../../05-Architecture-Production/notes/01-clean-architecture.md) | [↑ Level contents](../README.md)

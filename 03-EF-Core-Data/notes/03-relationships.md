@@ -2,11 +2,11 @@
 
 ## TL;DR
 
-I model the real business: one category has many products. I keep the foreign key and the navigation property, I block deletes that would wipe data, and I never return entities from an API.
+I model the real business: one category has many products. I keep the foreign key and the navigation property, I block deletes that would wipe data, and my API never returns entities.
 
 ## The problem I hit
 
-I deleted a category and all its products vanished with no warning. Then my API returned a product and the category was `null`. Then my JSON looped forever, because a category held products and each product held its category again. Three bugs, one cause: I had not said what the relationship really was.
+I deleted a category and all its products vanished with no warning. Then my API returned a product with a `null` category. Then my JSON looped forever: a category held products, each product held its category. Three bugs, one cause: I had not said what the relationship really was.
 
 ## How it works
 
@@ -24,17 +24,16 @@ public class Product
     public required string Name { get; set; }
     public decimal Price { get; set; }
 
-    // Foreign key: the link to the category row.
+    // Foreign key.
     public int CategoryId { get; set; }
 
-    // Navigation property: the category object itself.
+    // Navigation property.
     public Category? Category { get; set; }
 }
 ```
 
 ```csharp
-// In OnModelCreating, I make the rule clear: deleting a category is
-// blocked while it still has products.
+// Deleting a category is blocked while it has products.
 modelBuilder.Entity<Product>()
     .HasOne(p => p.Category)
     .WithMany(c => c.Products)
@@ -43,23 +42,23 @@ modelBuilder.Entity<Product>()
 ```
 
 ```csharp
-// Load products with their category in one query.
+// One query, products with their category.
 var products = await db.Products
     .Include(p => p.Category)
     .ToListAsync();
 ```
 
-`CategoryId` is an `int`, not nullable, so every product must have a category. I keep it so I can set a relationship without loading the whole category. `Category` stays `null` until I load it with `Include` or `Select`. And I return a DTO from my API, never the entity — that stops JSON loops and leaked fields in one move.
+`CategoryId` is an `int`, not nullable, so every product must have a category. I keep it to set a relationship without loading the whole category. `Category` stays `null` until I load it with `Include` or `Select`. I return a DTO from my API, never the entity — no JSON loops, no leaked fields.
 
-💡 **Why this matters:** the delete rule is a data safety rule. `Restrict` turns a silent wipe of 40 products into a loud error I can handle.
+> 💡 **Why this matters:** the delete rule is a data safety rule: `Restrict` turns a silent wipe of 40 products into a loud error.
 
 ### Delete behavior: the default is Cascade, not nothing
 
-A required foreign key (`int`, not `int?`) defaults to `Cascade`: deleting the parent deletes the children. An optional foreign key defaults to `ClientSetNull`. I never rely on the default — I write `OnDelete` in `OnModelCreating` so the choice is visible in review. In the store-api I use `Restrict` for both `Category → Product` and `Order → Product`: an order is history, and I never delete history as a side effect.
+A required foreign key (`int`, not `int?`) defaults to `Cascade`: deleting the parent deletes the children. An optional one defaults to `ClientSetNull`. I never rely on the default — I write `OnDelete` so the choice is visible in review. In the store-api I use `Restrict` for `Category → Product` and `Order → Product`: an order is history, never deleted as a side effect.
 
-### Many-to-many: when a product really has many tags
+### Many-to-many: products and tags
 
-One-to-many is the default. I use many-to-many only when the business is really many-to-many, for example products and tags:
+I use many-to-many only when the business really is many-to-many:
 
 ```csharp
 public class Tag
@@ -69,13 +68,12 @@ public class Tag
     public List<Product> Products { get; set; } = [];
 }
 
-// In OnModelCreating: no join entity class needed for a plain link.
+// No join entity class needed for a plain link.
 modelBuilder.Entity<Product>()
     .HasMany(p => p.Tags)
     .WithMany(t => t.Products);
 
-// With a join entity, when the link itself carries data (for example,
-// when the tag was added):
+// With a join entity, when the link itself carries data:
 public class ProductTag
 {
     public int ProductId { get; set; }
@@ -84,42 +82,42 @@ public class ProductTag
 }
 ```
 
-A many-to-many that should be one-to-many lets a product appear in two categories, and my reports double-count it. I pick the model that matches the business, not the one that looks clever.
+A many-to-many that should be one-to-many lets a product appear in two categories — my reports double-count it.
 
 ## What can go wrong
 
-- `Cascade` left on by default, then one delete wipes a whole category.
-- A missing `Include`: the navigation is `null`, and reading `p.Category.Name` throws a `NullReferenceException`.
-- Returning entities: JSON loops, or fields I did not mean to share.
-- An optional foreign key (`int?`): products with no category, and a blank on the store page.
-- Setting the navigation object instead of the foreign key id, which loads a row I do not need.
+- `Cascade` left as default: one delete wipes a whole category.
+- A missing `Include`: `p.Category.Name` throws a `NullReferenceException`.
+- Returning entities: JSON loops and leaked fields.
+- An optional foreign key (`int?`): products with no category, blank on the store page.
+- Setting the navigation instead of the foreign key id loads a row I do not need.
 
-⚠️ **Watch out:** to check what EF Core thinks my relationship is, I run `dotnet ef migrations add AddProductCategory` and read the migration — never a throwaway name like `Test`, which leaves a junk migration behind. The foreign key and the delete rule are written there in plain code.
+> ⚠️ **Watch out:** to check what EF Core thinks my relationship is, I run `dotnet ef migrations add AddProductCategory` and read it — never a throwaway name like `Test`, which leaves junk behind. The foreign key and delete rule are written there in plain code.
 
 ## When to use it
 
 | Situation | My choice |
 |---|---|
 | One parent, many children | One-to-many with `Restrict` delete |
-| A real many-to-many (tags) | `HasMany().WithMany()`, join entity only if the link carries data |
-| A read endpoint | `Select` into a DTO, no `Include` needed |
+| A real many-to-many (tags) | `HasMany().WithMany()`; join entity only if the link has data |
+| A read endpoint | `Select` into a DTO, no `Include` |
 | An edit endpoint | `Include`, then save the tracked entity |
 
 ## Try it
 
-1. Seed 2 categories and 6 products. Load them with `Include` and print each product with its category name.
-2. Try to delete a category that still has products. I record the exact error.
+1. Seed 2 categories and 6 products, load them with `Include`, print each product with its category name.
+2. Try to delete a category that still has products, and record the error.
 3. Write a `ProductDto` with `Select` and no `Include`, and print the result.
 
-📌 **Remember:** the relationship must match the business rule in words, not just in code. If I cannot say the rule in one sentence, my model is wrong.
+> 📌 **Remember:** the relationship must match the business rule in words, not just in code. If I cannot say the rule in one sentence, the model is wrong.
 
 ## Exit checklist
 
 - [ ] My foreign key is required when every child needs a parent.
-- [ ] My delete behavior is written down, not left as a default.
+- [ ] My delete behavior is written down, not a default.
 - [ ] My API returns DTOs, not entities.
-- [ ] I can say when many-to-many is right — and when it is not.
+- [ ] I can say when many-to-many is right — and when not.
 
 ---
 
-← Previous: [EF Core Setup and Migrations](02-ef-core-setup-migrations.md) | [Next: Good Queries and the N+1 Problem →](04-good-queries-n-plus-1.md) | [↑ Level contents](../README.md)
+← Previous: [Migrations](07-migrations.md) | [Next: Good Queries and the N+1 Problem →](04-good-queries-n-plus-1.md) | [↑ Level contents](../README.md)

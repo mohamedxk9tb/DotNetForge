@@ -2,7 +2,7 @@
 
 ## TL;DR
 
-I do the fast work now and the slow work later, in the background. The user gets a fast answer, and the slow work runs safely, with retries.
+I do the fast work now and the slow work later, in the background. The user gets a fast answer, and the slow work runs safely.
 
 ## The problem I hit
 
@@ -19,9 +19,8 @@ public sealed record EmailJob(int OrderId, string Email);
 public sealed class JobQueue
 {
     // Bounded, not unbounded: the queue holds 100 jobs at most.
-    // An unbounded queue grows forever when the worker falls behind,
-    // until the app runs out of memory. When the queue is full, the
-    // writer waits instead of piling up work I cannot finish.
+    // An unbounded queue grows forever when the worker falls behind.
+    // When the queue is full, the writer waits.
     private readonly Channel<EmailJob> _channel =
         Channel.CreateBounded<EmailJob>(new BoundedChannelOptions(100)
         {
@@ -52,35 +51,34 @@ public sealed class EmailWorker : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        _logger.LogInformation("Email worker started.");
         while (!stoppingToken.IsCancellationRequested)
         {
             var job = await _queue.DequeueAsync(stoppingToken);
-            await ProcessWithRetryAsync(job, stoppingToken);
+            await ProcessAsync(job, stoppingToken);
         }
     }
 
-    private async Task ProcessWithRetryAsync(EmailJob job, CancellationToken token)
+    private async Task ProcessAsync(EmailJob job, CancellationToken token)
     {
-        for (var attempt = 1; attempt <= 3; attempt++)
+        try
         {
-            try
-            {
-                // I replace this line with a real email call.
-                await Task.Delay(500, token);
-                _logger.LogInformation("Email sent for order {OrderId}", job.OrderId);
-                return;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Email failed for order {OrderId}, try {Attempt}", job.OrderId, attempt);
-                if (attempt < 3)
-                {
-                    await Task.Delay(TimeSpan.FromSeconds(2 * attempt), token);
-                }
-            }
+            // I replace this line with a real email call.
+            await Task.Delay(500, token);
+            _logger.LogInformation("Email sent for order {OrderId}", job.OrderId);
         }
-
-        _logger.LogError("Email failed for order {OrderId} after 3 tries", job.OrderId);
+        catch (OperationCanceledException)
+        {
+            // Shutdown, not a failed email. I rethrow so the
+            // worker stops instead of logging a fake failure.
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // One bad job must never kill the worker. I log it
+            // and move on. Retries live in note 09.
+            _logger.LogWarning(ex, "Email failed for order {OrderId}", job.OrderId);
+        }
     }
 }
 ```
@@ -98,18 +96,16 @@ app.MapPost("/orders", async (Order order, JobQueue queue) =>
 });
 ```
 
-`Channel<EmailJob>` is a safe queue: many requests can write to it, one worker reads from it, and I need no lock. `EnqueueAsync` is fast — the request never waits for the email. The worker tries three times, waiting 2 seconds, then 4 seconds. On the third failure there is no more waiting: the method logs the error and returns, and the worker moves on to the next job. I never let one bad job kill the worker.
+`Channel<EmailJob>` is a safe queue: many requests can write to it, one worker reads from it, and I need no lock. `EnqueueAsync` is fast — the request never waits for the email. When the app shuts down, the token is cancelled, and the worker rethrows `OperationCanceledException` instead of logging a fake failure. Retries and the dead-letter queue live in note 09.
 
-💡 **Why this matters:** the pattern is the same in every option — enqueue fast, process slow, retry on failure. I learn it once with `BackgroundService`, and it still fits when I move to Hangfire or a message queue.
+> 💡 **Why this matters:** the pattern is the same in every option — enqueue fast, process slow. I learn it once with `BackgroundService`, and it still fits when I move to Hangfire or a message queue.
 
 ## What can go wrong
 
 - A restart loses in-memory jobs. If the app restarts after enqueue but before the email is sent, the email never goes out. I never use an in-memory queue for money-critical work — for that I use Hangfire or a queue that saves jobs first.
-- A poison job always fails. My code logs the error and moves to the next job. I never let one bad job stop all other jobs.
-- A job that is not idempotent causes duplicates. Idempotent means "safe to run twice". I check if the email was already sent before I send it again.
 - A slow worker falls behind. I watch the queue size, add a second worker, or make the job faster.
 
-⚠️ **Watch out:** I pass only an id in the job, never a huge object. The worker loads the data it needs when it runs.
+> ⚠️ **Watch out:** I pass only an id in the job, never a huge object. The worker loads the data it needs when it runs.
 
 ## When to use it
 
@@ -122,18 +118,17 @@ app.MapPost("/orders", async (Order order, JobQueue queue) =>
 ## Try it
 
 1. I create an order and time the response. It must return in well under 1 second, before the email finishes.
-2. I make one job fail on the first try (for example, order id 999) and check that it retries three times, then logs an error — and that the next good job still runs.
-3. I check the logs: did the worker start? Did it read the job? A job with no logs is invisible.
+2. I check the logs: did the worker start? Did it read the job? A job with no logs is invisible.
 
-📌 **Remember:** a request should be fast. Slow work goes to the background, with a queue, a retry, and a log.
+> 📌 **Remember:** a request should be fast. Slow work goes to the background, with a queue and a log.
 
 ## Exit checklist
 
 - [ ] My endpoint returns fast, before the slow work finishes.
 - [ ] My queue is bounded, and my worker stops cleanly on shutdown.
-- [ ] A failing job retries 3 times, then logs an error and moves on.
-- [ ] My job is safe to run twice, and it carries only an id.
+- [ ] My job carries only an id, and one bad job never kills the worker.
+- [ ] I read note 09 for the retry and dead-letter rules.
 
 ---
 
-← Previous: [Caching with Redis](03-caching-redis.md) | [Next: File Upload →](05-file-upload.md) | [↑ Level contents](../README.md)
+← Previous: [Caching: Invalidation and Stampedes](08-caching-invalidation.md) | [Next: Background Jobs: Retry and Dead-Letter Queue →](09-background-jobs-retry.md) | [↑ Level contents](../README.md)

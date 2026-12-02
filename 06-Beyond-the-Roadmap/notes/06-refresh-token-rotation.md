@@ -26,7 +26,7 @@ public sealed class RefreshToken
     public Guid? ReplacedById { get; set; }
 }
 
-public sealed class TokenService(ShopDbContext db, IJwtService jwt)
+public sealed class TokenService(ShopDbContext db, IJwtService jwt, TimeProvider time)
 {
     public async Task<(string Access, string Refresh)> RefreshAsync(string presentedToken, CancellationToken ct)
     {
@@ -34,10 +34,10 @@ public sealed class TokenService(ShopDbContext db, IJwtService jwt)
         var stored = await db.RefreshTokens.SingleOrDefaultAsync(t => t.TokenHash == hash, ct)
             ?? throw new UnauthorizedAccessException("Unknown refresh token.");
 
-        if (stored.ExpiresAt <= DateTime.UtcNow)
+        if (stored.ExpiresAt <= time.GetUtcNow().UtcDateTime)
             throw new UnauthorizedAccessException("Refresh token has expired.");
 
-        if (DateTime.UtcNow >= stored.FamilyExpiresAt)
+        if (time.GetUtcNow().UtcDateTime >= stored.FamilyExpiresAt)
             throw new UnauthorizedAccessException("Refresh token family has expired. Sign in again.");
 
         if (stored.RevokedAt is not null)
@@ -51,14 +51,12 @@ public sealed class TokenService(ShopDbContext db, IJwtService jwt)
             UserId = stored.UserId,
             FamilyId = stored.FamilyId,
             FamilyExpiresAt = stored.FamilyExpiresAt,
-            ExpiresAt = DateTime.UtcNow.AddDays(7)
+            ExpiresAt = time.GetUtcNow().AddDays(7).UtcDateTime
         };
 
-        stored.RevokedAt = DateTime.UtcNow;
-        db.RefreshTokens.Add(next);
-        await db.SaveChangesAsync(ct);
-
+        stored.RevokedAt = time.GetUtcNow().UtcDateTime;
         stored.ReplacedById = next.Id;
+        db.RefreshTokens.Add(next);
         await db.SaveChangesAsync(ct);
 
         return (jwt.CreateAccessToken(stored.UserId), rawNext);
@@ -76,6 +74,8 @@ public sealed class TokenService(ShopDbContext db, IJwtService jwt)
 The walkthrough, in short:
 
 - `FamilyExpiresAt` is the absolute deadline of the whole family. I set it once at login, to the first issue time plus 30 days, and every rotation copies it unchanged. After that date I refuse any rotation, even if the current token has not expired yet, so a stolen family cannot stay alive forever by rotating.
+
+The validation side: the access token from `IJwtService` is checked by the `AddJwtBearer` setup from Level 4, note 01 — `ClockSkew = TimeSpan.Zero` (the 5-minute default lets an expired token pass), `MapInboundClaims = false` (else `sub` is renamed and `User.FindFirst("sub")` returns null) — and the clock here also comes from `TimeProvider`, not `DateTime.UtcNow`.
 
 > 💡 **Why this matters:** a stolen refresh token is useless after the real user refreshes once — the old token is dead, and the thief cannot make new access tokens from it.
 
