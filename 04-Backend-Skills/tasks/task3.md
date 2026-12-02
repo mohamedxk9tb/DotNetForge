@@ -17,7 +17,9 @@ Make `GET /products` fast with a cache. First request reads the database. Second
 5. Add a response header `X-Cache: HIT` or `X-Cache: MISS` so you can see the cache working.
 6. Call `ClearProductsAsync()` in `POST /products`, `PUT /products/{id}`, and `DELETE /products/{id}`.
 7. Test in order: GET (miss), GET (hit), update a product price, GET (miss with new price), GET (hit with new price).
-8. Optional: install Redis locally and switch to `AddStackExchangeRedisCache`. The endpoint code must not change.
+8. Optional: install Redis locally and switch to `AddStackExchangeRedisCache`. First add the package and the connection setting, then change the setup — the endpoint code must not change.
+   - `dotnet add package Microsoft.Extensions.Caching.StackExchangeRedis`
+   - Set `Redis:Connection` in config (for example, `localhost:6379`).
 
 ## Acceptance Criteria
 

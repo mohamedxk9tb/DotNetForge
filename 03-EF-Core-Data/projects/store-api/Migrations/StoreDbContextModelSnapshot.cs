@@ -11,7 +11,7 @@ public partial class StoreDbContextModelSnapshot : ModelSnapshot
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
-        modelBuilder.HasAnnotation("ProductVersion", "8.0.0");
+        modelBuilder.HasAnnotation("ProductVersion", "10.0.0");
 
         modelBuilder.Entity("Category", b =>
             {
@@ -21,9 +21,14 @@ public partial class StoreDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Name")
                     .IsRequired()
+                    .HasMaxLength(200)
                     .HasColumnType("TEXT");
 
                 b.HasKey("Id");
+
+                b.HasIndex("Name")
+                    .IsUnique()
+                    .HasDatabaseName("IX_Categories_Name");
 
                 b.ToTable("Categories");
             });
@@ -40,14 +45,25 @@ public partial class StoreDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("ProductId")
                     .HasColumnType("INTEGER");
 
+                b.Property<string>("ProductName")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
                 b.Property<int>("Quantity")
                     .HasColumnType("INTEGER");
+
+                b.Property<decimal>("UnitPrice")
+                    .HasPrecision(18, 2)
+                    .HasColumnType("TEXT");
 
                 b.HasKey("Id");
 
                 b.HasIndex("ProductId");
 
-                b.ToTable("Orders");
+                b.ToTable("Orders", (string)null, t =>
+                    {
+                        t.HasCheckConstraint("CK_Orders_Quantity_NonNegative", "\"Quantity\" >= 0");
+                    });
             });
 
         modelBuilder.Entity("Product", b =>
@@ -64,6 +80,8 @@ public partial class StoreDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Name")
                     .IsRequired()
+                    .HasMaxLength(200)
+                    .UseCollation("NOCASE")
                     .HasColumnType("TEXT");
 
                 b.Property<decimal>("Price")
@@ -77,7 +95,14 @@ public partial class StoreDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("CategoryId");
 
-                b.ToTable("Products");
+                b.HasIndex("Name")
+                    .HasDatabaseName("IX_Products_Name");
+
+                b.ToTable("Products", (string)null, t =>
+                    {
+                        t.HasCheckConstraint("CK_Products_Price_NonNegative", "\"Price\" >= 0");
+                        t.HasCheckConstraint("CK_Products_Stock_NonNegative", "\"Stock\" >= 0");
+                    });
             });
 
         modelBuilder.Entity("Order", b =>
@@ -85,7 +110,7 @@ public partial class StoreDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Product", "Product")
                     .WithMany()
                     .HasForeignKey("ProductId")
-                    .OnDelete(DeleteBehavior.Cascade)
+                    .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
 
                 b.Navigation("Product");

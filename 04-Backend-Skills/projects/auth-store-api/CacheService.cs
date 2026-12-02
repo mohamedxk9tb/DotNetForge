@@ -3,6 +3,10 @@
 // Uses IDistributedCache. Locally this is in-memory cache (see Program.cs).
 // In production, switch to Redis. This code does not change.
 // Product is defined in Program.cs. Do not define it again here.
+// Rule: cache invalidation on write. I clear the cache on every
+// product create, update, and delete. (The old name for this,
+// "write-through invalidation", was wrong: write-through means
+// writing to the cache and the store together. This is not that.)
 
 using System.Text.Json;
 using Microsoft.Extensions.Caching.Distributed;
@@ -10,33 +14,123 @@ using Microsoft.Extensions.Caching.Distributed;
 public sealed class CacheService
 {
     private readonly IDistributedCache _cache;
+    private readonly ILogger<CacheService> _logger;
     private const string ProductsKey = "products:all";
 
-    public CacheService(IDistributedCache cache)
+    // One short lock against a cache stampede: when the cache is
+    // empty, only one request rebuilds it. The rest wait briefly,
+    // then read the fresh cache instead of all hitting the source.
+    private readonly SemaphoreSlim _rebuildLock = new(1, 1);
+
+    // Cache version: every write bumps it, so old page keys are
+    // never served after an update. Old entries expire in 60s anyway.
+    private int _version;
+
+    public CacheService(IDistributedCache cache, ILogger<CacheService> logger)
     {
         _cache = cache;
+        _logger = logger;
     }
 
     public async Task<List<Product>?> GetProductsAsync()
     {
-        var json = await _cache.GetStringAsync(ProductsKey);
-        if (json is null) return null;
-        return JsonSerializer.Deserialize<List<Product>>(json);
+        try
+        {
+            var json = await _cache.GetStringAsync(ProductsKey);
+            if (json is null) return null;
+            return JsonSerializer.Deserialize<List<Product>>(json);
+        }
+        catch (Exception ex)
+        {
+            // The cache is down: I log it and fall back to the source.
+            // A cache failure must never take the API down.
+            _logger.LogWarning(ex, "Cache read failed. Falling back to the source.");
+            return null;
+        }
     }
 
     public async Task SetProductsAsync(List<Product> products)
     {
-        var json = JsonSerializer.Serialize(products);
-        var options = new DistributedCacheEntryOptions
+        try
         {
-            AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(60)
-        };
-        await _cache.SetStringAsync(ProductsKey, json, options);
+            var json = JsonSerializer.Serialize(products);
+            var options = new DistributedCacheEntryOptions
+            {
+                AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(60)
+            };
+            await _cache.SetStringAsync(ProductsKey, json, options);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Cache write failed. The API still works without it.");
+        }
+    }
+
+    // Paged, DTO-shaped cache read: only one page of products is
+    // cached and returned, never the whole table.
+    public async Task<(List<Product> Items, bool FromCache)> GetPagedProductsAsync(
+        int page, int pageSize, Func<Task<List<Product>>> loadFromSource)
+    {
+        var key = $"products:v{_version}:page:{page}:{pageSize}";
+
+        try
+        {
+            var cached = await _cache.GetStringAsync(key);
+            if (cached is not null)
+            {
+                return (JsonSerializer.Deserialize<List<Product>>(cached)!, true);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Cache read failed. Falling back to the source.");
+            return (await loadFromSource(), false);
+        }
+
+        // Short lock: only the first request rebuilds the page.
+        var lockTaken = await _rebuildLock.WaitAsync(TimeSpan.FromSeconds(2));
+        try
+        {
+            if (lockTaken)
+            {
+                // Another request may have filled the cache while I waited.
+                var again = await _cache.GetStringAsync(key);
+                if (again is not null)
+                {
+                    return (JsonSerializer.Deserialize<List<Product>>(again)!, true);
+                }
+            }
+
+            var items = await loadFromSource();
+
+            if (lockTaken)
+            {
+                try
+                {
+                    var json = JsonSerializer.Serialize(items);
+                    await _cache.SetStringAsync(key, json, new DistributedCacheEntryOptions
+                    {
+                        AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(60)
+                    });
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Cache write failed. The API still works without it.");
+                }
+            }
+
+            return (items, false);
+        }
+        finally
+        {
+            if (lockTaken) _rebuildLock.Release();
+        }
     }
 
     // Call this on every product create, update, and delete.
-    public async Task ClearProductsAsync()
+    public Task ClearProductsAsync()
     {
-        await _cache.RemoveAsync(ProductsKey);
+        Interlocked.Increment(ref _version);
+        return _cache.RemoveAsync(ProductsKey);
     }
 }

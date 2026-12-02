@@ -1,39 +1,25 @@
 # 05 — File Upload
 
-## The real problem
+## TL;DR
 
-A store let sellers upload a product image. One seller uploaded `image.jpg.exe`. The server saved it, and another part served it as a program. Another seller uploaded a 500 MB video and filled the disk. The site went down.
+A file upload is user input, and user input is hostile. I accept only real JPG and PNG images under 2 MB, I check the real bytes, I rename the file, and I serve it through a controlled endpoint.
 
-File upload is one of the most dangerous features in a web app. The file comes from a stranger. Treat it as hostile until you prove it is safe.
-Never trust the file name, extension, or content type from the client. Check the real bytes on the server.
+## The problem I hit
 
-## Options
+My store let sellers upload a product image. One seller uploaded `image.jpg.exe`. The server saved it, and another part served it as a program. Another seller uploaded a 500 MB video and filled the disk. The site went down. I never trust the file name, the extension, or the content type from the client. I check the real bytes on the server.
 
-**Option A: Save to local disk.** Simple for learning. Save the file in a folder outside `wwwroot`, with a new random name. The limit: one server only, and you must manage disk space and backups.
-
-**Option B: Save to cloud storage, such as S3 or Azure Blob.** The standard choice in production. It scales, it backs up, and it serves files fast. The cost: setup, and a cloud account. The code still needs the same checks.
-
-**Option C: Save the file bytes in the database.** Easy to back up with the data, but it makes the database big and slow. Good only for very small files. Bad for images and videos.
-
-## Trade-offs
-
-Local disk is fast to build, but it does not scale. Cloud storage scales, but it needs config and cost control. Database storage is simple to query, but it hurts performance.
-
-For this level, use local disk with safe rules. Learn the checks first. The checks are the same in every option. The storage place can change later.
-
-## My decision and why
-
-Accept only images: JPEG and PNG. Max size: 2 MB. Check the real file signature, called magic bytes, not only the extension. Rename every file with a new GUID. Store it outside `wwwroot`. Serve it through a controlled endpoint, not as a direct static file.
-
-Why rename? A user file name can contain `../` and escape your folder. A GUID name has no user input in it.
-
-Why outside `wwwroot`? Files there are served directly by the web server. A bad file there can run as code.
-
-## Code
+## How it works
 
 ```csharp
+// The request-size limit rejects an oversized upload before my code
+// runs. The Length check inside the handler runs only after Kestrel
+// has already buffered the file, so it is a second check, not the
+// first line of defence.
 app.MapPost("/products/{id:int}/image", async (int id, IFormFile file) =>
 {
+    // I check the product exists before I accept any file.
+    if (!products.ContainsKey(id)) return Results.NotFound("Product does not exist.");
+
     if (file is null || file.Length == 0)
         return Results.BadRequest("No file was uploaded.");
 
@@ -46,7 +32,7 @@ app.MapPost("/products/{id:int}/image", async (int id, IFormFile file) =>
     if (!allowed.Contains(extension))
         return Results.BadRequest("Only .jpg and .png files are allowed.");
 
-    // Check the real bytes, not only the name.
+    // I check the real bytes, not only the name.
     await using var stream = file.OpenReadStream();
     var header = new byte[8];
     var read = await stream.ReadAsync(header);
@@ -64,7 +50,9 @@ app.MapPost("/products/{id:int}/image", async (int id, IFormFile file) =>
     await stream.CopyToAsync(target);
 
     return Results.Ok(new { FileName = safeName });
-}).RequireAuthorization("AdminOnly").DisableAntiforgery();
+})
+.RequireAuthorization("AdminOnly")
+.WithMetadata(new RequestSizeLimitAttribute(2 * 1024 * 1024));
 
 static bool IsImageHeader(byte[] header)
 {
@@ -76,57 +64,63 @@ static bool IsImageHeader(byte[] header)
 }
 ```
 
-## Line-by-line walkthrough
+```csharp
+// Download: I serve the file through a controlled endpoint, with the
+// right content type. I never serve the uploads folder directly.
+app.MapGet("/products/{id:int}/image", (int id) =>
+{
+    if (!productImages.TryGetValue(id, out var fileName)) return Results.NotFound();
+    var path = Path.Combine(Directory.GetCurrentDirectory(), "uploads", fileName);
+    if (!File.Exists(path)) return Results.NotFound();
+    var contentType = Path.GetExtension(fileName).ToLowerInvariant() switch
+    {
+        ".png" => "image/png",
+        _ => "image/jpeg",
+    };
+    return Results.File(path, contentType);
+}).RequireAuthorization();
+```
 
-`IFormFile file` is the uploaded file. Do not trust its name.
+I rename every file with a new GUID because a user file name can contain `../` and escape my folder. A GUID name has no user input in it. I store the file outside `wwwroot`, because files there are served directly by the web server, and a bad file there can run as code.
 
-The size check comes first. It stops a huge file before you read it.
+💡 **Why this matters:** the extension check is an allow list, not a block list. A file named `photo.png` with EXE bytes fails the magic-bytes check. The name never decides — the bytes decide.
 
-The allowed list is small and explicit. An allow list is safer than a block list.
+### About `DisableAntiforgery()`
 
-`IsImageHeader` reads the first bytes. JPEG and PNG have fixed magic bytes. A file named `photo.png` with EXE bytes will fail this check.
+I do not call it here. My project has no antiforgery middleware, so that call would change nothing — it is a no-op without the middleware. If I add `AddAntiforgery` later, my curl tests must send the token instead, and only then does the call matter.
 
-`Guid.NewGuid()` makes a safe name. The user name is never used in the path. `stream.Position = 0` rewinds the stream after the header check, so the full file is copied.
+## What can go wrong
 
-`DisableAntiforgery()` is needed here for testing with curl. In a real browser form, keep antiforgery on and send the token.
+- A path traversal attack: a file name such as `../../startup.cs` can overwrite code if I use the user name. My GUID name blocks this attack completely.
+- A disk-full attack: many large uploads fill the disk. I set a size limit and a quota, and I clean old files with a background job.
+- A virus or script in an image: I serve uploads with the correct image content type, never from the client. For real safety, I scan uploads before I serve them.
+- An upload for a product that does not exist: orphan files with no owner. I check the product first.
 
-## What can go wrong in production
+⚠️ **Watch out:** I never accept `.svg` without thought. SVG can contain JavaScript. I treat it as code, not as an image.
 
-A path traversal attack is the top risk. A file name such as `../../startup.cs` can overwrite code if you use the user name. Our GUID name blocks this attack completely.
+## When to use it
 
-A disk-full attack is the second risk. Many large uploads fill the disk. Set a size limit and a quota, and clean old files with a background job.
+| Situation | My choice |
+|---|---|
+| Learning, one server | Local disk, outside `wwwroot`, GUID names |
+| Production | Cloud storage (S3, Azure Blob) — the same checks apply |
+| Very small files only | Database storage — bad for images and videos |
 
-A virus or script in an image is the third risk. Serve uploads with the correct image content type, never from the client. For real safety, scan uploads before you serve them.
+## Try it
 
-## How to debug it
+1. I upload a real small image. It must pass and return a GUID file name.
+2. I upload a text file renamed to `.png`. It must fail the magic-bytes check.
+3. I upload a 3 MB file. It must fail on size. I upload with no file. It must fail with a clear message.
+4. I download the image with `GET /products/{id}/image` and check the content type.
 
-Test with a real small image, and with a text file renamed to `.png`. The second test must fail.
+📌 **Remember:** a file upload is user input, and user input is hostile. I check size, I check real bytes, I rename it, I store it safe, and I serve it safe.
 
-Test with a 3 MB file. It must fail with "too large". Test with no file. It must fail with a clear message.
+## Exit checklist
 
-Check the `uploads` folder after a good upload. Is the name a GUID? Is the size correct? If the file is 0 bytes, the stream position was wrong.
-
-ASP.NET Core has a default request size limit. For 2 MB, the default is fine.
-
-## How I review this in a PR
-
-I would ask: what is the max size? What types are allowed? Do you check magic bytes or only the extension? Do you use the user file name in the path? Where is the file stored? Who can download it? Is there a virus scan? Is there a quota?
-
-I would check that the upload endpoint requires Admin, or at least login. A public upload with no auth is an open door.
-
-I would reject a PR that saves `file.FileName` directly, stores files in `wwwroot`, or has no size limit.
-
-## Common mistakes
-
-- Trusting the file extension or the content type from the client.
-- Using `file.FileName` in the save path. This allows path traversal.
-- No size limit. One user can fill the disk.
-- Saving uploads inside `wwwroot` where they can run as code.
-- Storing the full file in the database for every image.
-- No cleanup job. Old files pile up forever.
-- Accepting `.svg` without thought. SVG can contain JavaScript. Treat it as code.
-
-Rule to remember: a file upload is user input, and user input is hostile. Check size, check real bytes, rename it, store it safe, and serve it safe.
+- [ ] My endpoint checks the product exists, the size, the extension, and the magic bytes.
+- [ ] The saved name is a GUID, and the file lives outside `wwwroot`.
+- [ ] I have a size limit at the request level and a download endpoint with the right content type.
+- [ ] My upload endpoint requires Admin, and I have a cleanup plan.
 
 ---
 

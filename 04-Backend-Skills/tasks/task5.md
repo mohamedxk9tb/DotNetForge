@@ -11,8 +11,8 @@ Add a safe image upload endpoint. Only Admin can upload. Only JPG and PNG files 
 ## Steps
 
 1. Start from your store API with Admin auth from Task 2.
-2. Add `POST /products/{id}/image` with an `IFormFile` parameter. Protect it with `AdminOnly`.
-3. Check, in this order: file is not null and not empty, size is 2 MB or less, extension is `.jpg`, `.jpeg`, or `.png`.
+2. Add `POST /products/{id}/image` with an `IFormFile` parameter. Protect it with `AdminOnly`. Check the product exists first — an upload for a missing product returns `404` and no file is saved.
+3. Check, in this order: file is not null and not empty, size is 2 MB or less, extension is `.jpg`, `.jpeg`, or `.png`. Also add the request-size limit (`[RequestSizeLimit(2 * 1024 * 1024)]` on a controller action, `WithMetadata(new RequestSizeLimitAttribute(...))` on a Minimal API endpoint): it rejects an oversized upload before your code runs, while the `Length` check runs only after Kestrel has buffered the file.
 4. Check the magic bytes: JPEG starts with `FF D8 FF`, PNG starts with `89 50 4E 47`. Reject anything else.
 5. Save the file with a new GUID name plus the checked extension, in an `uploads` folder outside `wwwroot`.
 6. Return `200` with the new file name. Do not return the user-supplied file name.
@@ -21,6 +21,7 @@ Add a safe image upload endpoint. Only Admin can upload. Only JPG and PNG files 
 
 ## Acceptance Criteria
 
+- [ ] An upload for a missing product returns `404` and saves no file.
 - [ ] Real JPG/PNG under 2 MB uploads and returns a GUID file name.
 - [ ] A text file renamed to `.png` is rejected.
 - [ ] A file over 2 MB is rejected.

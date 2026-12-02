@@ -8,7 +8,7 @@ Set up EF Core with SQLite in a small console project, and make two schema chang
 
 ## Steps
 
-1. Create a new console project with .NET 10. Add the packages `Microsoft.EntityFrameworkCore` and `Microsoft.EntityFrameworkCore.Sqlite`. Install the `dotnet-ef` tool.
+1. Create a new console project with .NET 10. Add the packages `Microsoft.EntityFrameworkCore`, `Microsoft.EntityFrameworkCore.Sqlite`, and `Microsoft.EntityFrameworkCore.Design` (the Design package is what makes `dotnet ef` work; add `PrivateAssets="All"` to it). Install the `dotnet-ef` tool.
 2. Create a `StoreDbContext` with `DbSet<Product>` and `DbSet<Category>`. Create the `Product` and `Category` classes with `Id` and `Name`, and give `Product` a `Price`.
 3. Run `dotnet ef migrations add InitialCreate`, then read the generated migration file from top to bottom. Write one sentence saying what its `Up` method does.
 4. Run `dotnet ef database update`. Check that `store.db` exists and that the `__EFMigrationsHistory` table has one row.

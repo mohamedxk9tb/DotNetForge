@@ -12,6 +12,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AuthStoreApi", "04-Backend-
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EcommerceApi", "05-Architecture-Production\projects\ecommerce-api\EcommerceApi.csproj", "{C5CF3DD3-45BD-4DBC-89FE-4A4B62DDC008}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DotNetForge.Tests", "tests\DotNetForge.Tests\DotNetForge.Tests.csproj", "{4F3A876F-F123-4F39-BF7B-0E66A894BA58}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -38,5 +40,9 @@ Global
 		{C5CF3DD3-45BD-4DBC-89FE-4A4B62DDC008}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{C5CF3DD3-45BD-4DBC-89FE-4A4B62DDC008}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{C5CF3DD3-45BD-4DBC-89FE-4A4B62DDC008}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4F3A876F-F123-4F39-BF7B-0E66A894BA58}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4F3A876F-F123-4F39-BF7B-0E66A894BA58}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4F3A876F-F123-4F39-BF7B-0E66A894BA58}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4F3A876F-F123-4F39-BF7B-0E66A894BA58}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

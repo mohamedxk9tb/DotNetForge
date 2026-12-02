@@ -1,4 +1,6 @@
 // Example 04 - Background Jobs
+// SNIPPET, not a runnable project: copy JobQueue and EmailWorker into
+// a Minimal API project to run them.
 // .NET 10, C# 14, nullable enabled.
 // The API enqueues fast. The worker runs slow work in the background.
 // In-memory queue: jobs are lost if the app restarts. Use Hangfire or a
@@ -10,8 +12,15 @@ public sealed record EmailJob(int OrderId, string Email);
 
 public sealed class JobQueue
 {
+    // Bounded, not unbounded: the queue holds 100 jobs at most.
+    // An unbounded queue grows forever when the worker falls behind,
+    // until the app runs out of memory. When the queue is full, the
+    // writer waits instead of piling up work I cannot finish.
     private readonly Channel<EmailJob> _channel =
-        Channel.CreateUnbounded<EmailJob>();
+        Channel.CreateBounded<EmailJob>(new BoundedChannelOptions(100)
+        {
+            FullMode = BoundedChannelFullMode.Wait
+        });
 
     public async Task EnqueueAsync(EmailJob job)
     {

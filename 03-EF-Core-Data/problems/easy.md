@@ -11,7 +11,7 @@ Solve each problem with SQL or a small EF Core query. Use the hints if you get s
 **Hints:**
 - An `INNER JOIN` drops rows with no match. What join keeps them?
 - Count the product id, not the category id.
-- Group the result by the category name.
+- Group the result by the category id and name together, not by name alone.
 
 ## 2. The Top 5
 

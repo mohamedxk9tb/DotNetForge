@@ -1,4 +1,6 @@
 // Example 01 - JWT Auth
+// SNIPPET, not a runnable project: copy AuthService and JwtSetup into
+// a Minimal API project to run them.
 // .NET 10, C# 14, nullable enabled.
 // Needs package: Microsoft.AspNetCore.Authentication.JwtBearer
 // The secret must come from config (User Secrets or env vars), never from code.
@@ -13,13 +15,23 @@ public sealed class AuthService
 {
     private readonly string _secret;
     private readonly string _issuer;
+    private readonly string _audience;
 
     public AuthService(IConfiguration config)
     {
-        // Fail fast if the secret is missing.
-        _secret = config["Jwt:Key"]
-            ?? throw new InvalidOperationException("Jwt:Key is missing.");
+        // Fail fast with a clear message when the secret is missing
+        // or too short, instead of crashing later with a null error.
+        // I never use config["Jwt:Key"]! without this check.
+        _secret = config["Jwt:Key"]!;
+        if (string.IsNullOrWhiteSpace(_secret) || _secret.Length < 32)
+        {
+            throw new InvalidOperationException(
+                "Jwt:Key is missing or too short (at least 32 characters).");
+        }
         _issuer = config["Jwt:Issuer"] ?? "DotNetForge";
+        // Issuer and audience are two different values: the issuer is
+        // who made the token, the audience is who it is for.
+        _audience = config["Jwt:Audience"] ?? "DotNetForge-Api";
     }
 
     public string CreateToken(string userId, string userName, string role)
@@ -36,7 +48,7 @@ public sealed class AuthService
 
         var token = new JwtSecurityToken(
             issuer: _issuer,
-            audience: _issuer,
+            audience: _audience,
             claims: claims,
             expires: DateTime.UtcNow.AddMinutes(15),
             signingCredentials: credentials);
@@ -50,6 +62,16 @@ public static class JwtSetup
     // Call this from Program.cs: JwtSetup.AddJwt(builder);
     public static void AddJwt(WebApplicationBuilder builder)
     {
+        // The same fail-fast check as in AuthService: a missing or
+        // short secret throws here, with a clear message, before any
+        // token is created or checked.
+        var jwtKey = builder.Configuration["Jwt:Key"];
+        if (string.IsNullOrWhiteSpace(jwtKey) || jwtKey.Length < 32)
+        {
+            throw new InvalidOperationException(
+                "Jwt:Key is missing or too short (at least 32 characters).");
+        }
+
         builder.Services.AddSingleton<AuthService>();
         builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(options =>
@@ -60,10 +82,10 @@ public static class JwtSetup
                     ValidateAudience = true,
                     ValidateLifetime = true,
                     ValidateIssuerSigningKey = true,
-                    ValidIssuer = builder.Configuration["Jwt:Issuer"],
-                    ValidAudience = builder.Configuration["Jwt:Issuer"],
+                    ValidIssuer = builder.Configuration["Jwt:Issuer"] ?? "DotNetForge",
+                    ValidAudience = builder.Configuration["Jwt:Audience"] ?? "DotNetForge-Api",
                     IssuerSigningKey = new SymmetricSecurityKey(
-                        Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!)),
+                        Encoding.UTF8.GetBytes(jwtKey)),
                     ClockSkew = TimeSpan.Zero
                 };
             });

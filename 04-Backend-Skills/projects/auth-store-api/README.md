@@ -1,15 +1,17 @@
 # auth-store-api
 
-A small store API that puts Level 4 together: JWT login, role checks, and a cached product list with invalidation on update.
+A small store API that puts Level 4 together: JWT login (rate-limited), role checks, a cached product list with invalidation on update, and a safe product image upload with a download endpoint.
 
 ## What It Does
 
-- `POST /login` — log in, get a JWT token (15 minutes).
-- `GET /me` — show who you are, from the token. Login required.
-- `GET /products` — cached product list. First request reads the list, second reads the cache.
+- `POST /login` — log in, get a JWT token (15 minutes). Rate-limited: 5 tries per minute per IP, `429` with a `Retry-After` header over the limit.
+- `GET /me` — show who I am, from the token. Login required.
+- `GET /products` — cached product list, one page at a time, with an `X-Cache: HIT` / `MISS` header. First request reads the list, second reads the cache.
 - `POST /products` — Admin only. Clears the cache.
-- `PUT /products/{id}` — Admin only. Clears the cache.
+- `PUT /products/{id}` — Admin only. Clears the cache. The id in the URL wins: a different id in the body is rejected with `400`.
 - `DELETE /products/{id}` — Admin only. Clears the cache.
+- `POST /products/{id}/image` — Admin only. Safe image upload: JPG/PNG only, max 2 MB, magic bytes checked, GUID name, stored outside `wwwroot`. The product must exist first.
+- `GET /products/{id}/image` — download the product image with the right content type. Login required.
 - `GET /orders/{id}` — owner or Admin only.
 
 Demo users (learning only). I set them with User Secrets — no password lives in this repo:
@@ -47,16 +49,20 @@ dotnet run
 
 User Secrets override `appsettings.json`. The demo passwords are hashed in memory at startup with `PasswordHasher` and checked with `VerifyHashedPassword` — I never compare a password with `==`, and no plain-text password lives in code or config. I use `admin123` and `sara123` here because they are the demo passwords the `.http` file in `tools/api-testing/auth-api.http` sends. They are learning-only demo values — never use them in a real app.
 
-For Redis in production, replace `AddDistributedMemoryCache()` in `Program.cs` with `AddStackExchangeRedisCache()` and set `Redis:Connection` in config. No other code changes.
+For Redis in production, first add the package, then replace `AddDistributedMemoryCache()` in `Program.cs` with `AddStackExchangeRedisCache()` and set `Redis:Connection` in config. No other code changes.
+
+```bash
+dotnet add package Microsoft.Extensions.Caching.StackExchangeRedis
+```
 
 ## How to Test with curl
 
-Login as admin and save the token. Use the demo password you set with User Secrets:
+Login as admin and save the token. I use the demo password I set with User Secrets:
 
 ```bash
 curl -X POST http://localhost:5000/login \
   -H "Content-Type: application/json" \
-  -d '{"userName":"admin","password":"<the password you set>"}'
+  -d '{"userName":"admin","password":"<the password I set>"}'
 ```
 
 Copy the `token` value from the response, then use it:
@@ -69,6 +75,16 @@ curl http://localhost:5000/me \
 # Product list: first call is a miss, second is a hit
 curl http://localhost:5000/products
 curl http://localhost:5000/products
+curl -i http://localhost:5000/products | grep -i x-cache
+
+# Upload a product image as Admin (real JPG/PNG, under 2 MB)
+curl -X POST http://localhost:5000/products/1/image \
+  -H "Authorization: Bearer <TOKEN>" \
+  -F "file=@photo.jpg"
+
+# Download it back
+curl http://localhost:5000/products/1/image \
+  -H "Authorization: Bearer <TOKEN>" -o photo-back.jpg
 
 # Create a product as Admin (201)
 curl -X POST http://localhost:5000/products \
@@ -83,7 +99,7 @@ curl -X POST http://localhost:5000/products \
 
 ## How to Test with a .http File
 
-Create a file named `test.http` next to the project. Use the demo password you set with User Secrets in the login request:
+Create a file named `test.http` next to the project. I use the demo password I set with User Secrets in the login request:
 
 ```http
 @base = http://localhost:5000
@@ -92,7 +108,7 @@ Create a file named `test.http` next to the project. Use the demo password you s
 POST {{base}}/login
 Content-Type: application/json
 
-{"userName":"admin","password":"<the password you set>"}
+{"userName":"admin","password":"<the password I set>"}
 
 ###
 GET {{base}}/me
@@ -114,16 +130,18 @@ In Visual Studio Code, the REST Client extension can run this file. In Visual St
 ## Security Warnings
 
 - **Demo only.** Demo users come from User Secrets, and their passwords are hashed in memory at startup. A real app must store users in a database with a strong hash, never a plain password.
-- **Never commit a real secret.** The JWT secret must come from User Secrets in development and from env vars in production. `appsettings.json` ships no secret at all. The app throws at startup if `Jwt:Key` is missing or shorter than 32 characters.
-- **Short token life.** Tokens live for 15 minutes. There are no refresh tokens here. A real app needs refresh tokens and a revoke plan.
+- **Never commit a real secret.** The JWT secret must come from User Secrets in development and from env vars in production. `appsettings.json` ships no secret at all. The app throws `InvalidOperationException` at startup if `Jwt:Key` is missing or shorter than 32 characters.
+- **Short token life.** Tokens live for 15 minutes. There are no refresh tokens here. A real app needs refresh tokens with rotation and a revoke plan — see note 01. I never store a token in `localStorage`.
 - **Never log a token.** Do not log the full token, and do not put a token in a URL.
 - **Cache is not a database.** The product list in memory is demo data. The cache is only a fast copy. The real data source must be a database in production.
-- **No rate limiting in this project.** Add the limiter from note 06 before you expose login to the internet.
+- **Login is rate-limited (5 tries per minute per IP).** Background jobs are not in this project yet: the pattern lives in note 04 and task 4, and it is the next step before this API handles order emails.
 
-## 3 Decisions I Made
+## 4 Decisions I Made
 
 1. **JWT with a 15-minute life, secret from config only.** A stateless token works across many servers, and a short life limits the damage if a token leaks. The secret is never in code, so it can change per environment without a code change. Demo passwords are hashed in memory at startup with `PasswordHasher` and checked with `VerifyHashedPassword`, never compared as plain text.
 
 2. **Role check on the server, plus ownership check for orders.** `RequireAuthorization("AdminOnly")` runs before the handler, so a forgotten check inside the handler cannot open an admin endpoint. For orders, the role alone is not enough: a User can read only their own order, checked against the user id from the signed token, never from client input.
 
-3. **Cache with `IDistributedCache` and invalidation on every write.** The code uses an interface, so local work uses in-memory cache and production uses Redis with no code change. Every write clears the `products:all` key, so a price change shows at once. A 60-second expiry is a safety net: even if a clear is missed, stale data lasts at most one minute.
+3. **Cache with `IDistributedCache` and invalidation on every write.** The code uses an interface, so local work uses in-memory cache and production uses Redis with no code change. Every write clears the `products:all` key, so a price change shows at once. A 60-second expiry is a safety net: even if a clear is missed, stale data lasts at most one minute. The list endpoint caches one page of DTOs at a time, answers `X-Cache: HIT` / `MISS` so I can see the cache working, and falls back to the source when the cache is down. A short lock stops a stampede: only one request rebuilds a page.
+
+4. **Thread-safe demo store, and uploads that check first.** Products and orders live in a `ConcurrentDictionary`, not a shared `List`, because many requests read and write them at the same time. A `PUT` with a different id in the body than in the URL is rejected instead of silently saving the wrong product. An image upload checks that the product exists before it accepts any file, and the file is served back only through a controlled download endpoint with the right content type.

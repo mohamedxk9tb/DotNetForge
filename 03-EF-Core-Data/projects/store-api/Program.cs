@@ -30,14 +30,17 @@ app.MapGet("/products", async (StoreDbContext db, string? search, int? categoryI
     page = Math.Max(page, 1);
     pageSize = Math.Clamp(pageSize, 1, 50);
 
-    var query = db.Products.AsNoTracking().AsQueryable();
+    var query = db.Products.AsNoTracking();
 
     if (!string.IsNullOrWhiteSpace(search))
     {
-        // Lowercase both sides: Contains is case-sensitive on SQLite,
-        // so searching "phone" would miss "Phone Stand" without this.
-        var term = search.Trim().ToLowerInvariant();
-        query = query.Where(p => p.Name.ToLower().Contains(term));
+        // EF.Functions.Like becomes SQL LIKE. On SQLite, LIKE is
+        // case-insensitive for plain letters, and the NOCASE index on
+        // Product.Name makes the search use that index. I never call
+        // ToLower() on the column: it would stop the index from
+        // being used and force a full table scan.
+        var term = $"%{search.Trim()}%";
+        query = query.Where(p => EF.Functions.Like(p.Name, term));
     }
 
     if (categoryId is not null)
@@ -59,8 +62,9 @@ app.MapGet("/products", async (StoreDbContext db, string? search, int? categoryI
 
 app.MapGet("/products/{id:int}", async (StoreDbContext db, int id) =>
 {
+    // No AsNoTracking() here: Select into a DTO is never tracked,
+    // so the call would change nothing.
     var product = await db.Products
-        .AsNoTracking()
         .Where(p => p.Id == id)
         .Select(p => new ProductDto(p.Id, p.Name, p.Price, p.Stock, p.Category!.Name))
         .FirstOrDefaultAsync();
@@ -75,8 +79,11 @@ app.MapPost("/products", async (StoreDbContext db, CreateProductRequest request)
         return Results.BadRequest("Name is required. Price and stock must be zero or more.");
     }
 
-    var categoryExists = await db.Categories.AnyAsync(c => c.Id == request.CategoryId);
-    if (!categoryExists)
+    var category = await db.Categories
+        .Where(c => c.Id == request.CategoryId)
+        .Select(c => c.Name)
+        .FirstOrDefaultAsync();
+    if (category is null)
     {
         return Results.BadRequest("Category does not exist.");
     }
@@ -92,12 +99,16 @@ app.MapPost("/products", async (StoreDbContext db, CreateProductRequest request)
     db.Products.Add(product);
     await db.SaveChangesAsync();
 
-    return Results.Created($"/products/{product.Id}", new ProductDto(product.Id, product.Name, product.Price, product.Stock, string.Empty));
+    // The category exists, so I return its real name, not an empty string.
+    return Results.Created($"/products/{product.Id}", new ProductDto(product.Id, product.Name, product.Price, product.Stock, category));
 });
 
 // POST /products/1/purchase  { "quantity": 2 }
-// The order and the stock change save in one SaveChangesAsync call,
-// so they succeed together or fail together. There is no half order.
+// The stock change is a conditional update: it only succeeds when
+// Stock >= quantity, and I check how many rows changed. Two buyers
+// of the last item cannot both pass: the second update changes
+// zero rows and gets "Not enough stock." instead of selling stock
+// that does not exist.
 app.MapPost("/products/{id:int}/purchase", async (StoreDbContext db, int id, PurchaseRequest request) =>
 {
     if (request.Quantity <= 0)
@@ -105,22 +116,37 @@ app.MapPost("/products/{id:int}/purchase", async (StoreDbContext db, int id, Pur
         return Results.BadRequest("Quantity must be at least 1.");
     }
 
+    await using var transaction = await db.Database.BeginTransactionAsync();
+
+    var affected = await db.Products
+        .Where(p => p.Id == id && p.Stock >= request.Quantity)
+        .ExecuteUpdateAsync(p => p.SetProperty(x => x.Stock, x => x.Stock - request.Quantity));
+
+    if (affected == 0)
+    {
+        await transaction.RollbackAsync();
+        var exists = await db.Products.AnyAsync(p => p.Id == id);
+        return exists ? Results.BadRequest("Not enough stock.") : Results.NotFound();
+    }
+
     var product = await db.Products.FindAsync(id);
-    if (product is null)
+    var order = new Order
     {
-        return Results.NotFound();
-    }
-
-    if (product.Stock < request.Quantity)
-    {
-        return Results.BadRequest("Not enough stock.");
-    }
-
-    product.Stock -= request.Quantity;
-    db.Orders.Add(new Order { ProductId = id, Quantity = request.Quantity });
+        ProductId = id,
+        Quantity = request.Quantity,
+        // Price and name snapshot: the order keeps what the customer
+        // paid and saw, even if the product price changes later.
+        UnitPrice = product!.Price,
+        ProductName = product.Name,
+    };
+    db.Orders.Add(order);
     await db.SaveChangesAsync();
+    await transaction.CommitAsync();
 
-    return Results.Ok(new { product.Id, product.Name, remainingStock = product.Stock });
+    var total = Pricing.ApplyDiscount(Pricing.LineTotal(order.UnitPrice, order.Quantity));
+    // FindAsync reads the stock after the conditional update, so
+    // product.Stock is already the remaining stock.
+    return Results.Ok(new { product.Id, product.Name, remainingStock = product.Stock, total });
 });
 
 app.Run();
@@ -129,3 +155,7 @@ public record ProductDto(int Id, string Name, decimal Price, int Stock, string C
 public record PagedResult<T>(List<T> Items, int TotalCount, int Page, int PageSize);
 public record CreateProductRequest(string Name, decimal Price, int Stock, int CategoryId);
 public record PurchaseRequest(int Quantity);
+
+// Lets WebApplicationFactory find Program in tests.
+// See tests/DotNetForge.Tests.
+public partial class Program { }

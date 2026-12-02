@@ -1,26 +1,14 @@
 # 03 — Relationships
 
-## The real problem
+## TL;DR
 
-A store has products and categories. A product belongs to one category. A category has many products. That sounds simple, until the API returns a product and the category is `null`, or the JSON response loops forever because a category holds products and each product holds its category again. Or a developer deletes a category and all its products vanish with no warning. Relationships are where EF Core stops being a simple table mapper and starts being a model of your real business. Get the relationship wrong, and your data is wrong in ways that look fine until production.
+I model the real business: one category has many products. I keep the foreign key and the navigation property, I block deletes that would wipe data, and I never return entities from an API.
 
-## Options
+## The problem I hit
 
-**Option A: Store only the foreign key, no navigation property.** The `Product` has a `CategoryId` integer and nothing else. This is simple and safe. To show a category name, you join by hand. But every query needs a manual join, and the code gets noisy fast.
+I deleted a category and all its products vanished with no warning. Then my API returned a product and the category was `null`. Then my JSON looped forever, because a category held products and each product held its category again. Three bugs, one cause: I had not said what the relationship really was.
 
-**Option B: Use navigation properties and let EF Core manage the relationship.** `Product` has a `Category` object, and `Category` has a `Products` list. EF Core handles the join and the foreign key. This is the normal path, but you must control loading, or you get extra queries.
-
-**Option C: Model everything as many-to-many with a join table you own.** This is the right choice only when a product really belongs to many categories and a category really has many products. If the business is one-to-many, a many-to-many model adds a table and confusion for nothing.
-
-## Trade-offs
-
-Option A never surprises you, but it makes simple reads painful. You write joins for things EF Core would do in one line. Option B is the most productive, but it has two costs: you must learn eager loading, and you must stop JSON loops, usually by returning a DTO instead of the entity. Option C is the most flexible, but flexibility you do not need is just complexity. A join table with no business meaning is a bug waiting to happen. Pick the model that matches the real business, not the model that looks clever.
-
-## My decision and why
-
-Choose Option B for the normal case: navigation properties, one-to-many, with the foreign key shown on the entity too. Keep the `CategoryId` so you can set a relationship without loading the whole category. Keep the `Category` navigation so you can load it when you need it. And never return entities from an API. Return a DTO with only the fields the client needs.
-
-## Code
+## How it works
 
 ```csharp
 public class Category
@@ -45,8 +33,8 @@ public class Product
 ```
 
 ```csharp
-// In OnModelCreating, make the rule clear: deleting a category is blocked
-// while it still has products.
+// In OnModelCreating, I make the rule clear: deleting a category is
+// blocked while it still has products.
 modelBuilder.Entity<Product>()
     .HasOne(p => p.Category)
     .WithMany(c => c.Products)
@@ -61,31 +49,76 @@ var products = await db.Products
     .ToListAsync();
 ```
 
-## Line-by-line walkthrough
+`CategoryId` is an `int`, not nullable, so every product must have a category. I keep it so I can set a relationship without loading the whole category. `Category` stays `null` until I load it with `Include` or `Select`. And I return a DTO from my API, never the entity — that stops JSON loops and leaked fields in one move.
 
-`Category.Products` is a list of products. `Product.CategoryId` is the foreign key column in the database. It is an `int`, not nullable, so every product must have a category. `Product.Category` is the navigation property. It is nullable (`Category?`) because EF Core fills it only when you load it. If you do not load it, it stays `null`, and that is normal. In `OnModelCreating`, `HasOne` and `WithMany` describe the one-to-many shape. `HasForeignKey` names the key column. `OnDelete(Restrict)` says the database will refuse to delete a category that still has products. The `Include` call tells EF Core to join the category table in the same query, so `p.Category.Name` works without a second trip to the database.
+💡 **Why this matters:** the delete rule is a data safety rule. `Restrict` turns a silent wipe of 40 products into a loud error I can handle.
 
-## What can go wrong in production
+### Delete behavior: the default is Cascade, not nothing
 
-`DeleteBehavior.Cascade` is the default in some setups, and it can delete a whole category of products with one delete call. That is a data loss bug, not a feature. A missing `Include` means the navigation is `null`, and code that reads `p.Category.Name` throws a `NullReferenceException` on the live site. Returning entities from an API can loop forever, or leak fields you did not mean to share. A many-to-many that should be one-to-many lets a product appear in two categories, and reports double-count it. An optional foreign key (`int?`) lets products exist with no category, and the store page shows blank categories.
+A required foreign key (`int`, not `int?`) defaults to `Cascade`: deleting the parent deletes the children. An optional foreign key defaults to `ClientSetNull`. I never rely on the default — I write `OnDelete` in `OnModelCreating` so the choice is visible in review. In the store-api I use `Restrict` for both `Category → Product` and `Order → Product`: an order is history, and I never delete history as a side effect.
 
-## How to debug it
+### Many-to-many: when a product really has many tags
 
-When a navigation is `null`, first ask: did I `Include` it? If not, add `Include` or use a `Select` that reads the field. When a delete removes too much, open `OnModelCreating` and read the `OnDelete` rule. When JSON loops, stop returning the entity and return a DTO. When a query is slow, log the SQL and count the queries. One `Include` is one join. Ten separate loads mean the loading code is wrong. To check what EF Core thinks the relationship is, run `dotnet ef migrations add Test` and read the migration: the foreign key and the delete rule are written there in plain code.
+One-to-many is the default. I use many-to-many only when the business is really many-to-many, for example products and tags:
 
-## How I review this in a PR
+```csharp
+public class Tag
+{
+    public int Id { get; set; }
+    public required string Name { get; set; }
+    public List<Product> Products { get; set; } = [];
+}
 
-I check four things. Does the relationship match the business rule, in words, not just in code? Is the delete behavior chosen on purpose, and is it `Restrict` or `SetNull` unless cascade is truly wanted? Does the API return a DTO, not the entity? Does the query load the navigation it uses, with `Include` or `Select`, and nothing it does not use? If a new collection navigation appears on a hot endpoint, I ask for the query count, because a new list on an entity is often a new N+1 problem.
+// In OnModelCreating: no join entity class needed for a plain link.
+modelBuilder.Entity<Product>()
+    .HasMany(p => p.Tags)
+    .WithMany(t => t.Products);
 
-## Common mistakes
+// With a join entity, when the link itself carries data (for example,
+// when the tag was added):
+public class ProductTag
+{
+    public int ProductId { get; set; }
+    public int TagId { get; set; }
+    public DateTime AddedAt { get; set; }
+}
+```
 
-- Returning entities from API endpoints and getting JSON loops or leaked fields.
-- Reading a navigation property without `Include` and getting `null`.
-- Leaving cascade delete on, then deleting a parent by accident.
-- Adding a many-to-many when the business is one-to-many.
-- Making the foreign key nullable when every product must have a category.
-- Setting the navigation object instead of the foreign key id, which loads a row you do not need.
-- Forgetting to configure the relationship and letting EF Core guess, then being surprised by the guess.
+A many-to-many that should be one-to-many lets a product appear in two categories, and my reports double-count it. I pick the model that matches the business, not the one that looks clever.
+
+## What can go wrong
+
+- `Cascade` left on by default, then one delete wipes a whole category.
+- A missing `Include`: the navigation is `null`, and reading `p.Category.Name` throws a `NullReferenceException`.
+- Returning entities: JSON loops, or fields I did not mean to share.
+- An optional foreign key (`int?`): products with no category, and a blank on the store page.
+- Setting the navigation object instead of the foreign key id, which loads a row I do not need.
+
+⚠️ **Watch out:** to check what EF Core thinks my relationship is, I run `dotnet ef migrations add AddProductCategory` and read the migration — never a throwaway name like `Test`, which leaves a junk migration behind. The foreign key and the delete rule are written there in plain code.
+
+## When to use it
+
+| Situation | My choice |
+|---|---|
+| One parent, many children | One-to-many with `Restrict` delete |
+| A real many-to-many (tags) | `HasMany().WithMany()`, join entity only if the link carries data |
+| A read endpoint | `Select` into a DTO, no `Include` needed |
+| An edit endpoint | `Include`, then save the tracked entity |
+
+## Try it
+
+1. Seed 2 categories and 6 products. Load them with `Include` and print each product with its category name.
+2. Try to delete a category that still has products. I record the exact error.
+3. Write a `ProductDto` with `Select` and no `Include`, and print the result.
+
+📌 **Remember:** the relationship must match the business rule in words, not just in code. If I cannot say the rule in one sentence, my model is wrong.
+
+## Exit checklist
+
+- [ ] My foreign key is required when every child needs a parent.
+- [ ] My delete behavior is written down, not left as a default.
+- [ ] My API returns DTOs, not entities.
+- [ ] I can say when many-to-many is right — and when it is not.
 
 ---
 

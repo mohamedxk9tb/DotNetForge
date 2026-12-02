@@ -38,7 +38,7 @@ Best answer: (b) a lock, or (c) a warm-up job — or both. Shortening the expiry
 
 ## Q9. JWT vs session
 
-Pick JWT. A session in server memory does not work across three servers unless you add shared storage. Each server would have its own sessions, and a user could be logged out when the load balancer sends them to another server. JWT is stateless: any server can check the signature.
+Pick JWT. A session in server memory does not work across three servers unless you add shared storage. Each server would have its own sessions, and a user could be logged out when the load balancer sends them to another server. Sticky sessions are the workaround — the balancer always sends one user to the same server — but they break when that server restarts, and they do not fix revoke. JWT is stateless: any server can check the signature.
 
 Main risk: revoke is hard. A valid token stays valid until it expires, even if the user is removed. Reduce it with a short life (15 minutes), refresh tokens, and a revoke check for sensitive admin actions.
 

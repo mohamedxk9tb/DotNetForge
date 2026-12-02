@@ -1,7 +1,13 @@
 // Example 05 - Safe File Upload
+// SNIPPET, not a runnable project: copy FileUpload into a Minimal API
+// project to run it.
 // .NET 10, C# 14, nullable enabled.
 // Rules: only JPG/PNG, max 2 MB, check magic bytes, rename with a GUID,
 // store outside wwwroot. Never trust the client file name or content type.
+// The product must exist before I accept any file, and the file is
+// served back through a controlled download endpoint, never directly.
+
+using Microsoft.AspNetCore.Mvc;
 
 public static class FileUpload
 {
@@ -19,14 +25,24 @@ public static class FileUpload
         return isJpeg || isPng;
     }
 
-    // Call this from Program.cs: FileUpload.Map(app);
-    public static void Map(WebApplication app)
+    // Call this from Program.cs: FileUpload.Map(app, products, productImages);
+    // products: the product store, used only to check the product exists.
+    // productImages: product id -> saved GUID file name.
+    public static void Map(
+        WebApplication app,
+        System.Collections.Concurrent.ConcurrentDictionary<int, Product> products,
+        System.Collections.Concurrent.ConcurrentDictionary<int, string> productImages)
     {
         app.MapPost("/products/{id:int}/image", async (int id, IFormFile file) =>
         {
+            if (!products.ContainsKey(id)) return Results.NotFound("Product does not exist.");
+
             if (file is null || file.Length == 0)
                 return Results.BadRequest("No file was uploaded.");
 
+            // This Length check runs only after Kestrel has already
+            // buffered the file. The request-size limit below rejects
+            // an oversized upload before my code runs.
             if (file.Length > MaxSizeBytes)
                 return Results.BadRequest("File is too large. Max size is 2 MB.");
 
@@ -50,7 +66,30 @@ public static class FileUpload
             await using var target = File.Create(path);
             await stream.CopyToAsync(target);
 
+            productImages[id] = safeName;
             return Results.Ok(new { ProductId = id, FileName = safeName });
-        }).RequireAuthorization("AdminOnly").DisableAntiforgery();
+        })
+        .RequireAuthorization("AdminOnly")
+        // [RequestSizeLimit] on a controller action; on a Minimal API
+        // endpoint I set the same metadata with WithMetadata.
+        // No DisableAntiforgery() here: without antiforgery middleware
+        // that call changes nothing. If I add AddAntiforgery later,
+        // curl must send the token instead.
+        .WithMetadata(new RequestSizeLimitAttribute(MaxSizeBytes));
+
+        // Download: I serve the file with the right content type.
+        // I never serve the uploads folder directly.
+        app.MapGet("/products/{id:int}/image", (int id) =>
+        {
+            if (!productImages.TryGetValue(id, out var fileName)) return Results.NotFound();
+            var path = Path.Combine(Directory.GetCurrentDirectory(), "uploads", fileName);
+            if (!File.Exists(path)) return Results.NotFound();
+            var contentType = Path.GetExtension(fileName).ToLowerInvariant() switch
+            {
+                ".png" => "image/png",
+                _ => "image/jpeg",
+            };
+            return Results.File(path, contentType);
+        }).RequireAuthorization();
     }
 }

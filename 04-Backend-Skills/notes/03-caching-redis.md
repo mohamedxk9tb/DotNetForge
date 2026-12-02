@@ -1,153 +1,159 @@
 # 03 — Caching with Redis
 
-## The real problem
+## TL;DR
 
-A store home page called the database on every visit. The product list query took 200 milliseconds. With 100 users at the same time, the database was slow for everyone. The site felt broken at noon, every day.
+I cache the product list for 60 seconds, and I clear the cache on every write. The database is always right. The cache is only a fast copy.
 
-Worse, one day the product list changed, but users still saw the old price for hours. The team had added a cache, but they never cleared it.
-Caching is simple to add and easy to get wrong. You must know what to cache, for how long, and when to clear it.
+## The problem I hit
 
-## Options
+My store home page called the database on every visit. The product list query took 200 milliseconds, and with 100 users at the same time the database was slow for everyone. Then I added a cache and forgot to clear it: a price changed, and users bought at the old price for hours. Caching is simple to add and easy to get wrong.
 
-**Option A: In-memory cache.** ASP.NET Core has `IMemoryCache`. It is fast and needs no extra server. It is good for one server and for learning. The problem: each server has its own cache. With many servers, users see different data.
+## How it works
 
-**Option B: Distributed cache with Redis.** Redis is a fast server that stores key-value data in memory. All app servers share the same cache. `IDistributedCache` is the .NET interface for it. Redis is the standard choice in production. The cost: you must run and monitor one more server.
-
-**Option C: No cache, faster query.** Add a database index, or load less data. This is often the right first step. A cache hides a slow query. It does not fix it. Fix the query first, then add a cache if you still need it.
-
-## Trade-offs
-
-In-memory cache is free and simple, but it does not scale across servers. Redis scales and is shared, but it adds a network call and a new failure point. If Redis is down, your app must still work, or it must fail in a clear way.
-
-A cache also adds stale data risk. Every cached item needs a clear expiry and a clear invalidation rule.
-
-## My decision and why
-
-Use `IDistributedCache` in code. Use in-memory cache locally for learning, and Redis in production. The code stays the same. Only the setup changes. That is the power of an interface.
-
-Cache the product list for 60 seconds. Clear the cache on every product create, update, or delete. This is called write-through invalidation. The read is fast, and the write keeps the data fresh.
-
-Why 60 seconds? It is a good balance: fast for most reads, stale for at most one minute. We also clear the cache on write.
-
-## Code
+```mermaid
+flowchart LR
+    A[Request] --> B{Cache hit?}
+    B -->|Yes| C[Return cached page]
+    B -->|No| D[One request rebuilds it]
+    D --> E[Read one page from DB]
+    E --> F[Store page, return it]
+    G[Create / update / delete] --> H[Clear the cache]
+```
 
 ```csharp
-using Microsoft.Extensions.Caching.Distributed;
-using System.Text.Json;
-
+// CacheService.cs: I cache one page of DTOs, never the whole table.
 public sealed class CacheService
 {
     private readonly IDistributedCache _cache;
+    private readonly ILogger<CacheService> _logger;
 
-    public CacheService(IDistributedCache cache)
-    {
-        _cache = cache;
-    }
+    // One short lock against a stampede: when the cache is
+    // empty, only one request rebuilds it.
+    private readonly SemaphoreSlim _rebuildLock = new(1, 1);
 
-    public async Task<List<Product>?> GetProductsAsync()
+    public async Task<(List<Product> Items, bool FromCache)> GetPagedProductsAsync(
+        int page, int pageSize, Func<Task<List<Product>>> loadFromSource)
     {
-        var json = await _cache.GetStringAsync("products:all");
-        if (json is null) return null;
-        return JsonSerializer.Deserialize<List<Product>>(json);
-    }
+        var key = $"products:page:{page}:{pageSize}";
 
-    public async Task SetProductsAsync(List<Product> products)
-    {
-        var json = JsonSerializer.Serialize(products);
-        var options = new DistributedCacheEntryOptions
+        try
         {
-            AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(60)
-        };
-        await _cache.SetStringAsync("products:all", json, options);
-    }
+            var cached = await _cache.GetStringAsync(key);
+            if (cached is not null)
+            {
+                return (JsonSerializer.Deserialize<List<Product>>(cached)!, true);
+            }
+        }
+        catch (Exception ex)
+        {
+            // Redis is down: I log it and fall back to the database.
+            // A cache failure must never take my API down.
+            _logger.LogWarning(ex, "Cache read failed. Falling back to the source.");
+            return (await loadFromSource(), false);
+        }
 
-    public async Task ClearProductsAsync()
-    {
-        await _cache.RemoveAsync("products:all");
+        // Short lock against a stampede: only one request rebuilds
+        // the page. The rest wait briefly, then read the fresh cache.
+        var lockTaken = await _rebuildLock.WaitAsync(TimeSpan.FromSeconds(2));
+        try
+        {
+            var items = await loadFromSource();
+            if (lockTaken)
+            {
+                await _cache.SetStringAsync(key, JsonSerializer.Serialize(items),
+                    new DistributedCacheEntryOptions
+                    {
+                        AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(60)
+                    });
+            }
+            return (items, false);
+        }
+        finally
+        {
+            if (lockTaken) _rebuildLock.Release();
+        }
     }
 }
 ```
 
-Setup in `Program.cs`:
-
 ```csharp
-// Local learning: in-memory cache. No Redis needed.
-builder.Services.AddDistributedMemoryCache();
-
-// Production: Redis. Uncomment this and remove the line above.
-// builder.Services.AddStackExchangeRedisCache(options =>
-// {
-//     options.Configuration = builder.Configuration["Redis:Connection"];
-//     options.InstanceName = "Store_";
-// });
-
-builder.Services.AddSingleton<CacheService>();
-```
-
-Use it in an endpoint:
-
-```csharp
-app.MapGet("/products", async (CacheService cache, AppDbContext db) =>
+// The endpoint: a DTO page + the X-Cache header, so I can see
+// HIT or MISS with curl.
+app.MapGet("/products", async (HttpContext http, CacheService cache,
+    int page = 1, int pageSize = 20) =>
 {
-    var cached = await cache.GetProductsAsync();
-    if (cached is not null) return Results.Ok(cached);
+    page = Math.Max(page, 1);
+    pageSize = Math.Clamp(pageSize, 1, 50);
 
-    var products = await db.Products.ToListAsync();
-    await cache.SetProductsAsync(products);
-    return Results.Ok(products);
+    var (items, fromCache) = await cache.GetPagedProductsAsync(page, pageSize, () =>
+        Task.FromResult(products.Values
+            .OrderBy(p => p.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToList()));
+
+    http.Response.Headers["X-Cache"] = fromCache ? "HIT" : "MISS";
+    return Results.Ok(new { items, totalCount = products.Count, page, pageSize });
 });
 ```
 
-## Line-by-line walkthrough
+I use `IDistributedCache` in my code. Locally I use in-memory cache, in production I use Redis, and the code stays the same — only the setup changes. The key name matters: `products:page:2:20` tells me exactly what the data is. I cache a page of DTOs with `Select` and pagination, never full tracked entities and never the whole table.
 
-`IDistributedCache` is an interface. Your code does not know if the cache is memory or Redis. That makes testing easy and switching easy.
+💡 **Why this matters:** a cache stampede is a classic failure. The cache expires, 100 requests miss at once, and all hit the database. The short lock stops that: one request rebuilds, the rest wait and read the fresh cache.
 
-`GetStringAsync("products:all")` reads by key. The key name matters. Use a clear pattern: `products:all`, `product:42`, `user:7:orders`. A good key name tells you what the data is.
+### Cache invalidation on write
 
-If the result is `null`, it is a cache miss. Go to the database, then store the result. If not, return it at once.
+I clear the cache on every product create, update, and delete. That is called cache invalidation on write — not "write-through invalidation". Write-through means writing to the cache and the store together, which is a different pattern. My rule: the write path clears, and the 60-second expiry is only a safety net, so even a missed clear goes stale for at most one minute.
 
-`AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(60)` sets a hard expiry. After 60 seconds, the item is gone, even if it is used often. This limits stale data.
+### Switching to Redis
 
-`ClearProductsAsync` calls `RemoveAsync`. Call it after every write. If you forget this call, the cache will serve old data until it expires. That is the most common caching bug.
+```bash
+dotnet add package Microsoft.Extensions.Caching.StackExchangeRedis
+```
 
-`AddDistributedMemoryCache` is for local work. `AddStackExchangeRedisCache` is for production. The `InstanceName` is a prefix. It keeps your keys separate from other apps that share the same Redis server.
+```csharp
+// Replace AddDistributedMemoryCache() in Program.cs with:
+builder.Services.AddStackExchangeRedisCache(options =>
+{
+    options.Configuration = builder.Configuration["Redis:Connection"];
+    options.InstanceName = "Store_";
+});
+```
 
-## What can go wrong in production
+I set `Redis:Connection` in config. The endpoint code does not change.
 
-A cache stampede is a classic failure. The cache expires, 100 requests miss at once, and all hit the database. The database falls over. Know the name and the risk.
+## What can go wrong
 
-Stale data is the second failure. A price changes, the cache is not cleared, and users buy at the old price. Always clear on write, and test it.
+- Stale data: a price changes, the cache is not cleared, and users buy at the old price. I always clear on write, and I test it.
+- A shared key for private data: `orders:user-5` must include the user id. A shared key for private data leaks data.
+- A cache with no expiry: the data stays forever. I always set one.
+- A huge cached object: I cache a page of DTOs, not the whole table.
 
-Redis down is the third failure. Catch the error, log it, and go to the database. A slow answer is better than no answer.
+⚠️ **Watch out:** to inspect my keys I run `SCAN 0 MATCH products:* COUNT 100` in `redis-cli` — never `KEYS products:*`. `KEYS` blocks the whole Redis server while it scans every key, and on a busy production server that is an outage I caused myself.
 
-Do not cache user data with a shared key. `orders:user-5` must include the user id. A shared key for private data leaks data.
+## When to use it
 
-## How to debug it
+| Situation | My choice |
+|---|---|
+| One server, learning | In-memory cache through `IDistributedCache` |
+| Many servers, production | Redis, same code, different setup |
+| A slow query | I fix the query first — a cache hides a slow query, it never fixes it |
+| User data | A key that includes the user id, never a shared key |
 
-Add a header: `X-Cache: HIT` or `X-Cache: MISS`. Then you can see in curl if the cache works.
+## Try it
 
-Test in order: first request is a miss, second is a hit, update a product, next request is a miss again with new data. If not, the key, setup, or invalidation is wrong.
+1. First request is a miss (`X-Cache: MISS`), second is a hit (`X-Cache: HIT`).
+2. I update a product price. The next request is a miss again, with the new price.
+3. I stop Redis (or the cache) and check that the API still answers from the database.
 
-Check Redis with `redis-cli`. Run `KEYS products:*` to see your keys. If the key is not there, the write never happened.
+📌 **Remember:** the database is the source of truth. Always. I clear the fast copy when the truth changes.
 
-## How I review this in a PR
+## Exit checklist
 
-I would ask: what is the key? What is the expiry? What clears this cache? What happens if Redis is down? Is private data in a shared key?
-
-I would check that the write path clears the cache, and that the cache does not store a huge object.
-
-I would reject a PR that caches without an expiry, caches a secret, or uses a vague key such as `data`.
-
-## Common mistakes
-
-- Caching without an expiry time. The data stays forever.
-- Forgetting to clear the cache after a create, update, or delete.
-- Using the same key for different users. This leaks private data.
-- Treating a cache as a database. The database is the source of truth. Always.
-- Using Redis directly, with no interface. Then you cannot test without Redis.
-- Not handling a Redis failure. One down server should not take down your API.
-
-Cache is a speed tool, not a storage tool. The database is always right. Clear the fast copy when the truth changes.
+- [ ] My key is clear, my expiry is set, and my write path clears the cache.
+- [ ] I cache a page of DTOs, never the whole table or tracked entities.
+- [ ] A cache failure falls back to the database, and I have a stampede lock.
+- [ ] I inspect keys with `SCAN`, never with `KEYS`.
 
 ---
 

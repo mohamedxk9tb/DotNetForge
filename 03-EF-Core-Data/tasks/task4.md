@@ -10,7 +10,7 @@ Create an N+1 problem on purpose, measure it with query logging, then fix it twi
 
 1. Seed 50 products across 3 categories in your project.
 2. Turn on query logging in development with `options.LogTo(Console.WriteLine)` when you configure the context.
-3. Write the bad version first: load all products with `ToListAsync()`, then loop and print `p.Category!.Name`. Run it and count the queries in the log. Write the count down.
+3. Write the bad version first: load all products with `ToListAsync()`, then loop and run one extra query per product with `FindAsync(p.CategoryId)`, and print the category name. Run it and count the queries in the log. Write the count down. Note: just reading `p.Category!.Name` in the loop would NOT make N+1 — this repo has no lazy loading, so that read throws a `NullReferenceException` instead of running any query.
 4. Fix it with `Include(p => p.Category)`. Run it again and count the queries. Write the count down.
 5. Fix it again with `Select` into a `ProductDto` plus `AsNoTracking()`, with no `Include`. Run it and count the queries. Write the count down.
 6. Compare the three counts and the SQL of each version. Write a short note: which version is fastest for a read-only list, and why? Keep the note under 10 lines.

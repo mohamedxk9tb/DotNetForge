@@ -1,6 +1,7 @@
 // Example 01 — SQL basics for backend (EF Core + SQLite)
-// Run the LINQ queries below. Each one becomes SQL like the comment above it.
-// This is a snippet, not a full app: add it to a console project with a DbContext.
+// SNIPPET, not a runnable project: copy it into a console project
+// with a DbContext to run it. Run the LINQ queries below. Each one
+// becomes SQL like the comment above it.
 
 using Microsoft.EntityFrameworkCore;
 
@@ -49,12 +50,17 @@ public static class SqlBasicsExamples
             Console.WriteLine($"{p.Name} - {p.Price}");
         }
 
-        // SQL: SELECT c.Name, COUNT(p.Id) AS ProductCount
+        // SQL: SELECT c.Id, c.Name, COUNT(p.Id) AS ProductCount
         //      FROM Categories c LEFT JOIN Products p ON p.CategoryId = c.Id
-        //      GROUP BY c.Name ORDER BY ProductCount DESC;
+        //      GROUP BY c.Id, c.Name ORDER BY ProductCount DESC;
+        // I group by Id and Name together: two categories can share a
+        // name, and grouping by name alone would merge them.
+        // SQL Server says the same thing, except LIMIT becomes TOP and
+        // Skip/Take becomes OFFSET ... FETCH NEXT ... ROWS ONLY.
         var counts = await db.Categories
             .Select(c => new
             {
+                c.Id,
                 c.Name,
                 ProductCount = db.Products.Count(p => p.CategoryId == c.Id),
             })

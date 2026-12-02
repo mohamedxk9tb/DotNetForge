@@ -10,7 +10,7 @@ Write the SQL for a small store report, run it on a real SQLite database, and pr
 
 1. Create a SQLite database with two tables: `Categories (Id, Name)` and `Products (Id, Name, Price, Stock, CategoryId, CreatedAt)`. Add at least 5 categories and 30 products, with some products out of stock and some categories empty.
 2. Write a query that returns the name and price of in-stock products under 100, newest first, limited to 10 rows. Select only the columns you need.
-3. Write a query that returns each category name with its product count, including categories with zero products.
+3. Write a query that returns each category id and name with its product count, including categories with zero products. Group by `Id` and `Name` together: two categories can share a name, and grouping by name alone would merge them.
 4. Write a query that returns the total stock value (`Price * Stock`) per category, ordered from highest to lowest.
 5. Run each query, save the SQL and its result in a file called `task1-report.md`, and add one line under each query saying what it returns.
 6. For query 2, run `EXPLAIN QUERY PLAN` before it and write down whether the database scans the full table or uses an index. If it scans, add an index on `Price` and run the plan again.
@@ -19,7 +19,7 @@ Write the SQL for a small store report, run it on a real SQLite database, and pr
 
 - [ ] The database has 5 or more categories and 30 or more products.
 - [ ] Query 1 filters by price and stock in SQL, orders newest first, and limits to 10 rows.
-- [ ] Query 2 uses `LEFT JOIN` and shows categories with zero products.
+- [ ] Query 2 uses `LEFT JOIN`, groups by `Id` and `Name`, and shows categories with zero products.
 - [ ] Query 3 uses `GROUP BY` and `SUM(Price * Stock)`.
 - [ ] No query uses `SELECT *`.
 - [ ] `task1-report.md` has the SQL, the result, and one explanation line per query.

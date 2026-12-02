@@ -1,4 +1,8 @@
 // Example 02 — EF Core setup and migrations (SQLite)
+// SNIPPET, not a runnable project: copy it into a console project
+// to run it. The Design package is what makes `dotnet ef` work:
+//   dotnet add package Microsoft.EntityFrameworkCore.Design
+// (add PrivateAssets="All" to it in a real project file).
 // Commands to run in the terminal (from the project folder):
 //   dotnet ef migrations add InitialCreate
 //   dotnet ef database update

@@ -1,29 +1,19 @@
 # 01 — SQL Basics for Backend
 
-## The real problem
+## TL;DR
 
-A store page takes 12 seconds to load. The API code looks fine. The real cause is the database: one query loads the whole `Products` table, then the code filters it in memory. The table has 200,000 rows. The fix is not a faster server. The fix is better SQL. Every backend developer must read SQL, even when EF Core writes most of it. When a query is slow, you open the SQL and read it. If you cannot read SQL, you cannot fix the slow page.
+I write LINQ, but I read the SQL it makes. When a list page is slow, the fix is almost always better SQL, not a faster server.
 
-## Options
+## The problem I hit
 
-**Option A: Let EF Core do everything and never learn SQL.** This is fast at first. You write LINQ, and EF Core writes SQL for you. But when a query is slow, you are blind. You cannot see the bad join or the missing filter.
+I had a store page that took 12 seconds to load. My API code looked fine. The real cause was the database: one query loaded the whole `Products` table, then my code filtered it in memory. The table had 200,000 rows. I learned this rule the hard way: if I cannot read SQL, I cannot fix a slow page.
 
-**Option B: Write raw SQL for everything.** This gives full control. You write every query by hand. But it is slow to write, easy to make typos in, and you lose EF Core change tracking and type safety.
+## How it works
 
-**Option C: Learn SQL, write LINQ, and read the SQL EF Core makes.** This is the path I take. You use LINQ for daily work, but you know what SQL it should make. When it makes bad SQL, you fix the LINQ or drop to raw SQL for that one query.
-
-## Trade-offs
-
-Option A is simple but risky. You ship fast, then you pay later with slow pages you cannot explain. Option B is powerful but slow. A big app has hundreds of queries, and hand-writing all of them wastes time and adds bugs. Option C costs a little learning time now, but it saves hours later. You get the speed of LINQ and the control of SQL. The cost is that you must practise reading SQL, not just writing C#.
-
-## My decision and why
-
-Choose Option C. Learn the six SQL ideas that cover 90 percent of backend work: `SELECT`, `WHERE`, `JOIN`, `GROUP BY`, `ORDER BY`, and `LIMIT`. Read the SQL for every query that touches a list page or a report. If the SQL scans the whole table, fix it before you ship. I do not guess about the database. I check.
-
-## Code
+Six ideas cover 90% of backend SQL: `SELECT`, `WHERE`, `JOIN`, `GROUP BY`, `ORDER BY`, and `LIMIT`.
 
 ```sql
--- Get cheap products, newest first, first 20 only
+-- Cheap products, newest first, first 20 only
 SELECT Id, Name, Price, Stock
 FROM Products
 WHERE Price < 100 AND Stock > 0
@@ -32,11 +22,11 @@ LIMIT 20;
 ```
 
 ```sql
--- Get each category with its product count
-SELECT c.Name, COUNT(p.Id) AS ProductCount
+-- Each category with its product count, empty ones included
+SELECT c.Id, c.Name, COUNT(p.Id) AS ProductCount
 FROM Categories c
 LEFT JOIN Products p ON p.CategoryId = c.Id
-GROUP BY c.Name
+GROUP BY c.Id, c.Name
 ORDER BY ProductCount DESC;
 ```
 
@@ -50,30 +40,55 @@ var cheap = await db.Products
     .ToListAsync();
 ```
 
-## Line-by-line walkthrough
+I filter in the database, not in my code: `WHERE` runs before any row reaches my app. I select only the columns I need, never `SELECT *`. I use `LEFT JOIN` when empty groups must still appear — an `INNER JOIN` would hide them. I group by `Id` and `Name` together: two categories can share a name, and grouping by name alone would merge them into one row.
 
-`SELECT Id, Name, Price, Stock` asks for four columns only, not `SELECT *`. Less data moves from the database, so the query is faster. `FROM Products` names the table. `WHERE Price < 100 AND Stock > 0` filters rows inside the database, before any data reaches your app. This is the key line: filter in SQL, not in C#. `ORDER BY CreatedAt DESC` sorts newest first. `LIMIT 20` takes only 20 rows. Without it, a big table sends everything. In the second query, `LEFT JOIN` keeps categories with zero products. An `INNER JOIN` would hide them. `GROUP BY c.Name` groups rows by category so `COUNT` works per group. In the LINQ code, `Where` becomes the SQL `WHERE`, `OrderByDescending` becomes `ORDER BY ... DESC`, `Select` picks only four columns, and `Take(20)` becomes `LIMIT 20`.
+💡 **Why this matters:** one missing `WHERE` can load a million rows into memory and crash my API. The filter line is the most important line in the query.
 
-## What can go wrong in production
+### SQLite here, SQL Server there
 
-`SELECT *` on a wide table sends columns you never use, including big text fields. A missing `WHERE` loads a million rows into memory and can crash the API. A missing `LIMIT` on a list page does the same thing, slowly. A `JOIN` without a condition makes a cross join: every row times every row. That can turn 1,000 rows into 1,000,000 rows in one second. Sorting without an index on a big table forces a full sort, and the page times out.
+Every example in this level is SQLite dialect. The ideas are the same everywhere, but the words change:
 
-## How to debug it
+| Idea | SQLite (this level) | SQL Server |
+|---|---|---|
+| Take 20 rows | `LIMIT 20` | `TOP 20` |
+| Skip 20, take 20 | `LIMIT 20 OFFSET 20` | `OFFSET 20 ROWS FETCH NEXT 20 ROWS ONLY` |
+| `Skip` / `Take` in LINQ | becomes `LIMIT` / `OFFSET` | becomes `OFFSET` / `FETCH` |
 
-First, look at the SQL EF Core runs. Turn on logging with `LogTo(Console.WriteLine)` in development, or use `ToQueryString()` on an `IQueryable` to print the SQL without running it. Second, read the SQL. Ask: does it filter early? Does it take only what it needs? Third, run the SQL by hand in a SQLite tool with `EXPLAIN QUERY PLAN` in front of it. If you see `SCAN Products`, the database reads the whole table. That means you need an index or a better filter. Fix the LINQ, print the SQL again, and check that it changed.
+I write LINQ once, and EF Core translates `Skip` / `Take` to the right dialect. But when I read raw SQL, I must know which dialect I am reading.
 
-## How I review this in a PR
+## What can go wrong
 
-I read the query and asks four questions. Does it filter in the database, not in memory? Does it select only the columns it needs? Is there a `Take` or a page size on every list query? Is there an index for the `WHERE` and `ORDER BY` columns? If the answer to any question is no, the PR gets a comment, not an approval. I also check that the query is tested with more than five rows, because a bad query looks fine on five rows and fails on fifty thousand.
+- `SELECT *` on a wide table sends columns I never use, including big text fields.
+- A missing `WHERE` loads a million rows and can crash the API.
+- A missing `LIMIT` on a list page does the same thing, slowly.
+- A `JOIN` with no condition makes a cross join: 1,000 rows times 1,000 rows.
+- Sorting a big table with no index forces a full sort, and the page times out.
 
-## Common mistakes
+⚠️ **Watch out:** string concatenation with user input is SQL injection. I always use parameters, never build SQL from user text.
 
-- Using `SELECT *` out of habit.
-- Loading all rows with `ToListAsync()` and then calling `Where` in C#. The filter must be before `ToListAsync`.
-- Forgetting `Take` on a list endpoint.
-- Using `INNER JOIN` when you need rows with no match, and losing data silently.
-- Sorting by a column with no index on a large table.
-- Writing SQL with string concatenation and user input. That is SQL injection. Always use parameters.
+## When to use it
+
+| Situation | My choice |
+|---|---|
+| Daily queries | LINQ, and I read the SQL it makes |
+| A query LINQ cannot say well | Raw SQL with parameters (`FromSqlRaw`) |
+| A slow list page | I print the SQL with `ToQueryString()` and read it |
+| A report with grouping | SQL `GROUP BY`, or LINQ `GroupBy` |
+
+## Try it
+
+1. Turn on logging with `LogTo(Console.WriteLine)` in development, or print one query with `ToQueryString()`.
+2. Run `EXPLAIN QUERY PLAN` before a slow query in a SQLite tool. If I see `SCAN Products`, the database reads the whole table: I need an index or a better filter.
+3. Fix the LINQ, print the SQL again, and check that it changed.
+
+📌 **Remember:** filter in SQL, take only what I need, and cap every list. A query that is fast on 5 rows can still fail on 50,000.
+
+## Exit checklist
+
+- [ ] I can read `SELECT`, `WHERE`, `JOIN`, `GROUP BY`, `ORDER BY`, `LIMIT`.
+- [ ] My list queries filter in the database and cap the rows.
+- [ ] I group by `Id` and `Name`, not by name alone.
+- [ ] I know the SQL Server words for `LIMIT` and `OFFSET`.
 
 ---
 

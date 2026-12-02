@@ -1,26 +1,16 @@
 # 02 — EF Core Setup and Migrations
 
-## The real problem
+## TL;DR
 
-A developer adds a `Price` column to the `Product` class, deploys, and the app crashes. The database still has the old table with no `Price` column. Every query fails. The developer then edits the production database by hand to add the column, and the next deploy breaks again because no one knows what the database should look like. The team has no shared truth about the schema. This is how a small change causes a real outage. Migrations exist to stop this exact problem.
+I never edit a shared database by hand. I change my models, write a migration, read it, and apply it. The migration is the contract between my code and my database.
 
-## Options
+## The problem I hit
 
-**Option A: Create the database by hand and never use migrations.** You write SQL scripts and run them yourself. This works for one person and one database, but two developers soon make different changes, and no one can rebuild the database from scratch.
+I added a `Price` column to my `Product` class and deployed. The app crashed: the database still had the old table with no `Price` column. I fixed the database by hand, and the next deploy broke again, because no one knew what the database should look like. A team with no shared truth about the schema will break like this.
 
-**Option B: Use `EnsureCreated()` in code.** EF Core builds the database from your models on first run. This is very easy for a demo, but it has no history. You cannot change a column later, and you cannot roll back. It is a trap in a real project.
+## How it works
 
-**Option C: Use migrations.** Each change to the models becomes a migration file: a small C# file with `Up` and `Down` methods, plus a snapshot of the model. You apply migrations in order, and the database keeps a table of which ones ran. This is the standard path.
-
-## Trade-offs
-
-Option A gives full control, but it depends on humans remembering to run scripts in the right order. Option B is the fastest start, but it cannot evolve. Once the app has real data, `EnsureCreated()` is a dead end. Option C costs a little setup: you install the EF Core tools and learn two commands. In return, you get a clear history, a way to roll back, and a database any teammate can rebuild with one command. For a team, that trade is always worth it.
-
-## My decision and why
-
-Choose Option C, migrations, from day one. Even for a solo project. The reason is simple: your models will change, and you need a record of every change. I never edits a shared database by hand. I write a migration, review the SQL it will run, apply it to a test database first, and only then applies it to production. Migrations are the contract between your code and your database.
-
-## Code
+A migration is a C# file with `Up` and `Down` methods, plus a snapshot of the model. I apply migrations in order; the database keeps a table of which ones ran.
 
 ```csharp
 // StoreDbContext.cs — the context owns the tables and the connection.
@@ -43,37 +33,95 @@ builder.Services.AddDbContext<StoreDbContext>(options =>
 ```
 
 ```bash
-# Create a migration after you change a model.
+# Install the tools once (Design package included, see below).
+dotnet tool install --global dotnet-ef
+dotnet add package Microsoft.EntityFrameworkCore.Design
+
+# Create a migration after I change a model.
 dotnet ef migrations add AddProductPrice
 
 # Apply it to the database.
 dotnet ef database update
 ```
 
-## Line-by-line walkthrough
+`migrations add` reads my models, compares them with the last snapshot, and writes a new migration file. `database update` runs every migration that has not run yet, in order. The `Design` package is what makes `dotnet ef` work; it belongs in the project with `PrivateAssets="All"`.
 
-`StoreDbContext` inherits from `DbContext`. That is the class EF Core uses to talk to the database. The constructor takes `DbContextOptions<StoreDbContext>`, which carries the connection string and provider. You never build this object by hand; the dependency injection container builds it for you. `DbSet<Product> Products` is the `Products` table. `Set<Product>()` returns that set. In `Program.cs`, `AddDbContext` registers the context, and `UseSqlite("Data Source=store.db")` says the database is a local file called `store.db`. The first command, `migrations add`, reads your models, compares them with the last snapshot, and writes a new migration file. The second command, `database update`, runs every migration that has not run yet, in order.
+💡 **Why this matters:** with migrations, any teammate can rebuild my database with one command, and I can roll back with `database update <PreviousMigrationName>`.
 
-## What can go wrong in production
+### Seeding: starter data, done once
 
-Running `database update` on production without a backup is risky. A migration that drops a column deletes data forever. A migration that adds a non-nullable column to a table with rows will fail, because old rows have no value for it. Two developers who both create a migration at the same time can create two migrations with the same base, and the merge will break. A migration that works on SQLite may fail on SQL Server, because the two databases handle types and defaults differently. Never run a migration you have not read first.
+Seeding fills an empty database with starter rows. I run it once, on first start, and I check both tables first: if I check products only and the app crashes after saving categories, the next start seeds the categories again and makes duplicates. I seed both in one transaction and one save. See `SeedData.cs`. I seed in development only — never in production.
 
-## How to debug it
+```csharp
+// The seed guard: both tables, not products only.
+if (await db.Categories.AnyAsync() || await db.Products.AnyAsync())
+{
+    return;
+}
+```
 
-If `dotnet ef` says the tool is missing, install it with `dotnet tool install --global dotnet-ef`. If a migration fails, read the error, then open the migration file and read its `Up` method. That is the SQL it will run. To see the SQL without running it, use `dotnet ef migrations script`. If the database is in a bad state, check the `__EFMigrationsHistory` table: it lists every migration that ran. Compare it with your `Migrations` folder. A migration in the folder but not in the table has not run yet. A migration in the table but not in the folder means someone deleted a file. Do not delete migration files by hand. To undo the last migration on a dev database, run `dotnet ef database update <PreviousMigrationName>`, then `dotnet ef migrations remove`.
+### When can I delete a migration?
 
-## How I review this in a PR
+Almost never. The rule I follow:
 
-I open the migration file before approving the PR. The questions are: does this migration do only one thing? Does it drop a column or a table, and if so, where is the backup plan? Does a new non-nullable column have a default value, or is it added as nullable first? Is the migration tested on a copy of real data, not on an empty database? I also check that no one edited an old migration file. Old migrations are history. You never rewrite history; you add a new migration.
+| Situation | Delete? |
+|---|---|
+| Local learning project, empty database, migration never ran anywhere else | Yes, then `migrations add` again |
+| Migration already ran on a teammate's machine, in test, or in production | No — I add a new migration that undoes it |
 
-## Common mistakes
+Deleting a migration that already ran leaves the history table and the files out of sync, and the next `database update` breaks.
 
-- Using `EnsureCreated()` in a real project.
-- Editing the database by hand instead of writing a migration.
-- Editing an old migration that already ran on another machine.
-- Adding a non-nullable column to a table that already has rows, with no default.
-- Forgetting to commit the migration files, so the next developer has different models and no migration.
-- Running `database update` on production from a laptop, with no backup and no plan to roll back.
+### A hand-written migration in the store-api project
+
+The store-api project ships a migration I wrote by hand, not with `dotnet ef`: `20260102000000_AddOrderPriceSnapshotAndConstraints`. It adds the order price snapshot, the `CHECK` constraints, the unique category-name index, the product-name search index, and the `Restrict` delete rule for orders, with explicit `Up` and `Down` methods. A generated migration is the default — I write one by hand only when I need exact control. After one, the next `dotnet ef migrations add` regenerates the snapshot from the model, so if the file and the snapshot ever disagree, the model wins and I read the diff before I apply it.
+
+## What can go wrong
+
+- Running `database update` on production with no backup. A migration that drops a column deletes data forever.
+- Adding a non-nullable column to a table with rows: old rows have no value for it, so the migration fails.
+- Two developers creating a migration at the same time: two migrations with the same base, and the merge breaks.
+- A migration that works on SQLite but fails on SQL Server: the two databases handle types and defaults differently.
+- I never edit an old migration that already ran: old migrations are history, and I add a new one instead.
+
+⚠️ **Watch out:** `EnsureCreated()` builds the database from my models with no history. I never use it in a real project — once the app has real data, it is a dead end, because I cannot change a column or roll back.
+
+## When to use it
+
+| Situation | My choice |
+|---|---|
+| A model change | A new migration, read before I apply it |
+| A quick throwaway demo | Migrations anyway — the habit matters more than the demo |
+| A broken dev database | `database update <Previous>`, then `migrations remove` |
+| Production deploy | Backup first, `migrations script` to read the SQL, then apply |
+
+## Try it
+
+1. Change a model, run `migrations add`, and read the `Up` method before I apply it.
+2. Run `dotnet ef migrations script` to see the SQL without running it.
+3. I check `__EFMigrationsHistory`: it lists every migration that ran. A migration in the folder but not in the table has not run yet.
+
+```bash
+# Roll back one step on a dev database, then re-apply it.
+dotnet ef database update AddProductPrice
+dotnet ef migrations remove
+dotnet ef database update
+
+# See the SQL a migration will run, without running it.
+dotnet ef migrations script --output migration.sql
+
+# List migrations, and check the model matches the last one.
+dotnet ef migrations list
+dotnet ef migrations has-pending-model-changes
+```
+
+📌 **Remember:** I read every migration before I apply it. A migration I have not read is a deploy I have not reviewed.
+
+## Exit checklist
+
+- [ ] I can create and apply a migration, and roll one back.
+- [ ] I never edit a shared database by hand.
+- [ ] I never delete a migration that already ran somewhere else.
+- [ ] My seed runs once, in one transaction, in development only.
 
 ---
 

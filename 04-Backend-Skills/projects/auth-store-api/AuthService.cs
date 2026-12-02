@@ -12,14 +12,28 @@ public sealed class AuthService
 {
     private readonly string _secret;
     private readonly string _issuer;
+    private readonly string _audience;
 
     public AuthService(IConfiguration config)
     {
         // Read the secret from config only. Never hard-code it.
         // Set it with: dotnet user-secrets set "Jwt:Key" "a-long-random-dev-secret"
-        _secret = config["Jwt:Key"]
-            ?? throw new InvalidOperationException("Jwt:Key is missing.");
+        // I fail fast with a clear message when the secret is missing
+        // or too short, instead of crashing later with a null error.
+        _secret = config["Jwt:Key"]!;
+        if (string.IsNullOrWhiteSpace(_secret) || _secret.Length < 32)
+        {
+            throw new InvalidOperationException(
+                "Jwt:Key is missing or too short. Set a long random secret (at least 32 characters) with: " +
+                "dotnet user-secrets set \"Jwt:Key\" \"<long random secret>\"");
+        }
+
         _issuer = config["Jwt:Issuer"] ?? "DotNetForge";
+        // Issuer and audience are two different values on purpose:
+        // the issuer is who made the token, the audience is who the
+        // token is for. Using the same value for both hides a real
+        // check, so I keep them apart.
+        _audience = config["Jwt:Audience"] ?? "DotNetForge-Api";
     }
 
     public string CreateToken(string userId, string userName, string role)
@@ -36,7 +50,7 @@ public sealed class AuthService
 
         var token = new JwtSecurityToken(
             issuer: _issuer,
-            audience: _issuer,
+            audience: _audience,
             claims: claims,
             expires: DateTime.UtcNow.AddMinutes(15),
             signingCredentials: credentials);

@@ -15,8 +15,10 @@
     <!-- SQLite provider: the database is one local file, no server. -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.15" />
     <!-- Design-time support: lets you run `dotnet ef migrations add ...`.
-         Needed for development only; it ships no runtime code. -->
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" />
+         Needed for development only; it ships no runtime code.
+         PrivateAssets="All" keeps it out of any project that
+         references this one. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" PrivateAssets="All" />
   </ItemGroup>
 
 </Project>

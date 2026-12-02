@@ -1,4 +1,6 @@
 // Example 04 — Good queries and the N+1 problem.
+// SNIPPET, not a runnable project: copy it into a console project
+// with a DbContext to run it.
 // A list page must run a fixed number of queries, no matter how many rows it shows.
 
 using Microsoft.EntityFrameworkCore;

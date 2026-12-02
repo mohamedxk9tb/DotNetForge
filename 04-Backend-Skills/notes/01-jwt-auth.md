@@ -1,36 +1,23 @@
 # 01 — JWT Auth
 
-## The real problem
+## TL;DR
 
-A small store API went live on a Friday. By Monday, someone was reading other users' orders. The bug was simple. The login endpoint returned a user id in plain text. The client sent that id with every request. Anyone could change the id from `5` to `6` and see another user's data.
+I never trust the client. After login, my server signs a short-lived token, and it checks that token on every request. A token proves who the user is — it does not fix a bad secret or a bad password store.
 
-The team had no real login system. They trusted the client. That is the classic mistake. The client is never trusted. The server must prove who the user is on every request.
+## The problem I hit
 
-We need a login system that is simple, stateless, and safe. The server gives the user a token after login. The user sends that token with each request. The server checks the token and knows who the user is.
+My store API went live on a Friday. By Monday, someone was reading other users' orders. The bug was simple: the login endpoint returned a user id in plain text, and anyone could change the id from `5` to `6` and see another user's data. I had trusted the client. I never do that again.
 
-## Options
+## How it works
 
-**Option A: Session with a cookie and server memory.** The server stores the session in memory or in a database. The browser sends a cookie. This is simple and easy to revoke. But it needs shared storage when you have many servers. It also needs more work for mobile apps.
-
-**Option B: JWT (JSON Web Token).** The server signs a small token and gives it to the client. The client sends it in the `Authorization` header. The server checks the signature. No database lookup is needed for every request. This works well for APIs and mobile apps. The hard part is revoke: a valid token stays valid until it expires.
-
-**Option C: API key only.** The client sends a fixed key. This is fine for server-to-server calls. It is bad for real users. A key does not say who the user is, and it is hard to change per user.
-
-## Trade-offs
-
-Sessions are easy to revoke, but they need shared state. JWT is stateless and fast, but revoke is hard. API keys are simple, but they are not user login.
-
-JWT also has a size cost. A token is sent on every request. Keep it small: user id, name, and role.
-
-## My decision and why
-
-Use JWT for this level. Use a short life: 15 minutes. Use a long random secret from config, never from code. Use HTTPS only. Send the token as a Bearer token in the header.
-
-Why short life? If a token leaks, the damage ends in 15 minutes, not in 30 days. In a real app, add refresh tokens later.
-
-Why from config? A secret in code will leak on GitHub. A secret in config can change per environment. This is a rule, not a choice.
-
-## Code
+```mermaid
+flowchart LR
+    A[Login + password] --> B[Server checks hash]
+    B --> C[Server signs JWT, 15 min]
+    C --> D[Client sends Bearer token]
+    D --> E[Server checks signature]
+    E --> F[Request runs]
+```
 
 ```csharp
 using System.IdentityModel.Tokens.Jwt;
@@ -42,13 +29,22 @@ public sealed class AuthService
 {
     private readonly string _secret;
     private readonly string _issuer;
+    private readonly string _audience;
 
     public AuthService(IConfiguration config)
     {
-        // Read the secret from config. Never hard-code it.
-        _secret = config["Jwt:Key"]
-            ?? throw new InvalidOperationException("Jwt:Key is missing.");
+        // I fail fast with a clear message when the secret is missing
+        // or too short, instead of crashing later with a null error.
+        _secret = config["Jwt:Key"]!;
+        if (string.IsNullOrWhiteSpace(_secret) || _secret.Length < 32)
+        {
+            throw new InvalidOperationException(
+                "Jwt:Key is missing or too short (at least 32 characters).");
+        }
         _issuer = config["Jwt:Issuer"] ?? "DotNetForge";
+        // Issuer and audience are two different values: the issuer is
+        // who made the token, the audience is who it is for.
+        _audience = config["Jwt:Audience"] ?? "DotNetForge-Api";
     }
 
     public string CreateToken(string userId, string userName, string role)
@@ -65,7 +61,7 @@ public sealed class AuthService
 
         var token = new JwtSecurityToken(
             issuer: _issuer,
-            audience: _issuer,
+            audience: _audience,
             claims: claims,
             expires: DateTime.UtcNow.AddMinutes(15),
             signingCredentials: credentials);
@@ -75,42 +71,20 @@ public sealed class AuthService
 }
 ```
 
-Register it in `Program.cs`:
+I register validation in `Program.cs` with `AddJwtBearer`: `ValidateIssuer`, `ValidateAudience`, `ValidateLifetime`, and `ValidateIssuerSigningKey` all on, `ClockSkew` zero. `UseAuthentication` runs before `UseAuthorization`, and both run before my endpoints. A token lives 15 minutes: if it leaks, the damage ends in 15 minutes, not in 30 days. The secret comes from User Secrets or env vars, never from code — and the app throws `InvalidOperationException` at startup when it is missing or shorter than 32 characters. That fail-fast check already lives in the auth-store-api `Program.cs`.
 
-```csharp
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options =>
-    {
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer = true,
-            ValidateAudience = true,
-            ValidateLifetime = true,
-            ValidateIssuerSigningKey = true,
-            ValidIssuer = builder.Configuration["Jwt:Issuer"],
-            ValidAudience = builder.Configuration["Jwt:Issuer"],
-            IssuerSigningKey = new SymmetricSecurityKey(
-                Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!)),
-            ClockSkew = TimeSpan.Zero
-        };
-    });
+💡 **Why this matters:** a JWT can be decoded by anyone, so I keep the claims small — id, name, role — and I never put secret data in a claim.
 
-builder.Services.AddAuthorization();
-app.UseAuthentication();
-app.UseAuthorization();
-```
+### Passwords: I hash, I never compare
 
-## How I hash passwords
-
-I never store a plain-text password, not even for a demo. I read the demo users from User Secrets at startup, I hash each password in memory with `PasswordHasher`, and I check a login with `VerifyHashedPassword`. I never compare a password with `==`.
+I never store a plain-text password, not even for a demo. I hash each password from User Secrets in memory at startup, and I check a login with `VerifyHashedPassword` — never with `==`.
 
 ```csharp
 using Microsoft.AspNetCore.Identity;
 
 var hasher = new PasswordHasher<DemoUser>();
 
-// At startup: hash the password from config, keep only the hash in memory.
-var adminPassword = builder.Configuration["DemoUsers:Admin:Password"]!;
+// At startup: hash the password from config, keep only the hash.
 var hashed = hasher.HashPassword(new DemoUser("1", "admin", "", "Admin"), adminPassword);
 var admin = new DemoUser("1", "admin", hashed, "Admin");
 
@@ -119,63 +93,45 @@ var result = hasher.VerifyHashedPassword(admin, admin.Password, request.Password
 if (result == PasswordVerificationResult.Failed) return Results.Unauthorized();
 ```
 
-I set the demo users with User Secrets:
+### Refresh tokens, and where I never store a token
 
-```bash
-dotnet user-secrets set "DemoUsers:Admin:UserName" "admin"
-dotnet user-secrets set "DemoUsers:Admin:Password" "<a-demo-password>"
-dotnet user-secrets set "DemoUsers:Sara:UserName" "sara"
-dotnet user-secrets set "DemoUsers:Sara:Password" "<another-demo-password>"
-```
+A 15-minute token alone is annoying: the user must log in again every 15 minutes. The real fix is a refresh token: a long-lived, random value stored in my database, sent only to a `/refresh` endpoint, rotated on every use — each refresh gives a new access token and a new refresh token, and the old refresh token stops working. A stolen refresh token still hurts, so I also keep a revoke list for sensitive actions. I never store a token in `localStorage`: any script on the page can read it, so one XSS hole leaks every token. I keep tokens in memory, or in a `HttpOnly` cookie my JavaScript cannot read.
 
-The app throws at startup if a demo user is missing, so a forgotten secret fails fast instead of silently logging nobody in.
+## What can go wrong
 
-## Line-by-line walkthrough
+- A leaked secret: anyone can make a valid token for any user, including Admin. I change the secret at once and force everyone to log in again.
+- A token in a log or a URL leaks. I never log a full token or put one in a URL.
+- A weak secret: I use at least 32 random characters.
+- A token with a stale role: if I remove an admin, their old token still says Admin until it expires. Short life limits this, and I add a revoke check for sensitive admin actions.
 
-`_secret` comes from `IConfiguration`: User Secrets, env vars, or `appsettings.json`. The `?? throw` line fails fast if it is missing.
+⚠️ **Watch out:** a `401` means no token, a bad token, or an expired token. A `403` means the token is valid, but the user has no permission. I never mix them up.
 
-`CreateToken` builds a signing key from the secret bytes. `HmacSha256` is a strong, common signing algorithm. Do not use `none`. Never accept an unsigned token.
+## When to use it
 
-The claims are the facts inside the token: id, name, and role. Keep this list small. Do not put secret data in a claim. A JWT can be decoded by anyone.
+| Situation | My choice |
+|---|---|
+| API + mobile app, many servers | JWT — stateless, any server can check the signature |
+| One server, easy revoke | Session with a cookie and server storage |
+| Server-to-server calls | API key — it is not user login |
+| A token that must die fast | Short life + refresh rotation + revoke check |
 
-`expires: DateTime.UtcNow.AddMinutes(15)` sets the short life. Always use `UtcNow`, not local time. Servers in different time zones must agree.
+A session in server memory fails across three servers without shared storage — or sticky sessions, which break when that server restarts.
 
-`AddJwtBearer` tells ASP.NET Core how to check the token. `ValidateLifetime` rejects expired tokens. `ValidateIssuerSigningKey` rejects tokens signed with a wrong secret. `ClockSkew = TimeSpan.Zero` removes the default 5-minute grace time.
+## Try it
 
-`UseAuthentication` must come before `UseAuthorization`, and both must come before your endpoints. Order matters.
+1. I log in with curl, copy the token, and call `/me` with it, then with no token, then with a changed token.
+2. I decode the token at jwt.io and check the `exp` claim. I never paste a real token into a public site.
+3. I check that the secret, issuer, and audience match on both sides.
 
-## What can go wrong in production
+📌 **Remember:** the server proves who the user is on every request. The client is never trusted — not the id, not the role, not the token it made up itself.
 
-A leaked secret is the worst case. If the secret leaks, anyone can make a valid token for any user, including Admin. Change the secret at once, and force all users to log in again.
+## Exit checklist
 
-A long token life makes a leak worse. A token in a log file is also a leak. Never log a full token. Never put a token in a URL. URLs stay in browser history and server logs.
-
-A weak secret is easy to guess. Use at least 32 random characters.
-
-## How to debug it
-
-First, check the response. A `401` means no token, a bad token, or an expired token. A `403` means the token is valid, but the user has no permission. Do not mix them up.
-
-Test login with curl. Send the token as `Authorization: Bearer <token>`. Decode it at jwt.io to see the claims and expiry. Do not paste a real token into a public site.
-
-Check the secret on both sides. The login code and the validation code must use the same secret, issuer, and audience.
-
-## How I review this in a PR
-
-I would ask: where is the secret? Is it in code? Is it short? Is the token life short? Are passwords hashed, not stored in plain text? Is the login endpoint rate-limited? Is HTTPS forced?
-
-I would reject a PR that logs tokens or puts secrets in committed config.
-
-## Common mistakes
-
-- Putting the JWT secret in code or in a committed config file.
-- Using a long token life, such as 30 days, with no refresh token plan.
-- Trusting the role from the client. The role must come from the server, inside the signed token.
-- Forgetting `UseAuthentication()` or putting it after the endpoints.
-- Returning a detailed error that tells an attacker if the user name exists. Say only "Invalid login."
-- Not hashing passwords. A JWT does not fix a plain-text password store.
-
-A token proves who you are. It does not fix a bad secret or a bad password store.
+- [ ] My secret comes from config, is at least 32 characters, and fails fast at startup.
+- [ ] My token lives 15 minutes and carries only id, name, and role.
+- [ ] Issuer and audience are two different values.
+- [ ] My passwords are hashed, and my login never says if the user name exists.
+- [ ] I have a refresh-token plan, and I never store a token in `localStorage`.
 
 ---
 
