@@ -1,21 +1,22 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <!-- Auth Store API — Level 4 JWT + caching project.
-       .NET 8, C# 12, nullable enabled.
+       .NET 10, C# 14, nullable enabled.
        Run it with: dotnet run -->
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
-    <LangVersion>12</LangVersion>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>14</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>ce511af8-95c1-4649-b955-6181f82e8a1e</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
     <!-- JWT Bearer authentication. The package is also part of the
          ASP.NET Core shared framework; listing it here makes the
          dependency visible, and matches the README setup steps. -->
-    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
   </ItemGroup>
 
 </Project>

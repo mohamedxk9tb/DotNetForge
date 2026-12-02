@@ -1,16 +1,55 @@
 // Program.cs - auth-store-api
-// .NET 8, C# 12, nullable enabled. Minimal API.
+// .NET 10, C# 14, nullable enabled. Minimal API.
 // Login returns a JWT. Products are cached. Admin only can change products.
-// WARNING: demo code for learning only. Demo users and plain-text password
-// checks are NOT for production. Real apps must hash passwords and use a
-// database. The JWT secret must come from User Secrets or env vars.
+// WARNING: demo code for learning only. The JWT secret and the demo users
+// come from User Secrets, never from code or committed config. Demo
+// passwords are hashed in memory at startup with PasswordHasher. Real apps
+// must use a database, refresh tokens, and a revoke plan.
 
 using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Fail fast: the JWT secret must come from User Secrets or env vars.
+// I never ship a default secret, and I never commit one.
+var jwtKey = builder.Configuration["Jwt:Key"];
+if (string.IsNullOrWhiteSpace(jwtKey) || jwtKey.Length < 32)
+{
+    throw new InvalidOperationException(
+        "Jwt:Key is missing or too short. Set a long random secret (at least 32 characters) with: " +
+        "dotnet user-secrets set \"Jwt:Key\" \"<long random secret>\"");
+}
+
+// Demo users come from User Secrets only. I hash each password in memory
+// at startup and keep only the hash. Nothing plain-text lives here.
+var hasher = new PasswordHasher<DemoUser>();
+
+DemoUser LoadDemoUser(string key, string id, string role)
+{
+    var section = builder.Configuration.GetSection($"DemoUsers:{key}");
+    var userName = section["UserName"];
+    var password = section["Password"];
+    if (string.IsNullOrWhiteSpace(userName) || string.IsNullOrWhiteSpace(password))
+    {
+        throw new InvalidOperationException(
+            $"Demo user '{key}' is not configured. Set it with User Secrets: " +
+            $"dotnet user-secrets set \"DemoUsers:{key}:UserName\" \"...\" and " +
+            $"dotnet user-secrets set \"DemoUsers:{key}:Password\" \"...\"");
+    }
+
+    var user = new DemoUser(id, userName, string.Empty, role);
+    return user with { Password = hasher.HashPassword(user, password) };
+}
+
+var users = new List<DemoUser>
+{
+    LoadDemoUser("Admin", "1", "Admin"),
+    LoadDemoUser("Sara", "2", "User"),
+};
 
 // Cache: in-memory locally. Swap to Redis in production (see README).
 builder.Services.AddDistributedMemoryCache();
@@ -29,7 +68,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidIssuer = builder.Configuration["Jwt:Issuer"],
             ValidAudience = builder.Configuration["Jwt:Issuer"],
             IssuerSigningKey = new SymmetricSecurityKey(
-                Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!)),
+                Encoding.UTF8.GetBytes(jwtKey)),
             ClockSkew = TimeSpan.Zero
         };
     });
@@ -58,20 +97,16 @@ var orders = new List<Order>
     new(2, "1", 999.99m),
 };
 
-// Demo users. Passwords are plain text ONLY for this learning demo.
-// Real apps must store a strong hash, never a plain password.
-var users = new List<DemoUser>
-{
-    new("1", "admin", "admin123", "Admin"),
-    new("2", "sara", "sara123", "User"),
-};
-
 // Public login. Returns a JWT on success, 401 on failure.
+// I check the typed password against the stored hash. I never compare
+// a password with ==, and I never store a plain-text password.
 app.MapPost("/login", (LoginRequest request, AuthService auth) =>
 {
-    var user = users.FirstOrDefault(u =>
-        u.UserName == request.UserName && u.Password == request.Password);
+    var user = users.FirstOrDefault(u => u.UserName == request.UserName);
     if (user is null) return Results.Unauthorized();
+
+    var check = hasher.VerifyHashedPassword(user, user.Password, request.Password);
+    if (check == PasswordVerificationResult.Failed) return Results.Unauthorized();
 
     var token = auth.CreateToken(user.Id, user.UserName, user.Role);
     return Results.Ok(new { Token = token, Role = user.Role });
@@ -146,4 +181,5 @@ public sealed record Order(int Id, string UserId, decimal Total);
 
 public sealed record LoginRequest(string UserName, string Password);
 
+// DemoUser.Password holds the PasswordHasher hash, never a plain password.
 public sealed record DemoUser(string Id, string UserName, string Password, string Role);

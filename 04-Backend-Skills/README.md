@@ -99,7 +99,7 @@ The code in this level uses demo secrets and demo users. It is for learning only
 
 ## What You Need
 
-- .NET 8 SDK
+- .NET 10 SDK
 - A code editor, such as Visual Studio Code
 - Basic knowledge of ASP.NET Core Minimal APIs and EF Core from Levels 2 and 3
 - Redis is optional. The caching examples work with in-memory cache too. You can install Redis later, when you are ready.

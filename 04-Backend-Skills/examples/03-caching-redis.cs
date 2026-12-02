@@ -1,5 +1,5 @@
 // Example 03 - Caching with Redis (or in-memory cache locally)
-// .NET 8, C# 12, nullable enabled.
+// .NET 10, C# 14, nullable enabled.
 // Redis is optional locally. Use AddDistributedMemoryCache for learning.
 // In production, switch to AddStackExchangeRedisCache. This code does not change.
 

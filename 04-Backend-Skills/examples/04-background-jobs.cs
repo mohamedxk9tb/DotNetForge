@@ -1,5 +1,5 @@
 // Example 04 - Background Jobs
-// .NET 8, C# 12, nullable enabled.
+// .NET 10, C# 14, nullable enabled.
 // The API enqueues fast. The worker runs slow work in the background.
 // In-memory queue: jobs are lost if the app restarts. Use Hangfire or a
 // message queue for money-critical work in production.
@@ -55,11 +55,14 @@ public sealed class EmailWorker : BackgroundService
                 _logger.LogInformation("Email sent for order {OrderId}", job.OrderId);
                 return;
             }
-            catch (Exception ex) when (attempt < 3)
+            catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Email failed for order {OrderId}, try {Attempt}",
                     job.OrderId, attempt);
-                await Task.Delay(TimeSpan.FromSeconds(2 * attempt), token);
+                if (attempt < 3)
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(2 * attempt), token);
+                }
             }
         }
 

@@ -44,7 +44,7 @@ By the end of this level, you will be able to:
 5. Build the project in `projects/store-api/`. It puts all six notes together in one small store API.
 6. Take the exam in `exam.md` without looking at `exam-solutions.md`. Then check your answers and read the reasons.
 
-You need .NET 8 SDK to run the code. No account, no cloud, and no paid service is needed.
+You need .NET 10 SDK to run the code. No account, no cloud, and no paid service is needed.
 
 ## File List
 

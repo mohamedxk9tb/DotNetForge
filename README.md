@@ -1,7 +1,7 @@
 # DotNetForge
 
-[![.NET 8](https://img.shields.io/badge/.NET-8-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
-[![C# 12](https://img.shields.io/badge/C%23-12-239120?logo=csharp&logoColor=white)](https://learn.microsoft.com/dotnet/csharp/)
+[![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
+[![C# 14](https://img.shields.io/badge/C%23-14-239120?logo=csharp&logoColor=white)](https://learn.microsoft.com/dotnet/csharp/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-b91c1c.svg)](LICENSE)
 [![Levels: 5](https://img.shields.io/badge/Levels-5-1a1a2e.svg)](#the-5-levels)
 
@@ -26,7 +26,7 @@ You do not need work experience. You need time, patience, and a computer.
 
 ## What You Need Before You Start
 
-- **.NET 8 SDK** — download it free from Microsoft. Check it with `dotnet --version`.
+- **.NET 10 SDK** — download it free from Microsoft. Check it with `dotnet --version`.
 - **Visual Studio Code** — free, light, and enough for the whole track. The C# extension helps a lot.
 - **Git** — to copy this repo and save your work.
 - **Docker (optional)** — only for Level 4 caching with Redis and for SQL Server. You can finish Levels 1 to 3 without it. See `tools/docker/README.md` when you need it.
@@ -81,7 +81,7 @@ DotNetForge/
   LICENSE                    MIT License
   .gitignore                 Standard .NET ignore rules
   .editorconfig              Code style rules
-  Directory.Build.props      Shared build settings (.NET 8, C# 12)
+  Directory.Build.props      Shared build settings (.NET 10, C# 14)
   DotNetForge.sln            Solution file: all five projects in one place
   01-CSharp-for-Backend/     Level 1: notes, tasks, examples, problems, exam, project
   02-ASPNET-Core/            Level 2: notes, tasks, examples, problems, exam, project

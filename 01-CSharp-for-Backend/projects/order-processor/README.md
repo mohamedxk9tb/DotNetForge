@@ -4,14 +4,14 @@ A small console app that processes orders. It uses all six topics from Level 1 t
 
 ## How to run
 
-You need the .NET 8 SDK. The project file is already in this folder, so just run it:
+You need the .NET 10 SDK. The project file is already in this folder, so just run it:
 
 ```bash
 cd 01-CSharp-for-Backend/projects/order-processor
 dotnet run
 ```
 
-You need .NET 8 with nullable enabled. The project file (`OrderProcessor.csproj`) already has nullable enabled.
+You need .NET 10 with nullable enabled. The project file (`OrderProcessor.csproj`) already has nullable enabled.
 
 ## What it does
 

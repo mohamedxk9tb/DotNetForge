@@ -1,5 +1,5 @@
 // Example 01 - JWT Auth
-// .NET 8, C# 12, nullable enabled.
+// .NET 10, C# 14, nullable enabled.
 // Needs package: Microsoft.AspNetCore.Authentication.JwtBearer
 // The secret must come from config (User Secrets or env vars), never from code.
 

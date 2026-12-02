@@ -4,14 +4,14 @@ Related note: `notes/04-docker-deployment.md`
 
 ## Goal
 
-Put a small .NET 8 API into a Docker container with a multi-stage build, run it, and prove that the same image works with different config. Add a `.dockerignore` file and a health check endpoint.
+Put a small .NET 10 API into a Docker container with a multi-stage build, run it, and prove that the same image works with different config. Add a `.dockerignore` file and a health check endpoint.
 
 ## Steps
 
 1. Read `notes/04-docker-deployment.md` and `examples/04-docker-deployment.cs`.
 2. Create a minimal API with two endpoints: `GET /health` that returns `{ "status": "healthy" }`, and `GET /products` that returns a short hard-coded list.
 3. Add a `.dockerignore` file that excludes `bin/`, `obj/`, `.git/`, and any local settings file.
-4. Write a multi-stage Dockerfile: stage 1 uses `mcr.microsoft.com/dotnet/sdk:8.0` to restore and publish in Release mode; stage 2 uses `mcr.microsoft.com/dotnet/aspnet:8.0`, copies only the published files, runs as the `app` user, exposes port 8080, and sets `ASPNETCORE_URLS=http://+:8080`.
+4. Write a multi-stage Dockerfile: stage 1 uses `mcr.microsoft.com/dotnet/sdk:10.0` to restore and publish in Release mode; stage 2 uses `mcr.microsoft.com/dotnet/aspnet:10.0`, copies only the published files, runs as the `app` user, exposes port 8080, and sets `ASPNETCORE_URLS=http://+:8080`.
 5. Build the image with a version tag, not `latest`: `docker build -t shop-api:1.0.0 .`
 6. Run it: `docker run -d -p 8080:8080 --name shop shop-api:1.0.0`. Call `curl http://localhost:8080/health` and `curl http://localhost:8080/products`. Both must work.
 7. Stop the container, and run it again with a different environment variable, for example a different log level. Prove the same image runs with different config.

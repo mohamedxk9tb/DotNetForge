@@ -10,7 +10,7 @@ Add a working login endpoint to a Minimal API. A user logs in with a name and pa
 
 ## Steps
 
-1. Create a new Minimal API project with .NET 8, or use your Level 2 project.
+1. Create a new Minimal API project with .NET 10, or use your Level 2 project.
 2. Add the package `Microsoft.AspNetCore.Authentication.JwtBearer`.
 3. Add a `Jwt` section to `appsettings.json` with `Issuer` and a placeholder `Key`. Do not use a real secret here yet.
 4. Set the real dev secret with User Secrets: `dotnet user-secrets set "Jwt:Key" "a-long-random-dev-secret-at-least-32-chars"`.

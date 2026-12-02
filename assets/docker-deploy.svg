@@ -33,7 +33,7 @@
   <!-- server boxes -->
   <rect x="80" y="230" width="200" height="80" rx="8" fill="#f5f5f5" stroke="#1a1a2e" stroke-width="2"/>
   <text x="180" y="260" text-anchor="middle" font-size="15" font-weight="bold" fill="#1a1a2e">API Container</text>
-  <text x="180" y="284" text-anchor="middle" font-size="12" fill="#555555">.NET 8 app, port 8080</text>
+  <text x="180" y="284" text-anchor="middle" font-size="12" fill="#555555">.NET 10 app, port 8080</text>
 
   <rect x="300" y="230" width="200" height="80" rx="8" fill="#f5f5f5" stroke="#1a1a2e" stroke-width="2"/>
   <text x="400" y="260" text-anchor="middle" font-size="15" font-weight="bold" fill="#1a1a2e">SQL Server</text>

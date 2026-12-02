@@ -26,7 +26,7 @@ It proves the happy path with no discount: 100 times 2 is 200. What is missing: 
 
 ## Q7. What is wrong with the Dockerfile
 
-It is a single-stage build with the SDK image. The final image is huge, it contains the SDK and the source code, and it runs as root. Fix it with a multi-stage build: build in the SDK stage, copy only the published files into the small `aspnet:8.0` runtime stage, add `USER app`, and use a `.dockerignore` file. Also, `COPY . ./` before restore breaks the layer cache; copy the `.csproj` file and restore first.
+It is a single-stage build with the SDK image. The final image is huge, it contains the SDK and the source code, and it runs as root. Fix it with a multi-stage build: build in the SDK stage, copy only the published files into the small `aspnet:10.0` runtime stage, add `USER app`, and use a `.dockerignore` file. Also, `COPY . ./` before restore breaks the layer cache; copy the `.csproj` file and restore first.
 
 ## Q8. Recommend CQRS Lite, or no CQRS at all
 

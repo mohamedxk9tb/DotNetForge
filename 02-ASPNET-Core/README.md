@@ -58,7 +58,7 @@ Read the notes in order. Each note has a matching task and example.
 ## Prerequisites
 
 - Level 1 (modern C#) or the same basics: records, nullable reference types, `async`/`await`.
-- .NET 8 SDK installed. Check with `dotnet --version`.
+- .NET 10 SDK installed. Check with `dotnet --version`.
 - A tool to call APIs: `curl`, Postman, or your browser.
 
 ## Rules for This Level

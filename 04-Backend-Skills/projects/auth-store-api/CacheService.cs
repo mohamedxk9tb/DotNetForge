@@ -1,5 +1,5 @@
 // CacheService.cs - Cached product list for auth-store-api.
-// .NET 8, C# 12, nullable enabled.
+// .NET 10, C# 14, nullable enabled.
 // Uses IDistributedCache. Locally this is in-memory cache (see Program.cs).
 // In production, switch to Redis. This code does not change.
 // Product is defined in Program.cs. Do not define it again here.

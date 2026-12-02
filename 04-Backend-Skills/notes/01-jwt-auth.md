@@ -100,6 +100,36 @@ app.UseAuthentication();
 app.UseAuthorization();
 ```
 
+## How I hash passwords
+
+I never store a plain-text password, not even for a demo. I read the demo users from User Secrets at startup, I hash each password in memory with `PasswordHasher`, and I check a login with `VerifyHashedPassword`. I never compare a password with `==`.
+
+```csharp
+using Microsoft.AspNetCore.Identity;
+
+var hasher = new PasswordHasher<DemoUser>();
+
+// At startup: hash the password from config, keep only the hash in memory.
+var adminPassword = builder.Configuration["DemoUsers:Admin:Password"]!;
+var hashed = hasher.HashPassword(new DemoUser("1", "admin", "", "Admin"), adminPassword);
+var admin = new DemoUser("1", "admin", hashed, "Admin");
+
+// At login: verify the typed password against the stored hash.
+var result = hasher.VerifyHashedPassword(admin, admin.Password, request.Password);
+if (result == PasswordVerificationResult.Failed) return Results.Unauthorized();
+```
+
+I set the demo users with User Secrets:
+
+```bash
+dotnet user-secrets set "DemoUsers:Admin:UserName" "admin"
+dotnet user-secrets set "DemoUsers:Admin:Password" "<a-demo-password>"
+dotnet user-secrets set "DemoUsers:Sara:UserName" "sara"
+dotnet user-secrets set "DemoUsers:Sara:Password" "<another-demo-password>"
+```
+
+The app throws at startup if a demo user is missing, so a forgotten secret fails fast instead of silently logging nobody in.
+
 ## Line-by-line walkthrough
 
 `_secret` comes from `IConfiguration`: User Secrets, env vars, or `appsettings.json`. The `?? throw` line fails fast if it is missing.

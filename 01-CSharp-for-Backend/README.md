@@ -36,7 +36,7 @@ After this level, you can:
 
 ## Prerequisites
 
-- .NET 8 SDK installed.
+- .NET 10 SDK installed.
 - A code editor. VS Code is enough.
 - Basic C# syntax: variables, methods, classes, loops, if statements.
 - No database or web framework is needed for this level.
@@ -85,4 +85,4 @@ For the project, go to `projects/order-processor` and run:
 dotnet run
 ```
 
-Note: the code in this level was written for .NET 8 with nullable enabled. It builds clean with `dotnet build DotNetForge.sln` from the repo root (tested with .NET 8 SDK 8.0.428).
+Note: the code in this level was written for .NET 10 with nullable enabled. It builds clean with `dotnet build DotNetForge.sln` from the repo root (use .NET 10 SDK 10.0.115, pinned in `global.json`).

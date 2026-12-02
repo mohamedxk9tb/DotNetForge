@@ -13,7 +13,7 @@ A small Minimal API store built with EF Core and SQLite. It puts all six Level 3
 
 ## How to Run
 
-You need the .NET 8 SDK.
+You need the .NET 10 SDK.
 
 ```bash
 cd projects/store-api

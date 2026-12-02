@@ -1,5 +1,5 @@
 // AuthService.cs - JWT token creation for auth-store-api.
-// .NET 8, C# 12, nullable enabled.
+// .NET 10, C# 14, nullable enabled.
 // WARNING: demo code for learning only. Real apps must hash passwords,
 // use refresh tokens, and store users in a database.
 

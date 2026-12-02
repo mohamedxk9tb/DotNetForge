@@ -1,5 +1,5 @@
 // Example 06 - Rate Limiting
-// .NET 8, C# 12, nullable enabled.
+// .NET 10, C# 14, nullable enabled.
 // Login: 5 requests per minute per IP. General API: 100 per minute per IP.
 // Over the limit, the server returns 429 with a Retry-After header.
 

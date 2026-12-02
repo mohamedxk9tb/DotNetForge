@@ -12,18 +12,18 @@ A small store API that puts Level 4 together: JWT login, role checks, and a cach
 - `DELETE /products/{id}` — Admin only. Clears the cache.
 - `GET /orders/{id}` — owner or Admin only.
 
-Demo users (learning only):
+Demo users (learning only). I set them with User Secrets — no password lives in this repo:
 
 | User | Password | Role |
 | --- | --- | --- |
-| admin | admin123 | Admin |
-| sara | sara123 | User |
+| admin | from User Secrets | Admin |
+| sara | from User Secrets | User |
 
 Demo orders: order 1 belongs to sara (user id `2`), order 2 belongs to admin (user id `1`).
 
 ## How to Run
 
-You need the .NET 8 SDK. The project file is already in this folder, so just run it:
+You need the .NET 10 SDK. The project file is already in this folder, so just run it:
 
 ```bash
 cd 04-Backend-Skills/projects/auth-store-api
@@ -32,27 +32,31 @@ dotnet run
 
 The API runs on `http://localhost:5000` by default (check the console output for the exact port). Use that port in the curl commands below.
 
-`appsettings.json` ships with a demo-only JWT secret so `dotnet run` works at once. That secret is for local learning only. Never use it beyond this demo. To set your own secret, replace it with User Secrets (the real flow):
+`appsettings.json` ships no secret. I set the JWT secret and the demo users with User Secrets before the first run — the app throws at startup if any of them is missing:
 
 ```bash
 dotnet user-secrets init
 dotnet user-secrets set "Jwt:Key" "a-long-random-dev-secret-at-least-32-chars"
 dotnet user-secrets set "Jwt:Issuer" "DotNetForge"
+dotnet user-secrets set "DemoUsers:Admin:UserName" "admin"
+dotnet user-secrets set "DemoUsers:Admin:Password" "admin123"
+dotnet user-secrets set "DemoUsers:Sara:UserName" "sara"
+dotnet user-secrets set "DemoUsers:Sara:Password" "sara123"
 dotnet run
 ```
 
-User Secrets override `appsettings.json`, so the demo secret is never used once you set your own.
+User Secrets override `appsettings.json`. The demo passwords are hashed in memory at startup with `PasswordHasher` and checked with `VerifyHashedPassword` — I never compare a password with `==`, and no plain-text password lives in code or config. I use `admin123` and `sara123` here because they are the demo passwords the `.http` file in `tools/api-testing/auth-api.http` sends. They are learning-only demo values — never use them in a real app.
 
 For Redis in production, replace `AddDistributedMemoryCache()` in `Program.cs` with `AddStackExchangeRedisCache()` and set `Redis:Connection` in config. No other code changes.
 
 ## How to Test with curl
 
-Login as admin and save the token:
+Login as admin and save the token. Use the demo password you set with User Secrets:
 
 ```bash
 curl -X POST http://localhost:5000/login \
   -H "Content-Type: application/json" \
-  -d '{"userName":"admin","password":"admin123"}'
+  -d '{"userName":"admin","password":"<the password you set>"}'
 ```
 
 Copy the `token` value from the response, then use it:
@@ -79,7 +83,7 @@ curl -X POST http://localhost:5000/products \
 
 ## How to Test with a .http File
 
-Create a file named `test.http` next to the project:
+Create a file named `test.http` next to the project. Use the demo password you set with User Secrets in the login request:
 
 ```http
 @base = http://localhost:5000
@@ -88,7 +92,7 @@ Create a file named `test.http` next to the project:
 POST {{base}}/login
 Content-Type: application/json
 
-{"userName":"admin","password":"admin123"}
+{"userName":"admin","password":"<the password you set>"}
 
 ###
 GET {{base}}/me
@@ -109,8 +113,8 @@ In Visual Studio Code, the REST Client extension can run this file. In Visual St
 
 ## Security Warnings
 
-- **Demo only.** Demo passwords are plain text in code for learning. A real app must store a strong hash, never a plain password.
-- **Never commit a real secret.** The JWT secret must come from User Secrets in development and from env vars in production. `appsettings.json` ships a demo-only secret so the first run works; treat it as public and replace it with User Secrets before any real use. The app throws at startup if `Jwt:Key` is missing.
+- **Demo only.** Demo users come from User Secrets, and their passwords are hashed in memory at startup. A real app must store users in a database with a strong hash, never a plain password.
+- **Never commit a real secret.** The JWT secret must come from User Secrets in development and from env vars in production. `appsettings.json` ships no secret at all. The app throws at startup if `Jwt:Key` is missing or shorter than 32 characters.
 - **Short token life.** Tokens live for 15 minutes. There are no refresh tokens here. A real app needs refresh tokens and a revoke plan.
 - **Never log a token.** Do not log the full token, and do not put a token in a URL.
 - **Cache is not a database.** The product list in memory is demo data. The cache is only a fast copy. The real data source must be a database in production.
@@ -118,7 +122,7 @@ In Visual Studio Code, the REST Client extension can run this file. In Visual St
 
 ## 3 Decisions I Made
 
-1. **JWT with a 15-minute life, secret from config only.** A stateless token works across many servers, and a short life limits the damage if a token leaks. The secret is never in code, so it can change per environment without a code change.
+1. **JWT with a 15-minute life, secret from config only.** A stateless token works across many servers, and a short life limits the damage if a token leaks. The secret is never in code, so it can change per environment without a code change. Demo passwords are hashed in memory at startup with `PasswordHasher` and checked with `VerifyHashedPassword`, never compared as plain text.
 
 2. **Role check on the server, plus ownership check for orders.** `RequireAuthorization("AdminOnly")` runs before the handler, so a forgotten check inside the handler cannot open an admin endpoint. For orders, the role alone is not enough: a User can read only their own order, checked against the user id from the signed token, never from client input.
 

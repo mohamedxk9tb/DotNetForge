@@ -1,13 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <!-- Todo API — Level 2 Minimal API project.
-       .NET 8, C# 12, nullable enabled. No packages needed:
+       .NET 10, C# 14, nullable enabled. No packages needed:
        everything it uses is in the ASP.NET Core shared framework.
        Run it with: dotnet run -->
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
-    <LangVersion>12</LangVersion>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>14</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>

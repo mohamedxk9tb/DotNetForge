@@ -1,5 +1,5 @@
 // Example 02 - Roles and Authorization
-// .NET 8, C# 12, nullable enabled.
+// .NET 10, C# 14, nullable enabled.
 // Use with the JWT setup from example 01. The role comes from the signed token.
 
 using System.Security.Claims;

@@ -1,5 +1,5 @@
 // Example 05 - Safe File Upload
-// .NET 8, C# 12, nullable enabled.
+// .NET 10, C# 14, nullable enabled.
 // Rules: only JPG/PNG, max 2 MB, check magic bytes, rename with a GUID,
 // store outside wwwroot. Never trust the client file name or content type.
 
