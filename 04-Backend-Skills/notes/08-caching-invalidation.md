@@ -12,40 +12,54 @@ I added a cache and the home page got fast. Then a price changed, and users boug
 
 ### Clear on write
 
-I clear the cache on every product create, update, and delete. That is called cache invalidation on write — not "write-through invalidation". Write-through means writing to the cache and the store together, which is a different pattern. My rule: the write path clears, and the 60-second expiry is only a safety net, so even a missed clear goes stale for at most one minute.
+I clear the cache on every product create, update, and delete. My rule: the write path clears, and the 60-second expiry is only a safety net, so even a missed clear goes stale for at most one minute.
+
+> 💡 **If you see this term in other code:** "write-through" means writing to the cache and the store together — a different pattern from clearing on write.
 
 ```csharp
-// The write path clears, in the same place that writes.
-public async Task ClearProductsAsync(IDistributedCache cache)
+// CacheService: the write path bumps the version in the key.
+// The bump kills every paged key at once; the Remove clears the one
+// unpaged key. This is the real code from the auth-store-api CacheService.
+private int _version; // next to the _cache field from note 03.
+
+public Task ClearProductsAsync()
 {
-    // One list, one key: I remove the key I set in note 03.
-    await cache.RemoveAsync("products:page:1:20");
+    // One atomic bump: two writes at once cannot lose a bump.
+    Interlocked.Increment(ref _version);
+    return _cache.RemoveAsync("products:all");
 }
 
 app.MapPut("/products/{id:int}", async (int id, Product product,
-    IDistributedCache cache) =>
+    CacheService cache) =>
 {
     products[id] = product;
-    await ClearProductsAsync(cache);
+    await cache.ClearProductsAsync();
     return Results.Ok(product);
 });
 ```
 
-With many pages, one key per page is a trap: I would have to delete them all. Instead I put a version in the key — `products:v3:page:2:20` — and I bump the version on write. Every old key dies on its own. No delete loop, no missed page.
+With many pages, one key per page is a trap: I would have to delete them all. Instead I put a version in the key — `products:v3:page:2:20` — and I bump the version on write with `Interlocked.Increment`, so two writes at once cannot lose a bump. Every old key dies on its own. No delete loop, no missed page.
+
+```csharp
+// Do not do this: with many pages, I would have to delete them all,
+// and one missed page serves stale data. (distributedCache here is
+// the IDistributedCache, not the CacheService.)
+await distributedCache.RemoveAsync("products:page:1:20");
+```
 
 > 💡 **Why this matters:** a version in the key clears every page at once. I bump `v3` to `v4` on write, and every old key dies on its own. No `SCAN`, no delete loop.
 
 ### The stampede: one rebuild, not 200
 
-A cache stampede is a classic failure. The cache expires, 100 requests miss at once, and all hit the database. The short lock in note 03 stops that: one request rebuilds, the rest wait up to 2 seconds and read the fresh cache. If the rebuild fails, the lock is released and the next request tries again — a failed rebuild never poisons the lock.
+A cache stampede is a classic failure. The cache expires, 100 requests miss at once, and all hit the database. The short lock in note 03 stops that: one request rebuilds, and the rest wait up to 2 seconds and then read the cache again before they rebuild — double-checked locking. A waiter whose wait timed out waits briefly and reads once more, and only loads from the source itself when the cache is still empty. If the rebuild fails, the lock is released and the next request tries again — a failed rebuild never poisons the lock, and a failed cache write never becomes a 500, because note 03 wraps the `Set` in `try/catch`.
 
 ## What can go wrong
 
 - Stale data: a price changes, the cache is not cleared, and users buy at the old price. I always clear on write, and I test it.
-- A rebuild that fails while 100 requests wait: they all fall back to the database at once. My lock has a timeout, and the fallback in note 03 keeps the API up.
+- A rebuild that fails while 100 requests wait: they all fall back to the database at once. My lock has a timeout, and note 03 keeps the API up: a failed cache read falls back to the source, and a failed cache write is logged while the loaded items are still returned — the `Set` never throws a 500.
 - A lock held too long: the rebuild waits on a slow database while requests pile up. I keep the lock short and the rebuild to one page.
 
-> ⚠️ **Watch out:** to inspect my keys I run `SCAN 0 MATCH products:* COUNT 100` in `redis-cli` — never `KEYS products:*`. `KEYS` blocks the whole Redis server while it scans every key, and on a busy production server that is an outage I caused myself.
+> ⚠️ **Watch out:** after I switch to Redis, to inspect my keys I run `SCAN 0 MATCH products:* COUNT 100` in `redis-cli` — never `KEYS products:*`. `KEYS` blocks the whole Redis server while it scans every key, and on a busy production server that is an outage I caused myself.
 
 ## When to use it
 
@@ -60,7 +74,7 @@ A cache stampede is a classic failure. The cache expires, 100 requests miss at o
 
 1. I update a product price. The next request is a miss again, with the new price.
 2. I expire the cache, then I send 20 requests at once. Only one rebuilds — the rest read the fresh cache.
-3. I run `SCAN 0 MATCH products:* COUNT 100` in `redis-cli` and check my keys are there.
+3. After I switch to Redis, I run `SCAN 0 MATCH products:* COUNT 100` in `redis-cli` and check my keys are there.
 
 > 📌 **Remember:** the database is the source of truth. Always. I clear the fast copy when the truth changes.
 
@@ -74,3 +88,5 @@ A cache stampede is a classic failure. The cache expires, 100 requests miss at o
 ---
 
 ← Previous: [Caching with Redis](03-caching-redis.md) | [Next: Background Jobs →](04-background-jobs.md) | [↑ Level contents](../README.md)
+
+Task: [task3.md](../tasks/task3.md) | Example: [03-caching-redis.cs](../examples/03-caching-redis.cs)

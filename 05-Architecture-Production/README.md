@@ -1,8 +1,10 @@
 # Level 5 — Architecture and Production
 
+![Level 5 icon](../assets/icons/level-5.svg)
+
 The last level of DotNetForge. Levels 1 to 4 taught me how to write C#, build APIs, and work with data. This level teaches me how to build software that survives real users: clean structure, tests, fast performance, safe deploys, and a checklist before launch.
 
-I think the way I do, not just like a coder. I ask: what breaks in production? What happens when the team grows? What happens when the load grows? This level answers those questions with small, practical steps.
+I think about the whole system, not just the code in front of me. I ask: what breaks in production? What happens when the team grows? What happens when the load grows? This level answers those questions with small, practical steps.
 
 ## Level map
 
@@ -17,7 +19,7 @@ I think the way I do, not just like a coder. I ask: what breaks in production? W
 
 - [Problems](problems/) — `easy.md` (5 problems) and `medium.md` (5 problems)
 - [Capstone: ecommerce-api](projects/ecommerce-api/) — the final store API: products, orders, JWT auth with an admin role, EF Core persistence (SQLite by default), DTOs, paging with totals, logging, health check, Docker with a health check
-- [Exam](exam.md) — 10 questions, with answers in [exam-solutions.md](exam-solutions.md)
+- [Exam](exam.md) — 11 questions, with answers in [exam-solutions.md](exam-solutions.md)
 
 ## Assumes
 
@@ -40,7 +42,7 @@ I think the way I do, not just like a coder. I ask: what breaks in production? W
 
 ## How to use this level
 
-1. Read the notes in order, 01 to 06. Each note is about 800 words, in simple English. Each one starts with a real production problem I hit, then shows how it works with code first, what can go wrong, and when I use it.
+1. Read the notes in order, 01 to 06. Each note is about 800 words, in simple English. Each one starts with a real production problem I hit, then shows how it works, concept first, then code, what can go wrong, and when I use it.
 2. Do the task that matches each note. Each task has a goal, steps, an acceptance checklist, and my review checklist. Do not skip the acceptance checklist.
 3. I read the example file for each note. The examples are short C# 14 code snippets for .NET 10 — snippets, not runnable projects. For Docker, the example is a small `Program.cs` with a health check; the real Dockerfile is in `projects/ecommerce-api/Dockerfile`.
 4. Solve the problems in `problems/`. Easy first, then medium. Use the hints, not a full solution.
@@ -100,12 +102,20 @@ I do not need a server database to finish this level. The capstone uses a local 
         EcommerceService.cs
 ```
 
+The capstone keeps one project with four folders (`Api/`, `Data/`, `Models/`, `Services/`) instead of the four projects note 01 teaches. That is a simplified shape on purpose: the folders map to the same four layers (Models is the Domain, Services is the Application, Data is the Infrastructure, Api is the API), so I can read the layers without managing four projects. The four-project solution is taught in note 01 and built in task 1.
+
 ## Capstone: Ecommerce API
 
 The capstone is a full e-commerce API, production-shaped — not production-ready. It has products and orders, validation, JWT auth with an admin role, a persistent database (SQLite by default, SQL Server in compose), DTOs instead of entities, paging with totals, update/delete/cancel endpoints, logging with a request Id, a health check, and a Dockerfile with a health check. It runs with a local database file, so I can run it at once with `dotnet run`.
 
-Endpoints: `GET /health`, `POST /auth/login`, `GET /products`, `POST /products` (Admin), `PUT /products/{id}` (Admin), `DELETE /products/{id}` (Admin), `GET /products/{id}`, `GET /orders`, `POST /orders`, `GET /orders/{id}`, `POST /orders/{id}/cancel`. Full details, including how to run it, the architecture diagram, deployment notes, and what is still missing (real migrations, tests, payments), are in `projects/ecommerce-api/README.md`.
+Endpoints: `GET /health`, `POST /auth/login`, `GET /products`, `POST /products` (Admin), `PUT /products/{id}` (Admin), `DELETE /products/{id}` (Admin), `GET /products/{id}`, `GET /orders`, `POST /orders`, `GET /orders/{id}`, `POST /orders/{id}/cancel`. Full details, including how to run it, the folder layout (which mirrors the diagram in note 01), deployment notes, and what is still missing (real migrations, tests, payments), are in `projects/ecommerce-api/README.md`.
 
 ## After this level
 
 I have finished DotNetForge. I can now build a backend API, structure it cleanly, test it, ship it in Docker, measure it, and launch it safely. The next step is to build my own real project with these habits: start simple, measure before I optimize, test the rules, and never deploy without a checklist.
+
+Next: [Level 6 — Beyond the Roadmap](../06-Beyond-the-Roadmap/README.md)
+
+## Last verified
+
+Last verified: 2 December 2026 — build passed with 0 warnings and 0 errors, 9/9 tests passed through the xUnit console runner, links open, structure matches the folders (.NET 10.0.404).

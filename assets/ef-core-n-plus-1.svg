@@ -6,22 +6,22 @@
   <!-- BAD -->
   <rect x="30" y="70" width="360" height="280" rx="8" fill="#fde8e8" stroke="#b91c1c" stroke-width="2"/>
   <text x="210" y="100" text-anchor="middle" font-size="17" font-weight="bold" fill="#b91c1c">BAD — 1 + N queries</text>
-  <text x="210" y="130" text-anchor="middle" font-size="13" fill="#1a1a2e">1 query: get 100 orders</text>
-  <text x="210" y="155" text-anchor="middle" font-size="13" fill="#1a1a2e">+ 100 queries: items of each order</text>
+  <text x="210" y="130" text-anchor="middle" font-size="13" fill="#1a1a2e">1 query: get 100 products</text>
+  <text x="210" y="155" text-anchor="middle" font-size="13" fill="#1a1a2e">+ 100 queries: FindAsync per product</text>
   <text x="210" y="180" text-anchor="middle" font-size="13" fill="#1a1a2e">= 101 queries for one page</text>
   <g font-size="13" fill="#1a1a2e">
     <rect x="60" y="200" width="300" height="30" rx="6" fill="#ffffff" stroke="#1a1a2e"/>
-    <text x="210" y="220" text-anchor="middle">SELECT * FROM Orders</text>
+    <text x="210" y="220" text-anchor="middle">SELECT * FROM Products</text>
     <rect x="60" y="240" width="300" height="30" rx="6" fill="#ffffff" stroke="#1a1a2e"/>
-    <text x="210" y="260" text-anchor="middle">SELECT * FROM Items WHERE OrderId = 1</text>
+    <text x="210" y="260" text-anchor="middle">SELECT * FROM Categories WHERE Id = 1</text>
     <rect x="60" y="280" width="300" height="30" rx="6" fill="#ffffff" stroke="#1a1a2e"/>
-    <text x="210" y="300" text-anchor="middle">SELECT * FROM Items WHERE OrderId = 2</text>
+    <text x="210" y="300" text-anchor="middle">SELECT * FROM Categories WHERE Id = 2</text>
     <text x="210" y="336" text-anchor="middle" font-size="13" fill="#b91c1c">... and 98 more</text>
   </g>
 
   <!-- GOOD -->
   <rect x="410" y="70" width="360" height="280" rx="8" fill="#e8f5e9" stroke="#1a1a2e" stroke-width="2"/>
-  <text x="590" y="100" text-anchor="middle" font-size="17" font-weight="bold" fill="#1a1a2e">GOOD — 1 or 2 queries</text>
+  <text x="590" y="100" text-anchor="middle" font-size="17" font-weight="bold" fill="#1a1a2e">GOOD — 1 query</text>
   <text x="590" y="130" text-anchor="middle" font-size="13" fill="#1a1a2e">Include() loads related data</text>
   <text x="590" y="155" text-anchor="middle" font-size="13" fill="#1a1a2e">in the same query</text>
   <text x="590" y="180" text-anchor="middle" font-size="13" fill="#1a1a2e">Or Select() takes only</text>

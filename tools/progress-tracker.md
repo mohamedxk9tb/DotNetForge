@@ -16,6 +16,7 @@ Track your way through DotNetForge. One box per step. Tick a box only when the s
 
 ## Level 1 — Modern C# for Backend
 
+- [ ] Note 00 read (The C# I need before Level 2)
 - [ ] Note 01 read + example run
 - [ ] Note 02 read + example run
 - [ ] Note 03 read + example run
@@ -37,6 +38,7 @@ Track your way through DotNetForge. One box per step. Tick a box only when the s
 
 ## Level 2 — ASP.NET Core
 
+- [ ] Note 00 read (Web foundations)
 - [ ] Note 01 read + example run
 - [ ] Note 02 read + example run
 - [ ] Note 03 read + example run
@@ -81,15 +83,15 @@ Track your way through DotNetForge. One box per step. Tick a box only when the s
 ## Level 4 — Real Backend Skills
 
 - [ ] Note 01 read + example run
+- [ ] Note 07 read (JWT traps)
 - [ ] Note 02 read + example run
 - [ ] Note 03 read + example run
-- [ ] Note 04 read + example run
-- [ ] Note 05 read + example run
-- [ ] Note 06 read + example run
-- [ ] Note 07 read (JWT traps)
 - [ ] Note 08 read (Caching invalidation and stampedes)
+- [ ] Note 04 read + example run
 - [ ] Note 09 read (Retry and dead-letter queue)
+- [ ] Note 05 read + example run
 - [ ] Note 10 read (File download, storage, and limits)
+- [ ] Note 06 read + example run
 - [ ] Task 1 done
 - [ ] Task 2 done
 - [ ] Task 3 done
@@ -128,12 +130,13 @@ Track your way through DotNetForge. One box per step. Tick a box only when the s
 
 - [ ] Note 01 read (SignalR)
 - [ ] Note 02 read (gRPC)
+- [ ] Note 10 read (gRPC Advanced: Money, Nullability, and Field Numbers)
 - [ ] Note 03 read (RabbitMQ and the Outbox)
+- [ ] Note 08 read (Kafka)
 - [ ] Note 04 read (Azure)
 - [ ] Note 05 read (Testcontainers)
 - [ ] Note 06 read (Refresh token rotation)
 - [ ] Note 07 read (Reuse detection)
-- [ ] Note 08 read (Kafka)
 - [ ] Note 09 read (Refresh rate limiting)
 - [ ] Task 1 done
 - [ ] Task 2 done

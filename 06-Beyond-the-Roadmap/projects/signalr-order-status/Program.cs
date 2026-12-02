@@ -48,8 +48,12 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
         // MapInboundClaims = false: the handler must not rename JWT claims
-        // on the way in ("sub" stays "sub"). With the default true,
-        // User.FindFirst("sub") returns null.
+        // on the way in. My tokens already carry the short standard names
+        // ("sub", "role"), so they arrive exactly as written.
+        // NameClaimType = "sub" tells the framework that "sub" is the user
+        // id — that is also what SignalR reads for Context.UserIdentifier —
+        // and RoleClaimType = "role" tells it where the role lives, so
+        // IsInRole resolves from the short name.
         options.MapInboundClaims = false;
         options.TokenValidationParameters = new TokenValidationParameters
         {
@@ -60,6 +64,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidIssuer = jwtIssuer,
             ValidAudience = jwtAudience,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
+            NameClaimType = "sub",
+            RoleClaimType = "role",
             // ClockSkew = Zero: the 5-minute default lets an expired token
             // pass for 5 more minutes — a third of a 15-minute life.
             ClockSkew = TimeSpan.Zero
@@ -90,26 +96,31 @@ app.UseAuthorization();
 app.MapHub<OrdersHub>("/hubs/orders");
 
 // Demo login: alice and bob, both role Customer; admin is role Admin.
-// Passwords come from DemoAuth:* configuration (env vars DemoAuth__AlicePassword, ...).
-// In Development only, a missing password falls back to a dev-only default.
+// Passwords come from DemoAuth:* configuration only — the dev-only
+// defaults live in appsettings.Development.json (gitignored, local),
+// or in environment variables (DemoAuth__AlicePassword, ...), or in
+// user secrets. There is no password fallback in code: if a password
+// is not configured, that user cannot log in, and the app says so.
 app.MapPost("/auth/login", (LoginRequest request, TimeProvider time) =>
 {
     var users = new Dictionary<string, (string Password, string Role)>
     {
-        ["alice"] = (GetDemoPassword(app, "AlicePassword", "alice-dev-only"), "Customer"),
-        ["bob"] = (GetDemoPassword(app, "BobPassword", "bob-dev-only"), "Customer"),
-        ["admin"] = (GetDemoPassword(app, "AdminPassword", "admin-dev-only"), "Admin")
+        ["alice"] = (GetDemoPassword(app, "AlicePassword"), "Customer"),
+        ["bob"] = (GetDemoPassword(app, "BobPassword"), "Customer"),
+        ["admin"] = (GetDemoPassword(app, "AdminPassword"), "Admin")
     };
     if (!users.TryGetValue(request.Username, out var user)
-        || !CryptographicOperations.FixedTimeEquals(
-            Encoding.UTF8.GetBytes(request.Password),
-            Encoding.UTF8.GetBytes(user.Password)))
-        return Results.Unauthorized();
+        || string.IsNullOrWhiteSpace(user.Password)
+        || !PasswordMatches(request.Password, user.Password))
+        return Results.Json(new { Error = "Invalid login." }, statusCode: 401);
 
+    // The token carries the short names "sub" (the user name here) and
+    // "role". Validation sets NameClaimType = "sub", so
+    // Context.UserIdentifier in the hub resolves to this same "sub" value.
     var claims = new[]
     {
-        new Claim(ClaimTypes.NameIdentifier, request.Username),
-        new Claim(ClaimTypes.Role, user.Role)
+        new Claim(JwtRegisteredClaimNames.Sub, request.Username),
+        new Claim("role", user.Role)
     };
     var token = new JwtSecurityToken(
         issuer: jwtIssuer, audience: jwtAudience, claims: claims,
@@ -125,7 +136,7 @@ app.MapGet("/orders/{id}", (string id, IOrderStore store, ClaimsPrincipal user) 
     var order = store.Get(id);
     if (order is null)
         return Results.NotFound();
-    if (order.OwnerUserId != user.FindFirstValue(ClaimTypes.NameIdentifier) && !user.IsInRole("Admin"))
+    if (order.OwnerUserId != user.FindFirstValue("sub") && !user.IsInRole("Admin"))
         return Results.Forbid();
     return Results.Ok(new { order.Id, order.Status, order.OwnerUserId });
 }).RequireAuthorization();
@@ -137,7 +148,7 @@ app.MapPost("/orders/{id}/ship", async (string id, IOrderStore store, OrderNotif
     var order = store.Get(id);
     if (order is null)
         return Results.NotFound();
-    if (order.OwnerUserId != user.FindFirstValue(ClaimTypes.NameIdentifier) && !user.IsInRole("Admin"))
+    if (order.OwnerUserId != user.FindFirstValue("sub") && !user.IsInRole("Admin"))
         return Results.Forbid();
     if (order.Status != "Created")
         return Results.Conflict(new { error = $"Only a Created order can ship (status is {order.Status})." });
@@ -149,17 +160,28 @@ app.MapPost("/orders/{id}/ship", async (string id, IOrderStore store, OrderNotif
 
 app.Run();
 
-static string GetDemoPassword(WebApplication application, string key, string devDefault)
+static string GetDemoPassword(WebApplication application, string key)
 {
     var value = application.Configuration[$"DemoAuth:{key}"];
     if (!string.IsNullOrWhiteSpace(value))
         return value;
-    if (application.Environment.IsDevelopment())
-    {
-        Console.WriteLine($"WARNING: DemoAuth:{key} is not set. I use a dev-only default password.");
-        return devDefault;
-    }
+    // No fallback in code: an unconfigured demo user cannot log in.
+    // The empty password never matches, because the login handler
+    // rejects an empty expected password before comparing.
+    Console.WriteLine($"WARNING: DemoAuth:{key} is not set. That demo user cannot log in until it is set (see README.md).");
     return string.Empty;
+}
+
+// FixedTimeEquals throws when the two byte arrays have different lengths,
+// so I compare SHA-256 hashes instead: two hashes are always 32 bytes,
+// and a wrong password of any length returns 401, never a 500.
+static bool PasswordMatches(string given, string expected)
+{
+    if (string.IsNullOrEmpty(expected) || string.IsNullOrEmpty(given))
+        return false;
+    return CryptographicOperations.FixedTimeEquals(
+        SHA256.HashData(Encoding.UTF8.GetBytes(given)),
+        SHA256.HashData(Encoding.UTF8.GetBytes(expected)));
 }
 
 // This class makes Program testable from a test project.

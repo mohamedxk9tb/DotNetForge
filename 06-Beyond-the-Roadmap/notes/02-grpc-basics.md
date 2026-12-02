@@ -1,6 +1,8 @@
 # 02 — gRPC Basics
 
-**TL;DR:** gRPC is a fast way for two services I own to talk, using a `.proto` contract and binary messages.
+## TL;DR
+
+gRPC is a fast way for two services I own to talk, using a `.proto` contract and binary messages.
 I add a deadline to every call, and I reuse one channel for the whole app lifetime.
 
 ## The problem I hit
@@ -25,7 +27,37 @@ message PriceRequest { string product_id = 1; }
 message PriceResponse { string product_id = 1; int64 price_cents = 2; string currency = 3; }
 ```
 
+The `.proto` file alone does nothing until I tell the project about it. The server project needs the `GrpcServices="Server"` item, the client project needs `GrpcServices="Client"` — without the item, no code is generated and the `PriceService` types do not exist.
+
+```xml
+<!-- Server .csproj -->
+<ItemGroup>
+  <Protobuf Include="Protos\pricing.proto" GrpcServices="Server" />
+</ItemGroup>
+
+<!-- Client (shop API) .csproj -->
+<ItemGroup>
+  <Protobuf Include="Protos\pricing.proto" GrpcServices="Client" />
+</ItemGroup>
+```
+
+Packages:
+
+```bash
+dotnet add package Grpc.AspNetCore Grpc.Net.Client Grpc.Tools # server, client, codegen
+```
+
+The server registers gRPC and maps the service. Without `MapGrpcService`, the service exists but no request ever reaches it.
+
 ```csharp
+// Server Program.cs
+builder.Services.AddGrpc();
+builder.Services.AddSingleton(TimeProvider.System);
+
+var app = builder.Build();
+app.MapGrpcService<PriceGrpcService>();
+app.Run();
+
 // Server: known product → price, unknown → NotFound.
 public sealed class PriceGrpcService : PriceService.PriceServiceBase
 {
@@ -42,82 +74,38 @@ public sealed class PriceGrpcService : PriceService.PriceServiceBase
         });
     }
 }
+```
 
-// Client: ONE channel in DI, reused.
+The client registers one channel for the whole app lifetime, and one typed client built from it. The channel is a singleton; the client is scoped, so each request gets the same channel through its own client.
+
+```csharp
+// Client (shop API) Program.cs
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(GrpcChannel.ForAddress("https://pricing.internal:5001"));
 builder.Services.AddScoped(sp => new PriceService.PriceServiceClient(sp.GetRequiredService<GrpcChannel>()));
 
-// The call, with a 2-second deadline.
-var client = sp.GetRequiredService<PriceService.PriceServiceClient>();
-var reply = await client.GetPriceAsync(new PriceRequest { ProductId = "keyboard" },
-    new CallOptions(deadline: DateTime.UtcNow.AddSeconds(2)));
-var price = reply.PriceCents / 100m; // cents to dollars
-```
-
-Packages:
-
-```bash
-dotnet add package Grpc.AspNetCore Grpc.Net.Client Grpc.Tools # server, client, codegen
-```
-
-### Money: proto3 has no decimal
-
-I send money as integer cents, converting to dollars only for display. For fractions of a cent I use `Money` with units and nanos — never `float` or `double`.
-
-```proto
-message Money { int64 units = 1; int32 nanos = 2; } // 19.99 = 19 units + 990,000,000 nanos
-```
-
-```csharp
-// Nanos is 0..999,999,999 for a positive price.
-public static Money ToMoney(decimal price)
+// The call, with a 2-second deadline, inside an endpoint.
+// sp above is the service provider of that scoped registration —
+// it resolves the channel the client needs.
+app.MapGet("/price/{id}", async (string id, PriceService.PriceServiceClient client, TimeProvider time) =>
 {
-    var units = Math.Truncate(price);
-    return new() { Units = (long)units, Nanos = (int)((price - units) * 1_000_000_000m) };
-}
-
-public static decimal ToDecimal(Money money) => money.Units + money.Nanos / 1_000_000_000m;
+    var reply = await client.GetPriceAsync(new PriceRequest { ProductId = id },
+        new CallOptions(deadline: time.GetUtcNow().AddSeconds(2).UtcDateTime));
+    return Results.Ok(new { price = reply.PriceCents / 100m }); // cents to dollars
+});
 ```
 
-### Nullability: proto3 cannot tell "not set" from zero
-
-A plain proto3 field has no presence: unset `int32` reads as `0`, unset `string` as `""`. When "not set" differs from zero, I use `optional` or a wrapper type.
-
-```proto
-import "google/protobuf/wrappers.proto";
-
-message Product {
-  string id = 1;
-  optional int32 discount_percent = 2; // check HasDiscountPercent
-  google.protobuf.StringValue nickname = 3; // a real null
-}
-```
-
-`optional` gives presence tracking (`HasDiscountPercent`); wrappers map to nullable C# types (`int?`, `string?`). I use them only where null means something.
-
-### Field numbers: never reuse, keep 1–15 for common fields
-
-Numbers 1–15 take one byte on the wire, so I keep them for fields in every message. I never reuse a deleted number: an old client still sends it. I mark deleted fields as reserved:
-
-```proto
-message PriceResponse {
-  string product_id = 1;
-  int64 price_cents = 2;
-  string currency = 3;
-  reserved 4;          // deleted
-  reserved "old_name";
-}
-```
-
-Numbers 19000–19999 are reserved by protobuf itself.
+The deadline comes from `TimeProvider`, never from `DateTime.UtcNow` — Level 4, note 07 bans `DateTime.UtcNow` because tests cannot freeze it. `TimeProvider.System` is the real clock; in a test I swap it for a `FakeTimeProvider`.
 
 > 💡 **Why this matters:** a wrong field name is a build error, not a runtime surprise at 3 AM.
 
 ## What can go wrong
 
 - **No deadline.** A slow service hangs the caller.
-- **Breaking the contract.** Renaming a field or reusing a number breaks old clients.
-- **Treating 0 as "not set".** An unset field reads as 0.
+- **No `MapGrpcService`.** The service is registered but unreachable.
+- **No `<Protobuf>` item.** No code is generated, so the build fails on missing types.
+- **A channel per request.** A new channel per request leaks connections. One channel, reused.
+- **Breaking the contract.** Renaming a field or reusing a number breaks old clients — see note 10.
 
 ## When to use it
 
@@ -132,22 +120,22 @@ Numbers 19000–19999 are reserved by protobuf itself.
 1. I write the `.proto` file and generate the code.
 2. A known Id returns a price; an unknown one returns `NotFound`.
 3. I add a 2-second deadline and reuse one channel.
-4. I add a field with a fresh number; the old client still works.
-5. I convert 19.99m to `Money` and back.
+4. I stop the pricing service and check that the shop answers fast with a clear error instead of hanging.
 
-> 📌 **Remember:** I never reuse a field number — a deleted one stays reserved.
+> 📌 **Remember:** every call has a deadline, one channel is reused, and the `.proto` file is the contract.
 
 ## Exit checklist
 
-- [ ] Every call has a deadline.
+- [ ] Every call has a deadline, from `TimeProvider`.
 - [ ] One channel, reused.
 - [ ] An unknown product returns `NotFound`.
-- [ ] The `.proto` change is backward compatible.
-- [ ] Money uses `Money` or cents, never float.
-- [ ] A deleted field number stays reserved.
+- [ ] The server maps the service with `MapGrpcService`.
+- [ ] The `.proto` file is listed in both `.csproj` files.
 
 ---
 
-← Previous: [SignalR: Real-Time Messages](01-signalr-realtime.md) | [Next: Messaging: RabbitMQ and the Outbox →](03-messaging-rabbitmq-kafka.md) | [↑ Appendix contents](../README.md)
+← Previous: [SignalR: Real-Time Messages](01-signalr-realtime.md) | [Next: gRPC Advanced →](10-grpc-advanced.md) | [↑ Appendix contents](../README.md)
 
 Official docs: [gRPC services with ASP.NET Core — Microsoft Learn](https://learn.microsoft.com/en-us/aspnet/core/grpc/)
+
+Task: [task2.md](../tasks/task2.md)

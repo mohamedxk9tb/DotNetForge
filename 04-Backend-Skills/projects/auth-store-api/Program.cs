@@ -71,6 +71,20 @@ builder.Services.AddSingleton<AuthService>();
 // Jobs that fail 3 times land in DeadLetterQueue (see DeadLetterQueue.cs).
 builder.Services.AddSingleton<JobQueue>();
 builder.Services.AddSingleton<DeadLetterQueue>();
+
+// Demo data. In a real app, use a database.
+// I use ConcurrentDictionary, not List: many requests read and write
+// these at the same time, and a shared List is not thread-safe.
+// The email lives on the order itself, so the email job needs only
+// the order id — EmailWorker reads the email from this store.
+// I create the store before builder.Build() and register it, so the
+// worker can take it through its constructor.
+var orders = new ConcurrentDictionary<int, Order>(new[]
+{
+    new KeyValuePair<int, Order>(1, new(1, "2", 25.50m, "sara@example.com")),
+    new KeyValuePair<int, Order>(2, new(2, "1", 999.99m, "admin@example.com")),
+});
+builder.Services.AddSingleton(orders);
 builder.Services.AddHostedService<EmailWorker>();
 
 // Rate limiting: login is the first target for bots, so it gets a
@@ -87,8 +101,9 @@ builder.Services.AddRateLimiter(options =>
                 ((int)retryAfter.TotalSeconds).ToString();
         }
         context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        context.HttpContext.Response.ContentType = "application/json";
         await context.HttpContext.Response.WriteAsync(
-            "Too many requests. Try again later.", token);
+            "{\"Error\":\"Too many requests. Try again later.\"}", token);
     };
 
     options.AddPolicy("login", context =>
@@ -106,8 +121,12 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
         // MapInboundClaims = false: the handler must not rename JWT claims
-        // on the way in ("sub" stays "sub"). With the default true,
-        // User.FindFirst("sub") returns null.
+        // on the way in. My tokens already carry the short standard names
+        // ("sub", "name", "role"), so they arrive exactly as written.
+        // NameClaimType = "sub" tells the framework that "sub" is the user
+        // id, and RoleClaimType = "role" tells it where the role lives:
+        // ClaimsIdentity.Name, IsInRole, and RequireRole all resolve from
+        // these short names.
         options.MapInboundClaims = false;
         options.TokenValidationParameters = new TokenValidationParameters
         {
@@ -119,6 +138,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidAudience = builder.Configuration["Jwt:Audience"] ?? "DotNetForge-Api",
             IssuerSigningKey = new SymmetricSecurityKey(
                 Encoding.UTF8.GetBytes(jwtKey)),
+            NameClaimType = "sub",
+            RoleClaimType = "role",
             // ClockSkew = Zero: the 5-minute default lets an expired token
             // pass for 5 more minutes — a third of a 15-minute life.
             ClockSkew = TimeSpan.Zero
@@ -146,11 +167,8 @@ var products = new ConcurrentDictionary<int, Product>(new[]
     new KeyValuePair<int, Product>(3, new(3, "Keyboard", 49.99m)),
 });
 
-var orders = new ConcurrentDictionary<int, Order>(new[]
-{
-    new KeyValuePair<int, Order>(1, new(1, "2", 25.50m)),
-    new KeyValuePair<int, Order>(2, new(2, "1", 999.99m)),
-});
+// The orders store is created and registered above, before
+// builder.Build(), so EmailWorker can read it through DI.
 
 // ProductId -> saved image file name (GUID name, never the user name).
 var productImages = new ConcurrentDictionary<int, string>();
@@ -161,10 +179,10 @@ var productImages = new ConcurrentDictionary<int, string>();
 app.MapPost("/login", (LoginRequest request, AuthService auth) =>
 {
     var user = users.FirstOrDefault(u => u.UserName == request.UserName);
-    if (user is null) return Results.Unauthorized();
+    if (user is null) return Results.Json(new { Error = "Invalid login." }, statusCode: 401);
 
     var check = hasher.VerifyHashedPassword(user, user.Password, request.Password);
-    if (check == PasswordVerificationResult.Failed) return Results.Unauthorized();
+    if (check == PasswordVerificationResult.Failed) return Results.Json(new { Error = "Invalid login." }, statusCode: 401);
 
     var token = auth.CreateToken(user.Id, user.UserName, user.Role);
     return Results.Ok(new { Token = token, Role = user.Role });
@@ -173,8 +191,10 @@ app.MapPost("/login", (LoginRequest request, AuthService auth) =>
 // Who am I? Any logged-in user.
 app.MapGet("/me", (ClaimsPrincipal user) =>
 {
-    var name = user.FindFirstValue(ClaimTypes.Name);
-    var role = user.FindFirstValue(ClaimTypes.Role);
+    // The token carries the short names "name" and "role", so I read
+    // those — not the long ClaimTypes.* names this token never carries.
+    var name = user.FindFirstValue("name");
+    var role = user.FindFirstValue("role");
     return Results.Ok(new { Name = name, Role = role });
 }).RequireAuthorization();
 
@@ -202,7 +222,7 @@ app.MapPost("/products", async (Product product, CacheService cache) =>
 {
     if (!products.TryAdd(product.Id, product))
     {
-        return Results.Conflict($"A product with id {product.Id} already exists.");
+        return Results.Conflict(new { Error = $"A product with id {product.Id} already exists." });
     }
     await cache.ClearProductsAsync();
     return Results.Created($"/products/{product.Id}", product);
@@ -215,9 +235,9 @@ app.MapPut("/products/{id:int}", async (int id, Product updated, CacheService ca
 {
     if (updated.Id != 0 && updated.Id != id)
     {
-        return Results.BadRequest("The id in the URL and the id in the body must match.");
+        return Results.BadRequest(new { Error = "The id in the URL and the id in the body must match." });
     }
-    if (!products.ContainsKey(id)) return Results.NotFound();
+    if (!products.ContainsKey(id)) return Results.NotFound(new { Error = "Product not found." });
 
     var product = updated with { Id = id };
     products[id] = product;
@@ -228,40 +248,41 @@ app.MapPut("/products/{id:int}", async (int id, Product updated, CacheService ca
 // Admin only: delete a product, then clear the cache.
 app.MapDelete("/products/{id:int}", async (int id, CacheService cache) =>
 {
-    if (!products.TryRemove(id, out _)) return Results.NotFound();
+    if (!products.TryRemove(id, out _)) return Results.NotFound(new { Error = "Product not found." });
     productImages.TryRemove(id, out _);
     await cache.ClearProductsAsync();
     return Results.NoContent();
 }).RequireAuthorization("AdminOnly");
 
 // Admin only: upload a product image. Only JPG/PNG, max 2 MB.
-// No DisableAntiforgery() here: this project has no antiforgery
-// middleware, so that call would change nothing. If I add
-// AddAntiforgery later, curl must send the token instead.
+// No DisableAntiforgery() here: validation only starts when an
+// endpoint opts in with .ValidateAntiforgery() (in MVC it is
+// automatic). Adding AddAntiforgery alone does not turn it on for
+// a Minimal API endpoint, so there is nothing to disable here.
 // The request-size limit below rejects an oversized upload before
 // my code runs. The Length check after it runs only after Kestrel
 // has already buffered the file, so it is a second check, not the
 // first line of defence.
 app.MapPost("/products/{id:int}/image", async (int id, IFormFile file) =>
 {
-    if (!products.ContainsKey(id)) return Results.NotFound("Product does not exist.");
+    if (!products.ContainsKey(id)) return Results.NotFound(new { Error = "Product does not exist." });
 
     if (file is null || file.Length == 0)
-        return Results.BadRequest("No file was uploaded.");
+        return Results.BadRequest(new { Error = "No file was uploaded." });
 
     if (file.Length > 2 * 1024 * 1024)
-        return Results.BadRequest("File is too large. Max size is 2 MB.");
+        return Results.BadRequest(new { Error = "File is too large. Max size is 2 MB." });
 
     var allowed = new[] { ".jpg", ".jpeg", ".png" };
     var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
     if (!allowed.Contains(extension))
-        return Results.BadRequest("Only .jpg and .png files are allowed.");
+        return Results.BadRequest(new { Error = "Only .jpg and .png files are allowed." });
 
     await using var stream = file.OpenReadStream();
     var header = new byte[8];
     var read = await stream.ReadAsync(header);
     if (read < 4 || !IsImageHeader(header))
-        return Results.BadRequest("File content is not a valid image.");
+        return Results.BadRequest(new { Error = "File content is not a valid image." });
 
     var safeName = $"{Guid.NewGuid()}{extension}";
     var folder = Path.Combine(Directory.GetCurrentDirectory(), "uploads");
@@ -282,9 +303,9 @@ app.MapPost("/products/{id:int}/image", async (int id, IFormFile file) =>
 // content type. I never serve the uploads folder directly.
 app.MapGet("/products/{id:int}/image", (int id) =>
 {
-    if (!productImages.TryGetValue(id, out var fileName)) return Results.NotFound();
+    if (!productImages.TryGetValue(id, out var fileName)) return Results.NotFound(new { Error = "Product image not found." });
     var path = Path.Combine(Directory.GetCurrentDirectory(), "uploads", fileName);
-    if (!File.Exists(path)) return Results.NotFound();
+    if (!File.Exists(path)) return Results.NotFound(new { Error = "Product image not found." });
     var contentType = Path.GetExtension(fileName).ToLowerInvariant() switch
     {
         ".png" => "image/png",
@@ -305,9 +326,9 @@ static bool IsImageHeader(byte[] header)
 // Owner or Admin. No one else can read an order.
 app.MapGet("/orders/{id:int}", (int id, ClaimsPrincipal user) =>
 {
-    if (!orders.TryGetValue(id, out var order)) return Results.NotFound();
+    if (!orders.TryGetValue(id, out var order)) return Results.NotFound(new { Error = "Order not found." });
 
-    var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
+    var userId = user.FindFirstValue("sub");
     var isAdmin = user.IsInRole(Roles.Admin);
     if (!isAdmin && order.UserId != userId) return Results.Forbid();
 
@@ -316,7 +337,9 @@ app.MapGet("/orders/{id:int}", (int id, ClaimsPrincipal user) =>
 
 // Anyone logged in: create an order, fast. I save the order, enqueue
 // the confirmation email, and return 201 at once. The slow email runs
-// in EmailWorker, with retries. The request never waits for it.
+// in EmailWorker, with retries. The request never waits for the email,
+// unless the queue is full: a full queue makes the writer wait
+// (backpressure by design).
 // The email address comes from the request: it is where I send the
 // confirmation for this order. The id is optional: I use the given id
 // when it is there (so I can send order 999 and watch its first email
@@ -327,20 +350,22 @@ app.MapGet("/orders/{id:int}", (int id, ClaimsPrincipal user) =>
 app.MapPost("/orders", async (CreateOrderRequest request, JobQueue queue, ClaimsPrincipal user) =>
 {
     if (request.Total <= 0)
-        return Results.BadRequest("Total must be more than zero.");
+        return Results.BadRequest(new { Error = "Total must be more than zero." });
     if (string.IsNullOrWhiteSpace(request.Email))
-        return Results.BadRequest("Email is required.");
+        return Results.BadRequest(new { Error = "Email is required." });
 
-    var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
+    var userId = user.FindFirstValue("sub");
     if (userId is null)
-        return Results.Unauthorized();
+        return Results.Json(new { Error = "User id not found in token." }, statusCode: 401);
 
     var id = request.Id ?? (orders.IsEmpty ? 1 : orders.Keys.Max() + 1);
-    var order = new Order(id, userId, request.Total);
+    var order = new Order(id, userId, request.Total, request.Email);
     if (!orders.TryAdd(order.Id, order))
-        return Results.Conflict($"An order with id {order.Id} already exists.");
+        return Results.Conflict(new { Error = $"An order with id {order.Id} already exists." });
 
-    await queue.EnqueueAsync(new EmailJob(order.Id, request.Email));
+    // The job carries only the order id. The worker reads the email
+    // from the saved order above.
+    await queue.EnqueueAsync(new EmailJob(order.Id));
     return Results.Created($"/orders/{order.Id}", order);
 }).RequireAuthorization();
 
@@ -363,7 +388,7 @@ app.Run();
 // Product is defined once, here. CacheService.cs uses this type.
 public sealed record Product(int Id, string Name, decimal Price);
 
-public sealed record Order(int Id, string UserId, decimal Total);
+public sealed record Order(int Id, string UserId, decimal Total, string Email);
 
 public sealed record LoginRequest(string UserName, string Password);
 

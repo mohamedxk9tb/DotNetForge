@@ -54,7 +54,7 @@ public static class RoleEndpoints
         {
             if (!orders.TryGetValue(id, out var order)) return Results.NotFound();
 
-            var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
+            var userId = user.FindFirstValue("sub");
             var isAdmin = user.IsInRole(Roles.Admin);
             if (!isAdmin && order.UserId != userId) return Results.Forbid();
 

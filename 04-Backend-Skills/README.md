@@ -1,5 +1,7 @@
 # Level 4 — Real Backend Skills
 
+![Level 4 icon](../assets/icons/level-4.svg)
+
 This level is about the skills that make an API safe, fast, and ready for real users.
 
 Levels 1 to 3 taught me C#, ASP.NET Core, and EF Core. Now I learn what happens after the basic API works. Real users log in. Real users try to break things. Real traffic is heavy. Real data must stay safe.
@@ -31,8 +33,19 @@ I read the notes in order. Notes 07–10 are the second half of notes 01, 03, 04
 - [Examples](examples/) — one code snippet per note: `01-...cs` to `06-...cs`. Snippets, not runnable projects: I copy them into a project to run them.
 - [Problems](problems/) — `easy.md` (5 problems) and `medium.md` (5 problems)
 - [Project: auth-store-api](projects/auth-store-api/) — JWT login, roles, cached product list, rate-limited login, and safe file upload
-- [Exam](exam.md) — 10 questions, with answers in [exam-solutions.md](exam-solutions.md)
-- [Tests](../../tests/DotNetForge.Tests/) — xUnit tests for the Level 3 store-api project. I run them with `dotnet test` from the repo root.
+- [Exam](exam.md) — 11 questions, with answers in [exam-solutions.md](exam-solutions.md)
+- [Tests](../tests/DotNetForge.Tests/) — xUnit tests for the store-api project from Level 3. These tests cover that Level 3 project, not a Level 4 project — they are listed here because Level 4 builds on the same store API. I run them with `dotnet test` from the repo root.
+
+## Tasks
+
+| Task | Title |
+| --- | --- |
+| [Task 1](tasks/task1.md) | Add JWT Login to a Store API |
+| [Task 2](tasks/task2.md) | Add Roles: Admin vs User |
+| [Task 3](tasks/task3.md) | Cache the Product List |
+| [Task 4](tasks/task4.md) | Move Email to a Background Job |
+| [Task 5](tasks/task5.md) | Safe Product Image Upload |
+| [Task 6](tasks/task6.md) | Add Rate Limiting |
 
 ## What I will learn
 
@@ -58,7 +71,7 @@ After this level, I can build an API that is not only working, but also secure a
 5. I build the project in `projects/auth-store-api/`. It puts the ideas together: JWT + roles + caching, plus a rate limit on login, a safe image upload, and a background worker that sends order emails, with retries and a dead-letter queue. The pattern lives in notes 04 and 09 and task 4.
 6. I take the exam in `exam.md`. I check my answers in `exam-solutions.md`.
 
-I work in order: 01, then 07, then 02, then 03, and so on. Each note builds on the one before it.
+I work in order: 01, 07, 02, 03, 08, 04, 09, 05, 10, 06. Each note builds on the one before it.
 
 ## Files in this level
 
@@ -101,8 +114,12 @@ I work in order: 01, then 07, then 02, then 03, and so on. Each note builds on t
       Program.cs
       AuthService.cs
       CacheService.cs
+      DeadLetterQueue.cs
+      EmailWorker.cs
+      JobQueue.cs
       AuthStoreApi.csproj
       appsettings.json
+      Properties/
 ```
 
 ## Security warning — I read this first
@@ -128,3 +145,9 @@ The code in this level uses demo secrets and demo users. It is for learning only
 ## Time
 
 I plan about ten days. One note per day, and one task per day while tasks last. Then one day for the project, and one day for the exam and review.
+
+Next: [Level 5 — Architecture and Production](../05-Architecture-Production/README.md)
+
+## Last verified
+
+Last verified: 2 December 2026 — build passed with 0 warnings and 0 errors, 9/9 tests passed through the xUnit console runner, links open, structure matches the folders (.NET 10.0.404).

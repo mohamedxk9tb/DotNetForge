@@ -45,11 +45,16 @@ public sealed class AuthService
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_secret));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
+        // I write the short standard names into the token itself:
+        // "sub" for the user id, "name" for the display name, "role" for
+        // the role. With MapInboundClaims = false they arrive exactly as
+        // written, so I read them back by these same short names — never
+        // by the long ClaimTypes.* names, which this token does not carry.
         var claims = new[]
         {
-            new Claim(ClaimTypes.NameIdentifier, userId),
-            new Claim(ClaimTypes.Name, userName),
-            new Claim(ClaimTypes.Role, role),
+            new Claim(JwtRegisteredClaimNames.Sub, userId),
+            new Claim("name", userName),
+            new Claim("role", role),
         };
 
         var token = new JwtSecurityToken(

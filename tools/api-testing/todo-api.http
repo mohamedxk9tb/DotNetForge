@@ -4,12 +4,12 @@
 # then click "Send Request" above any request.
 # Change @baseUrl if your API runs on a different port.
 #
-# I checked every request below against Program.cs. The API has only
-# these 5 endpoints, all under /todos, and the id is a GUID, so I use
-# a real GUID everywhere, never /todos/1. There is no /health endpoint
-# and no query parameter: GET /todos takes no filter, so I never send
-# one. The create body is { "title": "..." } only, and the update body
-# is { "title": "...", "isDone": true }.
+# I checked every request below against Program.cs (02-ASPNET-Core/projects/todo-api):
+# the 5 endpoints live under /api/v1/todos, and the id is a GUID, so I use
+# a real GUID everywhere, never /api/v1/todos/1. There is no /health endpoint.
+# GET /api/v1/todos takes page (default 1) and pageSize (default 10, clamped
+# to 1..50) — the Get-all request below sends both. The create body is
+# { "title": "..." } only, and the update body is { "title": "...", "isDone": true }.
 #
 # Flow: run "Create a todo" first. REST Client saves its id into
 # @todoId automatically, and the requests below reuse it.
@@ -17,12 +17,12 @@
 @baseUrl = http://localhost:5000
 @todoId = {{createTodo.response.body.id}}
 
-### Get all todos
-GET {{baseUrl}}/todos
+### Get all todos (page 1, 10 per page)
+GET {{baseUrl}}/api/v1/todos?page=1&pageSize=10
 
 ### Create a todo
 # @name createTodo
-POST {{baseUrl}}/todos
+POST {{baseUrl}}/api/v1/todos
 Content-Type: application/json
 
 {
@@ -30,20 +30,20 @@ Content-Type: application/json
 }
 
 ### Create a todo with a missing title (expect 400)
-POST {{baseUrl}}/todos
+POST {{baseUrl}}/api/v1/todos
 Content-Type: application/json
 
 {
 }
 
 ### Get one todo by id (uses the id from "Create a todo" above)
-GET {{baseUrl}}/todos/{{todoId}}
+GET {{baseUrl}}/api/v1/todos/{{todoId}}
 
 ### Get a todo that does not exist (expect 404 — a valid GUID, no match)
-GET {{baseUrl}}/todos/00000000-0000-0000-0000-000000000000
+GET {{baseUrl}}/api/v1/todos/00000000-0000-0000-0000-000000000000
 
 ### Update a todo (mark done)
-PUT {{baseUrl}}/todos/{{todoId}}
+PUT {{baseUrl}}/api/v1/todos/{{todoId}}
 Content-Type: application/json
 
 {
@@ -52,7 +52,7 @@ Content-Type: application/json
 }
 
 ### Update a todo that does not exist (expect 404)
-PUT {{baseUrl}}/todos/00000000-0000-0000-0000-000000000000
+PUT {{baseUrl}}/api/v1/todos/00000000-0000-0000-0000-000000000000
 Content-Type: application/json
 
 {
@@ -61,7 +61,7 @@ Content-Type: application/json
 }
 
 ### Update a todo with a missing title (expect 400)
-PUT {{baseUrl}}/todos/{{todoId}}
+PUT {{baseUrl}}/api/v1/todos/{{todoId}}
 Content-Type: application/json
 
 {
@@ -70,7 +70,7 @@ Content-Type: application/json
 }
 
 ### Delete a todo (expect 204)
-DELETE {{baseUrl}}/todos/{{todoId}}
+DELETE {{baseUrl}}/api/v1/todos/{{todoId}}
 
 ### Delete a todo that does not exist (expect 404)
-DELETE {{baseUrl}}/todos/00000000-0000-0000-0000-000000000000
+DELETE {{baseUrl}}/api/v1/todos/00000000-0000-0000-0000-000000000000

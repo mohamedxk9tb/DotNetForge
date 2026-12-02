@@ -25,7 +25,9 @@ Anyone can decode the payload. **Never put a password, a secret, or private data
 4. Client sends the token on every request: `Authorization: Bearer <token>`.
 5. Server checks the signature with its secret key. Good signature = trusted claims.
 
-See `assets/jwt-flow.svg` for the picture.
+![JWT flow](../../assets/jwt-flow.svg)
+
+Read the diagram: the five steps above — login, hash check, sign, Bearer on every request, signature check — are the same five boxes in the picture.
 
 ## The Claims You Need
 
@@ -41,11 +43,13 @@ See `assets/jwt-flow.svg` for the picture.
 
 | Rule | Why |
 |---|---|
-| Access token lives 15 minutes | A stolen token dies fast |
+| Access token lives 15 minutes (20 with the default 5-minute ClockSkew — set it to zero, note 07) | A stolen token dies fast |
 | Use refresh tokens for long sessions | The access token stays short |
-| Check `exp` on every request | An expired token is a dead token |
+| Check `exp` on every request | With ClockSkew zero, an expired token is dead at once — with the default skew it still passes for 5 more minutes |
 | Never make a token that never expires | That is a password with extra steps |
-| `ClockSkew` is zero | The 5-minute default lets an expired token pass |
+| Set `ClockSkew` to zero | The 5-minute default lets an expired token pass for 5 more minutes |
+
+Scope note: "no database check per request" is true for the access token only — refresh tokens are checked against the database (appendix notes 06–07).
 
 ## Where To Store It
 
@@ -79,8 +83,8 @@ var key = new SymmetricSecurityKey(
 var token = new JwtSecurityToken(
     issuer: builder.Configuration["Jwt:Issuer"],
     audience: builder.Configuration["Jwt:Audience"],
-    claims: [new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-             new Claim(ClaimTypes.Role, "Customer")],
+    claims: [new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
+             new Claim("role", "Customer")],
     expires: TimeProvider.System.GetUtcNow().AddMinutes(15).UtcDateTime,
     signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256));
 
@@ -88,7 +92,11 @@ var token = new JwtSecurityToken(
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
-        // MapInboundClaims = false keeps "sub" as "sub"; the default true renames it.
+        // MapInboundClaims = false keeps claims exactly as I wrote them in
+        // the token. My token carries "sub" and "role", so I read those
+        // short names. I also set NameClaimType = "sub" and
+        // RoleClaimType = "role", so IsInRole and RequireRole work from
+        // the same names.
         options.MapInboundClaims = false;
         options.TokenValidationParameters = new TokenValidationParameters
         {
@@ -99,6 +107,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidIssuer = builder.Configuration["Jwt:Issuer"],
             ValidAudience = builder.Configuration["Jwt:Audience"],
             IssuerSigningKey = key,
+            NameClaimType = "sub",
+            RoleClaimType = "role",
             // ClockSkew = Zero: the 5-minute default lets an expired token pass.
             ClockSkew = TimeSpan.Zero
         };

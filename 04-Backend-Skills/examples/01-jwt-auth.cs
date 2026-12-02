@@ -45,9 +45,12 @@ public sealed class AuthService
 
         var claims = new[]
         {
-            new Claim(ClaimTypes.NameIdentifier, userId),
-            new Claim(ClaimTypes.Name, userName),
-            new Claim(ClaimTypes.Role, role),
+            // Short JWT names, written exactly as I read them back:
+            // the constructor stores the name as written, so the long
+            // ClaimTypes URI would stay long in the token.
+            new Claim(JwtRegisteredClaimNames.Sub, userId),
+            new Claim("name", userName),
+            new Claim("role", role),
         };
 
         var token = new JwtSecurityToken(
@@ -81,9 +84,9 @@ public static class JwtSetup
         builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(options =>
             {
-                // MapInboundClaims = false: the handler must not rename JWT
-                // claims on the way in ("sub" stays "sub"). With the default
-                // true, User.FindFirst("sub") returns null.
+                // MapInboundClaims = false: claims arrive exactly as written
+                // in the token — no renaming. My tokens carry the short
+                // "sub" and "role", and I read them back by those names.
                 options.MapInboundClaims = false;
                 options.TokenValidationParameters = new TokenValidationParameters
                 {
@@ -91,6 +94,8 @@ public static class JwtSetup
                     ValidateAudience = true,
                     ValidateLifetime = true,
                     ValidateIssuerSigningKey = true,
+                    NameClaimType = "sub",
+                    RoleClaimType = "role",
                     ValidIssuer = builder.Configuration["Jwt:Issuer"] ?? "DotNetForge",
                     ValidAudience = builder.Configuration["Jwt:Audience"] ?? "DotNetForge-Api",
                     IssuerSigningKey = new SymmetricSecurityKey(

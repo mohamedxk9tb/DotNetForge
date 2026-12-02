@@ -71,8 +71,11 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
         // MapInboundClaims = false: the handler must not rename JWT claims
-        // on the way in ("sub" stays "sub"). With the default true,
-        // User.FindFirst("sub") returns null.
+        // on the way in. My tokens already carry the short standard names
+        // ("sub", "role"), so they arrive exactly as written.
+        // NameClaimType = "sub" tells the framework that "sub" is the user
+        // id, and RoleClaimType = "role" tells it where the role lives:
+        // IsInRole and RequireRole resolve from these short names.
         options.MapInboundClaims = false;
         options.TokenValidationParameters = new TokenValidationParameters
         {
@@ -83,6 +86,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidIssuer = jwtIssuer,
             ValidAudience = jwtAudience,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
+            NameClaimType = "sub",
+            RoleClaimType = "role",
             // ClockSkew = Zero: the 5-minute default lets an expired token
             // pass for 5 more minutes — a third of a 15-minute life.
             ClockSkew = TimeSpan.Zero
@@ -121,9 +126,18 @@ app.Use(async (context, next) =>
     context.Items["RequestId"] = requestId;
     context.Response.Headers["X-Request-Id"] = requestId;
     var stopwatch = Stopwatch.StartNew();
+    // If next() throws, the client gets a 500 from the error handler,
+    // but Response.StatusCode is still the default 200 here — so I
+    // log 500 myself instead of recording a 200 for a failed request.
+    var failed = false;
     try
     {
         await next(context);
+    }
+    catch
+    {
+        failed = true;
+        throw;
     }
     finally
     {
@@ -132,18 +146,19 @@ app.Use(async (context, next) =>
         logger.LogInformation(
             "Request {RequestId} {Method} {Path} finished in {ElapsedMs}ms with status {StatusCode}",
             requestId, context.Request.Method, context.Request.Path,
-            stopwatch.ElapsedMilliseconds, context.Response.StatusCode);
+            stopwatch.ElapsedMilliseconds, failed ? 500 : context.Response.StatusCode);
     }
 });
 
 // Safe error page in production: never leak a stack trace to the client.
 // UseExceptionHandler("/error") needs the /error endpoint below to exist.
-// UseHttpsRedirection comes before UseHsts: HSTS alone leaves plain HTTP working.
+// HSTS and HTTPS redirection are both on outside Development; either
+// order works — what matters is that both are on.
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/error");
-    app.UseHttpsRedirection();
     app.UseHsts();
+    app.UseHttpsRedirection();
 }
 
 app.UseAuthentication();
@@ -159,10 +174,13 @@ app.MapGet("/health", () => Results.Ok(new
 }));
 
 // --- Demo login (learning only). Two demo users, admin and customer.
-// Passwords come from configuration (DemoAuth:AdminPassword / DemoAuth:CustomerPassword,
-// env vars DemoAuth__AdminPassword / DemoAuth__CustomerPassword).
-// In Development only, a missing password falls back to a dev-only default
-// and I say so loudly. In Production a missing password means login is off.
+// Passwords come from configuration only (DemoAuth:AdminPassword /
+// DemoAuth:CustomerPassword): user secrets, env vars
+// (DemoAuth__AdminPassword / DemoAuth__CustomerPassword), or the local
+// appsettings.Development.json, which holds dev-only defaults and is
+// never committed. No password lives in this code. A missing password
+// means login is off, and I say so loudly. In Production that is the
+// only behavior; in Development the local file supplies the defaults.
 app.MapPost("/auth/login", (LoginRequest request, TimeProvider time) =>
 {
     var (adminPassword, customerPassword) = GetDemoPasswords(app);
@@ -173,12 +191,15 @@ app.MapPost("/auth/login", (LoginRequest request, TimeProvider time) =>
         _ => null
     };
     if (role is null)
-        return Results.Unauthorized();
+        return Results.Json(new { Error = "Invalid login." }, statusCode: 401);
 
+    // The token carries the short names "sub" (the user name here) and
+    // "role". Validation sets NameClaimType = "sub" and
+    // RoleClaimType = "role", so RequireRole below reads the "role" claim.
     var claims = new[]
     {
-        new Claim(ClaimTypes.NameIdentifier, request.Username),
-        new Claim(ClaimTypes.Role, role)
+        new Claim(JwtRegisteredClaimNames.Sub, request.Username),
+        new Claim("role", role)
     };
     var token = new JwtSecurityToken(
         issuer: jwtIssuer,
@@ -195,7 +216,7 @@ app.MapGet("/products", async (EcommerceService service, int page = 1, int pageS
     Results.Ok(await service.GetProductsAsync(page, pageSize)));
 
 app.MapGet("/products/{id:guid}", async (EcommerceService service, Guid id) =>
-    await service.GetProductAsync(id) is { } product ? Results.Ok(product) : Results.NotFound());
+    await service.GetProductAsync(id) is { } product ? Results.Ok(product) : Results.NotFound(new { Error = "Product was not found." }));
 
 app.MapPost("/products", async (EcommerceService service, CreateProductRequest request) =>
 {
@@ -204,9 +225,9 @@ app.MapPost("/products", async (EcommerceService service, CreateProductRequest r
         var product = await service.CreateProductAsync(request);
         return Results.Created($"/products/{product.Id}", product);
     }
-    catch (ArgumentException ex)
+    catch (ArgumentException)
     {
-        return Results.BadRequest(new { error = ex.Message });
+        return Results.BadRequest(new { Error = "The product data was not valid." });
     }
 }).RequireAuthorization("Admin");
 
@@ -215,16 +236,16 @@ app.MapPut("/products/{id:guid}", async (EcommerceService service, Guid id, Upda
     try
     {
         var product = await service.UpdateProductAsync(id, request);
-        return product is null ? Results.NotFound() : Results.Ok(product);
+        return product is null ? Results.NotFound(new { Error = "Product was not found." }) : Results.Ok(product);
     }
-    catch (ArgumentException ex)
+    catch (ArgumentException)
     {
-        return Results.BadRequest(new { error = ex.Message });
+        return Results.BadRequest(new { Error = "The product data was not valid." });
     }
 }).RequireAuthorization("Admin");
 
 app.MapDelete("/products/{id:guid}", async (EcommerceService service, Guid id) =>
-    await service.DeleteProductAsync(id) ? Results.NoContent() : Results.NotFound())
+    await service.DeleteProductAsync(id) ? Results.NoContent() : Results.NotFound(new { Error = "Product was not found." }))
     .RequireAuthorization("Admin");
 
 app.MapPost("/orders", async (EcommerceService service, CreateOrderRequest request) =>
@@ -234,17 +255,17 @@ app.MapPost("/orders", async (EcommerceService service, CreateOrderRequest reque
         var order = await service.CreateOrderAsync(request);
         return Results.Created($"/orders/{order.Id}", order);
     }
-    catch (ArgumentException ex)
+    catch (ArgumentException)
     {
-        return Results.BadRequest(new { error = ex.Message });
+        return Results.BadRequest(new { Error = "The order data was not valid." });
     }
-    catch (KeyNotFoundException ex)
+    catch (KeyNotFoundException)
     {
-        return Results.NotFound(new { error = ex.Message });
+        return Results.NotFound(new { Error = "Product was not found." });
     }
-    catch (InvalidOperationException ex)
+    catch (InvalidOperationException)
     {
-        return Results.BadRequest(new { error = ex.Message });
+        return Results.BadRequest(new { Error = "Not enough stock." });
     }
 }).RequireAuthorization();
 
@@ -252,18 +273,18 @@ app.MapGet("/orders", async (EcommerceService service, int page = 1, int pageSiz
     Results.Ok(await service.ListOrdersAsync(page, pageSize)));
 
 app.MapGet("/orders/{id:guid}", async (EcommerceService service, Guid id) =>
-    await service.GetOrderAsync(id) is { } order ? Results.Ok(order) : Results.NotFound());
+    await service.GetOrderAsync(id) is { } order ? Results.Ok(order) : Results.NotFound(new { Error = "Order was not found." }));
 
 app.MapPost("/orders/{id:guid}/cancel", async (EcommerceService service, Guid id) =>
 {
     try
     {
         var order = await service.CancelOrderAsync(id);
-        return order is null ? Results.NotFound() : Results.Ok(order);
+        return order is null ? Results.NotFound(new { Error = "Order was not found." }) : Results.Ok(order);
     }
-    catch (InvalidOperationException ex)
+    catch (InvalidOperationException)
     {
-        return Results.Conflict(new { error = ex.Message });
+        return Results.Conflict(new { Error = "Only a Created order can be cancelled." });
     }
 }).RequireAuthorization();
 
@@ -271,28 +292,28 @@ app.Run();
 
 (string Admin, string Customer) GetDemoPasswords(WebApplication application)
 {
-    string GetPassword(string key, string devDefault)
+    string GetPassword(string key)
     {
         var value = application.Configuration[$"DemoAuth:{key}"];
         if (!string.IsNullOrWhiteSpace(value))
             return value;
-        if (application.Environment.IsDevelopment())
-        {
-            Console.WriteLine($"WARNING: DemoAuth:{key} is not set. I use a dev-only default password. Change it with the DemoAuth__{key} environment variable.");
-            return devDefault;
-        }
-        return string.Empty; // Production without a configured password: login stays off.
+        Console.WriteLine($"WARNING: DemoAuth:{key} is not set. Demo login is off. Set it with the DemoAuth__{key} environment variable, user secrets, or the local appsettings.Development.json (never committed).");
+        return string.Empty; // No configured password: login stays off.
     }
 
-    return (GetPassword("AdminPassword", "admin-dev-only"), GetPassword("CustomerPassword", "customer-dev-only"));
+    return (GetPassword("AdminPassword"), GetPassword("CustomerPassword"));
 }
 
 static bool PasswordMatches(string given, string expected)
 {
-    if (string.IsNullOrEmpty(expected))
+    if (string.IsNullOrEmpty(expected) || string.IsNullOrEmpty(given))
         return false;
+    // FixedTimeEquals throws when the two arrays have different lengths,
+    // so I compare SHA-256 hashes instead: two hashes are always 32 bytes,
+    // and a wrong password of any length returns 401, never a 500.
     return CryptographicOperations.FixedTimeEquals(
-        Encoding.UTF8.GetBytes(given), Encoding.UTF8.GetBytes(expected));
+        SHA256.HashData(Encoding.UTF8.GetBytes(given)),
+        SHA256.HashData(Encoding.UTF8.GetBytes(expected)));
 }
 
 // This class makes Program testable from a test project.

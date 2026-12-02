@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="400" viewBox="0 0 800 400" font-family="sans-serif">
   <title>CQRS Flow</title>
   <rect width="800" height="400" fill="#ffffff"/>
-  <text x="400" y="34" text-anchor="middle" font-size="22" font-weight="bold" fill="#1a1a2e">CQRS — Commands and Queries</text>
-  <text x="400" y="58" text-anchor="middle" font-size="13" fill="#555555">Reads and writes take separate paths.</text>
+  <text x="400" y="34" text-anchor="middle" font-size="22" font-weight="bold" fill="#1a1a2e">CQRS Lite — Commands and Queries</text>
+  <text x="400" y="58" text-anchor="middle" font-size="13" fill="#555555">Separate handlers, one shared store.</text>
 
   <!-- client -->
   <rect x="30" y="150" width="130" height="70" rx="8" fill="#f5f5f5" stroke="#1a1a2e" stroke-width="2"/>
@@ -15,8 +15,8 @@
   <text x="400" y="140" text-anchor="middle" font-size="12" fill="#555555">Create / Update / Delete</text>
 
   <rect x="590" y="90" width="180" height="70" rx="8" fill="#f5f5f5" stroke="#1a1a2e" stroke-width="2"/>
-  <text x="680" y="118" text-anchor="middle" font-size="15" font-weight="bold" fill="#1a1a2e">Write Model</text>
-  <text x="680" y="140" text-anchor="middle" font-size="12" fill="#555555">Rules + Transactions</text>
+  <text x="680" y="118" text-anchor="middle" font-size="15" font-weight="bold" fill="#1a1a2e">Command Handler</text>
+  <text x="680" y="140" text-anchor="middle" font-size="12" fill="#555555">Rules, writes the store</text>
 
   <!-- query side -->
   <rect x="300" y="240" width="200" height="70" rx="8" fill="#e8f5e9" stroke="#1a1a2e" stroke-width="2"/>
@@ -24,8 +24,8 @@
   <text x="400" y="290" text-anchor="middle" font-size="12" fill="#555555">Read only, no changes</text>
 
   <rect x="590" y="240" width="180" height="70" rx="8" fill="#f5f5f5" stroke="#1a1a2e" stroke-width="2"/>
-  <text x="680" y="268" text-anchor="middle" font-size="15" font-weight="bold" fill="#1a1a2e">Read Model</text>
-  <text x="680" y="290" text-anchor="middle" font-size="12" fill="#555555">Fast, shaped for the UI</text>
+  <text x="680" y="268" text-anchor="middle" font-size="15" font-weight="bold" fill="#1a1a2e">Query Handler</text>
+  <text x="680" y="290" text-anchor="middle" font-size="12" fill="#555555">Reads the store, shapes the DTO</text>
 
   <!-- arrows -->
   <line x1="160" y1="175" x2="295" y2="125" stroke="#b91c1c" stroke-width="2"/>
@@ -37,6 +37,6 @@
   <line x1="500" y1="275" x2="585" y2="275" stroke="#1a1a2e" stroke-width="2"/>
   <polygon points="585,270 585,280 595,275" fill="#1a1a2e"/>
 
-  <text x="400" y="352" text-anchor="middle" font-size="14" font-weight="bold" fill="#1a1a2e">One model for change, one model for speed.</text>
+  <text x="400" y="352" text-anchor="middle" font-size="14" font-weight="bold" fill="#1a1a2e">CQRS Lite: separate handlers, one store.</text>
   <text x="400" y="376" text-anchor="middle" font-size="13" fill="#555555">Use it when reads and writes have very different needs — not for every app.</text>
 </svg>

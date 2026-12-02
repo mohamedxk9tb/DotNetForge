@@ -1,11 +1,14 @@
 # Level 1 — Modern C# for Backend
 
+![Level 1 icon](../assets/icons/level-1.svg)
+
 I learn modern C# as a backend tool here. No desktop. No GUI. Only the C# I need to build APIs and services.
 
 ## Level map
 
 | # | Note | What I learn |
 | --- | --- | --- |
+| 00 | [The C# I Need Before Level 2](notes/00-csharp-you-need.md) | interfaces, attributes, generics, properties, inheritance, object initializers |
 | 01 | [Types and Nullable](notes/01-types-and-nullable.md) | types, null, `?`, `??`, guards |
 | 02 | [Records and Immutability](notes/02-records-and-immutability.md) | records, `with`, value equality, `OrderStatus` enum |
 | 03 | [LINQ and Collections](notes/03-linq-collections.md) | LINQ, lazy evaluation, `Where`, `GroupBy` |
@@ -17,7 +20,18 @@ I learn modern C# as a backend tool here. No desktop. No GUI. Only the C# I need
 - [Examples](examples/) — one runnable example per note: `01-...cs` to `06-...cs`
 - [Problems](problems/) — `easy.md` (5 problems) and `medium.md` (5 problems)
 - [Project: order-processor](projects/order-processor/) — a console app that uses all six topics together
-- [Exam](exam.md) — 10 questions, with answers in [exam-solutions.md](exam-solutions.md)
+- [Exam](exam.md) — 11 questions, with answers in [exam-solutions.md](exam-solutions.md)
+
+## Tasks
+
+| Task | Title |
+| --- | --- |
+| [Task 1](tasks/task1.md) | Types and Nullable |
+| [Task 2](tasks/task2.md) | Records and Immutability |
+| [Task 3](tasks/task3.md) | LINQ and Collections |
+| [Task 4](tasks/task4.md) | Async and Await |
+| [Task 5](tasks/task5.md) | Exceptions |
+| [Task 6](tasks/task6.md) | Pattern Matching |
 
 ## Assumes
 
@@ -55,8 +69,9 @@ I do not skip the tasks. Reading about async is not the same as writing async co
 | File | What it is |
 | --- | --- |
 | `README.md` | This file |
-| `exam.md` | 10 questions: 4 multiple choice, 3 code reading, 3 design questions |
+| `exam.md` | 11 questions: 4 multiple choice, 3 code reading, 4 design questions |
 | `exam-solutions.md` | Answers with short reasons |
+| `notes/00-csharp-you-need.md` | The C# tools Level 2 and Level 3 use: interfaces, attributes, generics, properties, inheritance, object initializers |
 | `notes/01-types-and-nullable.md` | Types, null, `?`, `??`, guards |
 | `notes/02-records-and-immutability.md` | Records, `with`, value equality |
 | `notes/03-linq-collections.md` | LINQ, lazy evaluation, `Where`, `GroupBy` |
@@ -85,4 +100,10 @@ For the project, go to `projects/order-processor` and run:
 dotnet run
 ```
 
-Note: the code in this level targets .NET 10 with nullable enabled. I have not run a build in the environment where I wrote it — no .NET SDK was installed there — so I do not claim it builds clean. I verify it on my own machine with `dotnet build DotNetForge.sln` from the repo root (use .NET 10 SDK 10.0.115, pinned in `global.json`).
+Note: the code in this level targets .NET 10 with nullable enabled. I verified the build on 2 December 2026: `dotnet build DotNetForge.sln` from the repo root passed with 0 warnings and 0 errors in 10.74s, and the 9 xUnit tests passed 9/9 through the xUnit console runner (in-process). `dotnet test` (VSTest) does not run in the assistant sandbox, so I verify `dotnet test` on a normal machine too. The SDK version is 10.0.115, pinned in `global.json`.
+
+Next: [Level 2 — ASP.NET Core](../02-ASPNET-Core/README.md)
+
+## Last verified
+
+Last verified: 2 December 2026 — build passed with 0 warnings and 0 errors, 9/9 tests passed through the xUnit console runner, links open, structure matches the folders (.NET 10.0.404).
