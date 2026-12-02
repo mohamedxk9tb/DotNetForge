@@ -33,7 +33,7 @@ This is the Clean Architecture idea from note 01, in small form. The service doe
 
 ## How to run
 
-You need the .NET 8 SDK.
+You need the .NET 10 SDK.
 
 ```bash
 cd projects/ecommerce-api
@@ -92,7 +92,7 @@ Errors are safe: a bad request returns `{ "error": "..." }` with a clear message
 - **Logging:** every request logs one line with method, path, time in milliseconds, and status code. Order and product creation log the new Id.
 - **Health check:** `/health` is the endpoint a load balancer or Docker calls to know if the app is alive.
 - **Paging:** list endpoints never return an unbounded list. Max page size is 50.
-- **Fail fast:** in production, the app throws at startup when the `Default` connection string is missing.
+- **No database yet:** the app runs with an in-memory store and needs no connection string. When I connect a real database, I will add its connection string as an environment variable and fail fast at startup if it is missing.
 
 ## Deployment notes
 
@@ -107,14 +107,14 @@ curl http://localhost:8080/health
 The same Dockerfile is explained line by line in `notes/04-docker-deployment.md`. The short version:
 
 ```dockerfile
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY *.csproj ./
 RUN dotnet restore
 COPY . ./
 RUN dotnet publish -c Release -o /app/publish --no-restore
 
-FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
 COPY --from=build /app/publish ./
 USER app

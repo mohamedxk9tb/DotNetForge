@@ -35,7 +35,7 @@ service PriceService {
 }
 
 message PriceRequest { string product_id = 1; }
-message PriceResponse { string product_id = 1; decimal price = 2; string currency = 3; }
+message PriceResponse { string product_id = 1; int64 price_cents = 2; string currency = 3; }
 ```
 
 ```csharp
@@ -46,7 +46,7 @@ public sealed class PriceGrpcService : PriceService.PriceServiceBase
         => Task.FromResult(new PriceResponse
         {
             ProductId = request.ProductId,
-            Price = 19.99m,
+            PriceCents = 1999,
             Currency = "USD"
         });
 }
@@ -55,11 +55,14 @@ public sealed class PriceGrpcService : PriceService.PriceServiceBase
 var channel = GrpcChannel.ForAddress("https://pricing.internal:5001");
 var client = new PriceService.PriceServiceClient(channel);
 var reply = await client.GetPriceAsync(new PriceRequest { ProductId = "abc" });
+var price = reply.PriceCents / 100m; // cents back to dollars, for display only
+Console.WriteLine($"{reply.ProductId}: {price} {reply.Currency}");
 ```
 
 ## Line-by-line walkthrough
 
 - The `.proto` file defines the service and the messages. Field numbers (1, 2, 3) are part of the contract and must never change meaning.
+- proto3 has no `decimal` type, so I send money as integer cents (`price_cents`) and convert to dollars only for display. Whole cents can never pick up a floating-point rounding error.
 - `PriceServiceBase` is the generated server class. You override one method per RPC.
 - `ServerCallContext` carries deadlines and cancellation from the caller.
 - `GrpcChannel.ForAddress` opens one long-lived HTTP/2 connection. Reuse the channel, do not create one per call.

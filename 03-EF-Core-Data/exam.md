@@ -7,7 +7,7 @@ Answer all 10 questions. Do not look at `exam-solutions.md` until you finish. Ti
 ### Q1. What is the N+1 problem?
 
 A. The database runs one query too many because of a bad index.
-B. A list page runs one query for the list, then one extra query for each row when it reads a navigation property.
+B. A list page runs one query for the list, then one extra query for each row when the code runs a separate query per row inside a loop.
 C. A migration runs twice and creates a duplicate table.
 D. A transaction runs one extra time and saves the same order twice.
 
@@ -40,7 +40,8 @@ D. Do not use a transaction. Transactions are too slow for orders.
 var products = await db.Products.ToListAsync();
 foreach (var p in products)
 {
-    Console.WriteLine(p.Name + " - " + p.Category!.Name);
+    var category = await db.Categories.FindAsync(p.CategoryId);
+    Console.WriteLine(p.Name + " - " + category!.Name);
 }
 ```
 

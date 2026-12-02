@@ -4,13 +4,14 @@ Solve each problem with EF Core and a small amount of code. Use the hints if you
 
 ## 1. The Midnight Sale
 
-**Story:** At midnight, a sale starts and 500 users open the store page at once. The page lists 50 products with their category names. With 5 test products the page was fast. With 500 users and 50 products it times out, and the database log shows hundreds of identical queries.
+**Story:** At midnight, a sale starts and 500 users open the store page at once. The page lists 50 products with their category names. The page code loads the products, then runs one extra query per product inside the loop to get its category (one `FindAsync` per product). With 5 test products the page was fast. With 500 users and 50 products it times out, and the database log shows hundreds of identical queries.
 
-**Goal:** Find the N+1 problem, fix it, and prove the fix by counting the queries before and after.
+**Goal:** Find the N+1 problem, fix it, and prove the fix by counting the queries before and after. Before the fix, 50 products mean 1 + 50 = 51 queries; after the fix, the same page runs 1 query.
 
 **Hints:**
 - Turn on query logging and count the queries for one page load.
 - The same `SELECT` repeated with a different id is the clue.
+- The queries in the log come from a query per row inside the loop. Just reading `p.Category.Name` without `Include` would not produce them: with no lazy loading in this repo, that navigation is `null` and the read throws a `NullReferenceException` instead of querying.
 - Fix it with `Include` first, then try `Select` into a DTO and compare.
 - A read-only list should also use `AsNoTracking()`.
 

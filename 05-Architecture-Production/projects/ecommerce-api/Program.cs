@@ -16,16 +16,6 @@ using Microsoft.Extensions.Logging;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Fail fast in production when required config is missing.
-if (builder.Environment.IsProduction())
-{
-    var connection = builder.Configuration.GetConnectionString("Default");
-    if (string.IsNullOrWhiteSpace(connection))
-    {
-        throw new InvalidOperationException("Missing connection string 'Default' in production.");
-    }
-}
-
 builder.Services.AddSingleton<EcommerceService>();
 
 var app = builder.Build();

@@ -2,7 +2,7 @@
 
 ## Q1. Answer: B
 
-One query loads the list, then one extra query runs for each row when the code reads a navigation property that was not loaded. With 30 rows, that is 31 queries. An index problem (A) is slow for a different reason, and a migration (C) or a double save (D) is not N+1.
+One query loads the list, then one extra query runs for each row when the code runs a separate query per row inside the loop. With 30 rows, that is 31 queries. Reading an unloaded navigation property is not N+1 in this repo — without lazy loading it throws a `NullReferenceException`; see Q5. An index problem (A) is slow for a different reason, and a migration (C) or a double save (D) is not N+1.
 
 ## Q2. Answer: C
 
@@ -18,7 +18,7 @@ One `SaveChangesAsync` call wraps both changes in one transaction. They succeed 
 
 ## Q5. Answer: 31 queries — this is N+1
 
-`ToListAsync()` runs 1 query for the 30 products. The category was not loaded, so each `p.Category!.Name` in the loop runs 1 more query. Total: 1 + 30 = 31. Fix it with `.Include(p => p.Category)` before `ToListAsync`, or better for a read-only list, with a `Select` into a DTO that reads `p.Category.Name` in the same query. Also note the `!` hides the null risk: without `Include`, `Category` is null and this throws.
+`ToListAsync()` runs 1 query for the 30 products. Then each `FindAsync(p.CategoryId)` in the loop runs 1 more query. Total: 1 + 30 = 31. Fix it with `.Include(p => p.Category)` before `ToListAsync`, or better for a read-only list, with a `Select` into a DTO that reads `p.Category.Name` in the same query. Note what the bug is not: if the loop had read `p.Category!.Name` directly without `Include`, there would be no 31 queries — this repo has no lazy loading, so the unloaded navigation is `null` and that read throws a `NullReferenceException` on the first product. N+1 needs a query per row, like the `FindAsync` here.
 
 ## Q6. Answer: a race condition — stock can go below zero
 

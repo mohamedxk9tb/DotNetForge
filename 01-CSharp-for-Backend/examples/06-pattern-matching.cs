@@ -4,11 +4,11 @@
 
 var orders = new[]
 {
-    new Order(1, 800m, "Paid", true),
-    new Order(2, 50m, "Cancelled", false),
-    new Order(3, 0m, "Created", false),
-    new Order(4, 60m, "Paid", true),
-    new Order(5, 40m, "Shipped", true),
+    new Order(1, 800m, OrderStatus.Paid, true),
+    new Order(2, 50m, OrderStatus.Cancelled, false),
+    new Order(3, 0m, OrderStatus.Created, false),
+    new Order(4, 60m, OrderStatus.Paid, true),
+    new Order(5, 40m, OrderStatus.Shipped, true),
 };
 
 foreach (var order in orders)
@@ -25,13 +25,14 @@ Console.WriteLine(CheckValue(null));
 static string Describe(Order order) => order switch
 {
     // Property pattern: match on the properties of the object.
-    { Status: "Cancelled" } => $"Order {order.Id} was cancelled.",
-    { Status: "Paid", Total: > 500 } => $"Order {order.Id} is a large paid order.",
-    { Status: "Paid" } => $"Order {order.Id} is paid.",
-    { Status: "Shipped" } => $"Order {order.Id} is on its way.",
-    { IsPaid: false, Total: 0 } => $"Order {order.Id} is free and unpaid.",
-    // The _ pattern matches everything else. Keep it last.
-    _ => $"Order {order.Id} is in state {order.Status}."
+    { Status: OrderStatus.Cancelled } => $"Order {order.Id} was cancelled.",
+    { Status: OrderStatus.Paid, Total: > 500 } => $"Order {order.Id} is a large paid order.",
+    { Status: OrderStatus.Paid } => $"Order {order.Id} is paid.",
+    { Status: OrderStatus.Shipped } => $"Order {order.Id} is on its way.",
+    { Status: OrderStatus.Created, IsPaid: false, Total: 0 } => $"Order {order.Id} is free and unpaid.",
+    { Status: OrderStatus.Created } => $"Order {order.Id} is created and waiting for payment."
+    // No _ arm here. Every OrderStatus value has an arm, so the switch is
+    // exhaustive and the compiler warns me if I add a status and forget an arm.
 };
 
 static string CheckValue(object? value) => value switch
@@ -45,4 +46,12 @@ static string CheckValue(object? value) => value switch
     _ => "Unknown type"
 };
 
-public sealed record Order(int Id, decimal Total, string Status, bool IsPaid);
+public enum OrderStatus
+{
+    Created,
+    Paid,
+    Shipped,
+    Cancelled
+}
+
+public sealed record Order(int Id, decimal Total, OrderStatus Status, bool IsPaid);

@@ -34,6 +34,7 @@ public sealed class RefreshToken
     public Guid UserId { get; set; }
     public Guid FamilyId { get; set; }
     public DateTime ExpiresAt { get; set; }
+    public DateTime FamilyExpiresAt { get; set; }
     public DateTime? RevokedAt { get; set; }
     public Guid? ReplacedById { get; set; }
 }
@@ -42,9 +43,17 @@ public sealed class TokenService(ShopDbContext db, IJwtService jwt)
 {
     public async Task<(string Access, string Refresh)> RefreshAsync(string presentedToken, CancellationToken ct)
     {
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(presentedToken));
-        var stored = await db.RefreshTokens.SingleOrDefaultAsync(t => t.TokenHash == Convert.ToHexString(hash), ct)
+        var hash = NewTokenHash(presentedToken);
+        var stored = await db.RefreshTokens.SingleOrDefaultAsync(t => t.TokenHash == hash, ct)
             ?? throw new UnauthorizedAccessException("Unknown refresh token.");
+
+        // I check expiry first: an expired token is refused, whatever else is true.
+        if (stored.ExpiresAt <= DateTime.UtcNow)
+            throw new UnauthorizedAccessException("Refresh token has expired.");
+
+        // The family has one absolute deadline. I never extend it on rotation.
+        if (DateTime.UtcNow >= stored.FamilyExpiresAt)
+            throw new UnauthorizedAccessException("Refresh token family has expired. Sign in again.");
 
         if (stored.RevokedAt is not null)
         {
@@ -53,27 +62,65 @@ public sealed class TokenService(ShopDbContext db, IJwtService jwt)
             throw new UnauthorizedAccessException("Refresh token reuse detected.");
         }
 
-        stored.RevokedAt = DateTime.UtcNow;
+        // The client gets the raw token. I store only its hash, never the raw value.
+        var rawNext = NewRawToken();
         var next = new RefreshToken
         {
-            TokenHash = NewTokenHash(), UserId = stored.UserId,
-            FamilyId = stored.FamilyId, ExpiresAt = DateTime.UtcNow.AddDays(7)
+            Id = Guid.NewGuid(),
+            TokenHash = NewTokenHash(rawNext),
+            UserId = stored.UserId,
+            FamilyId = stored.FamilyId,
+            FamilyExpiresAt = stored.FamilyExpiresAt,
+            ExpiresAt = DateTime.UtcNow.AddDays(7)
         };
-        stored.ReplacedById = next.Id;
+
+        stored.RevokedAt = DateTime.UtcNow;
         db.RefreshTokens.Add(next);
         await db.SaveChangesAsync(ct);
-        return (jwt.CreateAccessToken(stored.UserId), next.TokenHash);
+
+        // I link the old token to the new one only after the new token is saved,
+        // so ReplacedById never points at a token that does not exist yet.
+        stored.ReplacedById = next.Id;
+        await db.SaveChangesAsync(ct);
+
+        return (jwt.CreateAccessToken(stored.UserId), rawNext);
+    }
+
+    // A fresh random token for the client. The raw value is never stored or logged.
+    private static string NewRawToken()
+        => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+            .Replace("+", "-").Replace("/", "_").TrimEnd('=');
+
+    // The hash I store and look up by. The client never sees it.
+    // RandomNumberGenerator and SHA256 live in System.Security.Cryptography.
+    private static string NewTokenHash(string rawToken)
+        => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(rawToken)));
+
+    // Revokes every live token of one family, in one save.
+    private async Task RevokeFamilyAsync(Guid familyId, CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        var tokens = await db.RefreshTokens
+            .Where(t => t.FamilyId == familyId && t.RevokedAt is null)
+            .ToListAsync(ct);
+        foreach (var token in tokens)
+        {
+            token.RevokedAt = now;
+        }
+        await db.SaveChangesAsync(ct);
     }
 }
 ```
 
 ## Line-by-line walkthrough
 
-- `TokenHash` stores a hash, not the token itself. A database leak does not give away live tokens.
+- `TokenHash` stores a hash, not the token itself. A database leak does not give away live tokens. The client receives the raw token from `NewRawToken()` and stores it; the server stores only the hash from `NewTokenHash()` and never sends a hash to the client.
 - `FamilyId` groups all tokens from one login. Killing the family logs out every device from that login.
 - `RevokedAt` marks a used token as dead. `ReplacedById` points to the new token, so you can trace the chain.
+- `ExpiresAt` is checked first, before the reuse check: an expired token is refused outright.
+- `FamilyExpiresAt` is the absolute deadline of the whole family. I set it once at login, to the first issue time plus 30 days, and every rotation copies it unchanged. After that date I refuse any rotation, even if the current token has not expired yet, so a stolen family cannot stay alive forever by rotating.
 - If a revoked token is presented again, it is reuse. The code revokes the whole family and refuses.
-- The old token is revoked and the new token is saved in the same `SaveChangesAsync`. Half-done rotation is worse than none.
+- The old token is revoked and the new token is saved in the first `SaveChangesAsync`. I set `ReplacedById` only after that save, and save again, so the link never points at a token that does not exist yet. The second save only fills the audit link: if it fails, the new token still works and the family still traces by `FamilyId`.
 
 ## What can go wrong in production
 

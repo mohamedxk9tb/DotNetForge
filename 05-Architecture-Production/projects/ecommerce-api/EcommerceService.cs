@@ -80,27 +80,55 @@ public sealed class EcommerceService
 
     public Order CreateOrder(CreateOrderRequest request)
     {
+        ArgumentNullException.ThrowIfNull(request);
         if (string.IsNullOrWhiteSpace(request.CustomerName))
             throw new ArgumentException("Customer name is required.", nameof(request));
-        if (request.Items.Count == 0)
-            throw new ArgumentException("An order needs at least one item.", nameof(request));
+        if (request.Items is null || request.Items.Count == 0)
+            throw new ArgumentException("Order must contain at least one item.", nameof(request));
 
         List<OrderLine> lines;
         lock (_lock)
         {
-            lines = new List<OrderLine>();
+            // Phase 1: validate everything first. No stock changes here,
+            // so a failing item can never leave a partial deduction behind.
+            // I check each item (product exists, quantity is positive),
+            // then I check the combined quantity per product, so the same
+            // product listed twice in one order is judged on its total.
+            var wanted = new Dictionary<Guid, int>();
+            var products = new Dictionary<Guid, Product>();
             foreach (var item in request.Items)
             {
                 var product = _products.FirstOrDefault(p => p.Id == item.ProductId)
                     ?? throw new KeyNotFoundException($"Product {item.ProductId} was not found.");
                 if (item.Quantity <= 0)
                     throw new ArgumentException("Quantity must be positive.", nameof(request));
-                if (product.Stock < item.Quantity)
-                    throw new InvalidOperationException($"Not enough stock for {product.Name}.");
-
-                product.Stock -= item.Quantity;
-                lines.Add(new OrderLine(product.Id, product.Name, product.Price, item.Quantity));
+                wanted[item.ProductId] = wanted.TryGetValue(item.ProductId, out var total)
+                    ? total + item.Quantity
+                    : item.Quantity;
+                products[item.ProductId] = product;
             }
+
+            foreach (var (productId, quantity) in wanted)
+            {
+                var product = products[productId];
+                if (product.Stock < quantity)
+                    throw new InvalidOperationException($"Not enough stock for {product.Name}.");
+            }
+
+            // Phase 2: every check passed, so I deduct the stock once
+            // and then build the order lines from the request, in order.
+            foreach (var (productId, quantity) in wanted)
+            {
+                products[productId].Stock -= quantity;
+            }
+
+            lines = request.Items
+                .Select(item =>
+                {
+                    var product = products[item.ProductId];
+                    return new OrderLine(product.Id, product.Name, product.Price, item.Quantity);
+                })
+                .ToList();
         }
 
         var order = Order.Create(request.CustomerName, lines);

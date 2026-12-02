@@ -85,10 +85,13 @@ public sealed class EmailWorker : BackgroundService
                 _logger.LogInformation("Email sent for order {OrderId}", job.OrderId);
                 return;
             }
-            catch (Exception ex) when (attempt < 3)
+            catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Email failed for order {OrderId}, try {Attempt}", job.OrderId, attempt);
-                await Task.Delay(TimeSpan.FromSeconds(2 * attempt), token);
+                if (attempt < 3)
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(2 * attempt), token);
+                }
             }
         }
 
@@ -122,6 +125,8 @@ app.MapPost("/orders", async (Order order, JobQueue queue) =>
 `BackgroundService` runs `ExecuteAsync` when the app starts. The loop reads jobs until the app stops.
 
 `ProcessWithRetryAsync` tries three times. After each failure, it waits longer: 2 seconds, then 4 seconds.
+
+The `catch` has no filter, so it catches the third failure too. On the third failure there is no more waiting — the method logs the error and returns, and the worker moves on to the next job. I never let one bad job kill the worker: without this, the third failure would escape `ProcessWithRetryAsync`, crash `ExecuteAsync`, and stop every job behind it.
 
 The final log after three failures is important. The job is not lost silently.
 

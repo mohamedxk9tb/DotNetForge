@@ -12,7 +12,7 @@ The real problem is: how does the app know where it runs, and how do you see wha
 
 **Option B: Use `appsettings.json` plus environment variables.** ASP.NET Core reads `appsettings.json`, then `appsettings.{Environment}.json`, then environment variables. Later sources win. Secrets stay out of the code.
 
-**Option C: Use the options pattern.** You bind a config section to a small class and inject it with `IOptions<T>`. The code reads typed settings, not raw strings. A typo in a key becomes a compile-time or startup error, not a silent bug.
+**Option C: Use the options pattern.** You bind a config section to a small class and inject it with `IOptions<T>`. The code reads typed settings, not raw strings. But a typo in the section name is still silent: `GetSection("Shop")` with a wrong name binds nothing, and every property quietly keeps its default — no error at compile time or at startup. The real startup protection is validation: `ValidateDataAnnotations()` plus `ValidateOnStart()` fail fast at startup when a bound value breaks a rule, for example `MaxItemsPerOrder` set to 0.
 
 ## Trade-offs
 
@@ -29,12 +29,18 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using System.ComponentModel.DataAnnotations;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Bind the "Shop" config section to ShopOptions.
-builder.Services.Configure<ShopOptions>(
-    builder.Configuration.GetSection("Shop"));
+// Bind the "Shop" config section to ShopOptions, and validate it at startup.
+// A mistyped section name still binds to the defaults silently, so the rules
+// below are what fail fast: a bad value in config stops the app at startup
+// instead of causing a strange bug at 2 a.m.
+builder.Services.AddOptions<ShopOptions>()
+    .Bind(builder.Configuration.GetSection("Shop"))
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
 
 var app = builder.Build();
 
@@ -51,9 +57,13 @@ app.Run();
 
 // Types must come AFTER the top-level statements in a Program.cs file.
 // Typed settings. Bound from the "Shop" section of appsettings.json.
+// The rules are checked at startup by ValidateDataAnnotations().
 public sealed class ShopOptions
 {
+    [Required]
     public string Name { get; set; } = "My Shop";
+
+    [Range(1, 100)]
     public int MaxItemsPerOrder { get; set; } = 10;
 }
 ```
@@ -71,11 +81,11 @@ With this `appsettings.json` section:
 
 ## Line-by-line walkthrough
 
-`ShopOptions` is a plain class with two properties and safe defaults. `builder.Services.Configure<ShopOptions>(...)` binds the `"Shop"` section to that class. In the endpoint, `IOptions<ShopOptions>` is injected by DI, and `.Value` gives the settings. `ILogger<Program>` is also injected. `LogInformation` writes a structured log with placeholders, not string concatenation. Structured logs let you search by `ShopName` later instead of reading raw text.
+`ShopOptions` is a plain class with two properties and safe defaults. `AddOptions<ShopOptions>().Bind(...)` binds the `"Shop"` section to that class, `ValidateDataAnnotations()` checks the `[Required]` and `[Range]` rules on it, and `ValidateOnStart()` runs that check at startup instead of waiting for the first request that reads the settings. Without `ValidateOnStart`, a bad value would only fail when the endpoint first runs. Note the limit of this protection: validation catches a bad value, not a missing section — if the section name is mistyped and every property has a default, the app still starts on defaults. That is why I keep the section name in exactly one place and check the effective values in a startup log.
 
 ## What can go wrong in production
 
-First, a secret ends up in `appsettings.json` and gets committed to Git. Second, the production server misses an environment variable, so a setting silently falls back to the default and the app behaves differently. Third, logs are too loud: `Debug` in production fills the disk in hours. Fourth, logs are too quiet: errors are swallowed and nobody knows the app is failing. Fifth, someone logs a token or a password, and the logs become a security leak.
+First, a secret ends up in `appsettings.json` and gets committed to Git. Second, the production server misses an environment variable, so a setting silently falls back to the default and the app behaves differently. Validation does not catch that case when every property has a default — a mistyped section name binds to defaults too — so I log the effective non-secret values at startup and compare them with what I expect. Third, logs are too loud: `Debug` in production fills the disk in hours. Fourth, logs are too quiet: errors are swallowed and nobody knows the app is failing. Fifth, someone logs a token or a password, and the logs become a security leak.
 
 ## How to debug it
 
@@ -83,7 +93,7 @@ Check the effective config first. Log the environment name at startup: `app.Envi
 
 ## How I review this in a PR
 
-I search the PR for hardcoded secrets and connection strings. I check that new settings use the options pattern, not magic strings. I check that errors are logged with the exception, not just a message. I check that no log line includes a password, token, or personal data. I ask: if this fails in production, will the log tell us why?
+I search the PR for hardcoded secrets and connection strings. I check that new settings use the options pattern, not magic strings, with `ValidateDataAnnotations()` and `ValidateOnStart()` turned on. I check that errors are logged with the exception, not just a message. I check that no log line includes a password, token, or personal data. I ask: if this fails in production, will the log tell us why?
 
 ## Common mistakes
 

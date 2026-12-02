@@ -4,7 +4,7 @@ Docker and Deployment: ship the same app everywhere, without "it works on my mac
 
 ## The real problem
 
-Your API works on your laptop. On the server it crashes: ".NET 8 runtime not found". The server has .NET 6. You fix that, then the config path is wrong, then the database connection fails, because the connection string was only in your local settings. A new developer needs a full day to run the app locally. Then a deploy goes wrong, and rollback takes an hour, because the server was updated in place and the old files are gone. The app is not just code. It is code plus runtime plus config plus database plus ports. Docker packs all of it into one image that runs everywhere.
+Your API works on your laptop. On the server it crashes: ".NET 10 runtime not found". The server has .NET 6. You fix that, then the config path is wrong, then the database connection fails, because the connection string was only in your local settings. A new developer needs a full day to run the app locally. Then a deploy goes wrong, and rollback takes an hour, because the server was updated in place and the old files are gone. The app is not just code. It is code plus runtime plus config plus database plus ports. Docker packs all of it into one image that runs everywhere.
 
 ## Options
 
@@ -24,11 +24,11 @@ I pick Option B for a real API, and Option A or a PaaS for a tiny demo. The imag
 
 ## Code
 
-A multi-stage Dockerfile for a .NET 8 API. The C# code that goes with it is in `examples/04-docker-deployment.cs`.
+A multi-stage Dockerfile for a .NET 10 API. The C# code that goes with it is in `examples/04-docker-deployment.cs`.
 
 ```dockerfile
 # Stage 1: build with the full SDK
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY *.csproj ./
 RUN dotnet restore
@@ -36,7 +36,7 @@ COPY . ./
 RUN dotnet publish -c Release -o /app/publish --no-restore
 
 # Stage 2: run with the small runtime only
-FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
 COPY --from=build /app/publish ./
 USER app
@@ -45,23 +45,26 @@ ENV ASPNETCORE_URLS=http://+:8080
 ENTRYPOINT ["dotnet", "EcommerceApi.dll"]
 ```
 
-Build and run:
+Build and run. Run these from the capstone folder, where the `Dockerfile` lives:
 
 ```bash
+cd ../projects/ecommerce-api
 docker build -t ecommerce-api:1.0.0 .
 docker run -d -p 8080:8080 --name shop ecommerce-api:1.0.0
 docker logs shop
 curl http://localhost:8080/health
 ```
 
+The API has no database yet, so it needs no connection string to run — I add one as an environment variable when I connect a real database.
+
 For local dev, a `docker-compose.yml` adds a database service named `db`, and the API connects with `Server=db`. See the capstone README for a full example. Connection strings come from environment variables, never from a file baked into the image.
 
 ## Line-by-line walkthrough
 
-- `FROM .../sdk:8.0 AS build` starts the build stage. The SDK image never ships to production.
+- `FROM .../sdk:10.0 AS build` starts the build stage. The SDK image never ships to production.
 - `COPY *.csproj` then `dotnet restore` is a caching trick: if you only change code, restore is skipped.
 - `dotnet publish -c Release` outputs to `/app/publish`.
-- `FROM .../aspnet:8.0 AS final` starts the small runtime stage.
+- `FROM .../aspnet:10.0 AS final` starts the small runtime stage.
 - `COPY --from=build` copies only the published files. No source code ships.
 - `USER app` runs as a non-root user. Root is a security risk.
 - `EXPOSE 8080` documents the port; `docker run -p` opens it.

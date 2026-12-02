@@ -36,11 +36,17 @@ public static class GoodQueryExamples
     public static async Task BadAsync(StoreDbContext db)
     {
         // BAD: N+1. One query for products, then one query per product.
+        // 50 products = 1 + 50 = 51 queries.
         var products = await db.Products.ToListAsync();
         foreach (var p in products)
         {
-            Console.WriteLine(p.Category!.Name);
+            var category = await db.Categories.FindAsync(p.CategoryId);
+            Console.WriteLine(category!.Name);
         }
+        // Note: reading p.Category!.Name here instead would NOT run a query.
+        // This repo has no lazy loading, so the unloaded navigation is null
+        // and that read throws a NullReferenceException. Real N+1 needs a
+        // query per row, like the FindAsync above, or lazy loading turned on.
     }
 
     public static async Task GoodWithIncludeAsync(StoreDbContext db)

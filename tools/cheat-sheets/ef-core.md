@@ -51,12 +51,16 @@ Nothing is saved until you call `SaveChangesAsync()`. That is a feature, not a b
 
 ## The N+1 Problem — In One Box
 
-Bad: one query for orders, then one query per order to get its items. 1 + N queries.
+Bad: one query for orders, then one query per order to load its items. 1 + N queries.
 
 ```csharp
-// BAD: N+1
+// BAD: N+1 — one query per order inside the loop.
 var orders = await db.Orders.ToListAsync();
-foreach (var o in orders) Console.WriteLine(o.Items.Count); // one query each!
+foreach (var o in orders)
+{
+    await db.Entry(o).Collection(x => x.Items).LoadAsync(); // one query each!
+    Console.WriteLine(o.Items.Count);
+}
 
 // GOOD: one query
 var orders = await db.Orders.Include(o => o.Items).ToListAsync();
@@ -64,6 +68,8 @@ var orders = await db.Orders.Include(o => o.Items).ToListAsync();
 // ALSO GOOD: take only what you need
 var list = await db.Orders.Select(o => new { o.Id, Count = o.Items.Count }).ToListAsync();
 ```
+
+Note: just reading `o.Items.Count` without loading it would not run any query. This repo has no lazy loading, so an unloaded collection navigation stays empty and the code would print 0 — that is a wrong result, not N+1. Real N+1 needs a query per row, like the `LoadAsync` call above.
 
 ## Migrations — Commands
 

@@ -34,12 +34,12 @@ Read the notes in order. Each note has a matching task and example.
 
 1. Read the notes in order, 01 to 06. Each note is 800 to 1100 words, in simple English. Each one starts with a real production problem, then options, trade-offs, my decision, code, and what can go wrong.
 2. Do the task that matches each note. Each task has a goal, steps, an acceptance checklist, and my review checklist. Do not skip the acceptance checklist.
-3. Read the example file for each note. The examples are short, valid C# 12 for .NET 8. For Docker, the example is a small `Program.cs` with a health check; the real Dockerfile is in `projects/ecommerce-api/Dockerfile`.
+3. Read the example file for each note. The examples are short, valid C# 14 for .NET 10. For Docker, the example is a small `Program.cs` with a health check; the real Dockerfile is in `projects/ecommerce-api/Dockerfile`.
 4. Solve the problems in `problems/`. Easy first, then medium. Use the hints, not a full solution.
 5. Build the capstone project in `projects/ecommerce-api/`. It is a full e-commerce API in structure: products, orders, validation, logging, health check, and paging.
 6. Take the exam in `exam.md`, then check your answers in `exam-solutions.md`.
 
-You do not need a real database to finish this level. The examples and the capstone use an in-memory store, with a note on how to swap to EF Core + SQL Server. You do need the .NET 8 SDK to run the code. The code builds clean: run `dotnet build DotNetForge.sln` from the repo root to check it yourself.
+You do not need a real database to finish this level. The examples and the capstone use an in-memory store, with a note on how to swap to EF Core + SQL Server. You do need the .NET 10 SDK to run the code. The code builds clean: run `dotnet build DotNetForge.sln` from the repo root to check it yourself.
 
 ## Files
 
