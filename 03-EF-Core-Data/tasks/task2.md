@@ -1,6 +1,6 @@
 # Task 2 — Set Up EF Core and Ship Two Migrations
 
-Related notes: `notes/02-ef-core-setup-migrations.md` and `notes/07-migrations.md`
+Related notes: [notes/02-ef-core-setup-dbcontext.md](../notes/02-ef-core-setup-dbcontext.md) and [notes/07-migrations.md](../notes/07-migrations.md)
 
 ## Goal
 
@@ -29,5 +29,5 @@ Set up EF Core with SQLite in a small console project, and make two schema chang
 - [ ] Was every migration file read before it was applied?
 - [ ] Does each migration do only one thing?
 - [ ] Was the database edited by hand at any point? It must not be.
-- [ ] Could a teammate rebuild this database from scratch with one command?
-- [ ] Is the connection string in one place, and is there no `EnsureCreated()` in the code?
+- [ ] Could another developer rebuild this database from scratch with one command?
+- [ ] Is the connection string in one place, and is there no `EnsureCreated()` in the code — unless it is a Development-only demo that owns its database and says so in its README?

@@ -126,7 +126,9 @@ public sealed class EcommerceService
         var products = new Dictionary<Guid, Product>();
         foreach (var item in request.Items)
         {
-            var product = await _db.Products.FirstOrDefaultAsync(p => p.Id == item.ProductId, ct)
+            // AsNoTracking: I only read the products here. The stock change
+            // below is an atomic UPDATE, not a write of these entities.
+            var product = await _db.Products.AsNoTracking().FirstOrDefaultAsync(p => p.Id == item.ProductId, ct)
                 ?? throw new KeyNotFoundException($"Product {item.ProductId} was not found.");
             wanted[item.ProductId] = wanted.TryGetValue(item.ProductId, out var total)
                 ? total + item.Quantity
@@ -141,30 +143,49 @@ public sealed class EcommerceService
                 throw new InvalidOperationException($"Not enough stock for {product.Name}.");
         }
 
-        // Phase 2: every check passed, so I deduct the stock once
-        // and then build the order lines from the request, in order.
-        // Prices come from my own store, never from the client.
-        foreach (var (productId, quantity) in wanted)
+        // Phase 2: every check passed, so I deduct the stock and save the
+        // order in one transaction. The deduction is one atomic UPDATE per
+        // product (WHERE Stock >= qty): two orders racing for the last item
+        // cannot both pass, because the second UPDATE matches zero rows.
+        // A read-then-check in C# cannot promise that — the stock can
+        // change between my check and my save.
+        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+        try
         {
-            products[productId].Stock -= quantity;
-        }
-
-        var lines = request.Items
-            .Select(item =>
+            foreach (var (productId, quantity) in wanted)
             {
-                var product = products[item.ProductId];
-                return new OrderLine(product.Id, product.Name, product.Price, item.Quantity);
-            })
-            .ToList();
+                var deducted = await _db.Products
+                    .Where(p => p.Id == productId && p.Stock >= quantity)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(p => p.Stock, p => p.Stock - quantity), ct);
+                if (deducted == 0)
+                    throw new InvalidOperationException($"Not enough stock for {products[productId].Name}.");
+            }
 
-        var order = Order.Create(request.CustomerName, lines);
-        _db.Orders.Add(order);
-        await _db.SaveChangesAsync(ct);
+            // Prices come from my own store, never from the client.
+            var lines = request.Items
+                .Select(item =>
+                {
+                    var product = products[item.ProductId];
+                    return new OrderLine(product.Id, product.Name, product.Price, item.Quantity);
+                })
+                .ToList();
 
-        _logger.LogInformation(
-            "Order created: {OrderId} for {Customer} total {Total}",
-            order.Id, order.CustomerName, order.Total);
-        return ToDto(order);
+            var order = Order.Create(request.CustomerName, lines);
+            _db.Orders.Add(order);
+            await _db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+
+            _logger.LogInformation(
+                "Order created: {OrderId} for {Customer} total {Total}",
+                order.Id, order.CustomerName, order.Total);
+            return ToDto(order);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(ct);
+            throw;
+        }
     }
 
     public async Task<PagedResult<OrderDto>> ListOrdersAsync(int page, int pageSize, CancellationToken ct = default)
@@ -199,11 +220,15 @@ public sealed class EcommerceService
             throw new InvalidOperationException($"Only a Created order can be cancelled (status is {order.Status}).");
 
         // Cancelling returns the stock, so a cancelled order never holds items hostage.
+        // The return is one atomic UPDATE per line: two cancels racing for the
+        // same product add their quantities instead of overwriting each other.
+        // A product deleted since the order is simply skipped (zero rows match).
         foreach (var line in order.Lines)
         {
-            var product = await _db.Products.FirstOrDefaultAsync(p => p.Id == line.ProductId, ct);
-            if (product is not null)
-                product.Stock += line.Quantity;
+            await _db.Products
+                .Where(p => p.Id == line.ProductId)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(p => p.Stock, p => p.Stock + line.Quantity), ct);
         }
 
         order.Status = "Cancelled";

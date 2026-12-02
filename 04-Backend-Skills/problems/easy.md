@@ -10,8 +10,8 @@ Solve these after reading the notes. Each problem is small. Use the matching not
 
 **Hints:**
 - Look at `CreateToken` in note 01.
-- `DateTime.UtcNow.AddMinutes(15)` is the line to change.
-- Decode the token at jwt.io. Never paste a real production token there.
+- `_time.GetUtcNow().AddMinutes(15)` is the line to change.
+- Decode the token payload locally (split on `.`, base64-decode the middle part). Never paste a real token on a public site.
 
 ## 2. The Open Delete Button
 
@@ -39,7 +39,7 @@ Solve these after reading the notes. Each problem is small. Use the matching not
 
 **Story:** Creating an order takes 10 seconds because the API sends the email inside the request. Users click "Buy" twice.
 
-**Goal:** Move the email to a background job. `POST /orders` must return in under 1 second. The email log must appear after the response.
+**Goal:** Move the email to a background job. `POST /orders` must return before the email finishes. The email log must appear after the response.
 
 **Hints:**
 - Use a `Channel<T>` queue and a `BackgroundService` from note 04.

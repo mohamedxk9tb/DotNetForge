@@ -19,7 +19,9 @@ public sealed class CacheService
 
     // One short lock against a cache stampede: when the cache is
     // empty, only one request rebuilds it. The rest wait briefly,
-    // then read the fresh cache instead of all hitting the source.
+    // then read the cache again; a waiter whose wait timed out waits
+    // a moment longer and reads once more before it loads from the
+    // source itself.
     private readonly SemaphoreSlim _rebuildLock = new(1, 1);
 
     // Cache version: every write bumps it, so old page keys are
@@ -88,16 +90,27 @@ public sealed class CacheService
         }
 
         // Short lock: only the first request rebuilds the page.
+        // Double-checked locking: I read the cache again after the
+        // wait, whether I took the lock or not — another request may
+        // have filled it while I waited.
         var lockTaken = await _rebuildLock.WaitAsync(TimeSpan.FromSeconds(2));
         try
         {
-            if (lockTaken)
+            var again = await TryReadCacheAsync(key);
+            if (again is not null)
             {
-                // Another request may have filled the cache while I waited.
-                var again = await _cache.GetStringAsync(key);
+                return (again, true);
+            }
+
+            if (!lockTaken)
+            {
+                // The rebuild is still running: I give it a moment,
+                // then read the cache once more before I load myself.
+                await Task.Delay(TimeSpan.FromMilliseconds(500));
+                again = await TryReadCacheAsync(key);
                 if (again is not null)
                 {
-                    return (JsonSerializer.Deserialize<List<Product>>(again)!, true);
+                    return (again, true);
                 }
             }
 
@@ -124,6 +137,22 @@ public sealed class CacheService
         finally
         {
             if (lockTaken) _rebuildLock.Release();
+        }
+    }
+
+    // One cache read that never throws: a failed re-read is a miss,
+    // and the caller rebuilds from the source.
+    private async Task<List<Product>?> TryReadCacheAsync(string key)
+    {
+        try
+        {
+            var json = await _cache.GetStringAsync(key);
+            return json is null ? null : JsonSerializer.Deserialize<List<Product>>(json);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Cache re-read failed. Rebuilding from the source.");
+            return null;
         }
     }
 

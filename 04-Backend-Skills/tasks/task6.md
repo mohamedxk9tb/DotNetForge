@@ -12,19 +12,20 @@ Protect the API from abuse. Login allows 5 tries per minute per IP. The general 
 
 1. Start from your store API with a login endpoint.
 2. Add `AddRateLimiter` in `Program.cs`. Set `RejectionStatusCode` to `429`.
-3. Add a `login` policy: fixed window, 5 permits, 1 minute, per IP, queue limit 0.
-4. Add a `general` policy: fixed window, 100 permits, 1 minute, per IP, queue limit 0.
-5. Add `UseRateLimiter()` before your endpoints.
-6. Apply the policies: `RequireRateLimiting("login")` on `POST /login`, `RequireRateLimiting("general")` on `GET /products`.
-7. Test login with a loop: send 6 login requests in 10 seconds. The first 5 must pass or fail with `401` (wrong password still counts), the 6th must return `429`.
-8. Check the `Retry-After` header on the `429` response. Log `429` responses in your test notes.
+3. Copy the `OnRejected` handler from note 06: it reads the `Retry-After` metadata and writes the header, so a good client knows when to try again.
+4. Add a `login` policy: fixed window, 5 permits, 1 minute, per IP, queue limit 0.
+5. Add a `general` policy: fixed window, 100 permits, 1 minute, per IP, queue limit 0.
+6. Add `UseRateLimiter()` before your endpoints.
+7. Apply the policies: `RequireRateLimiting("login")` on `POST /login`, `RequireRateLimiting("general")` on `GET /products`.
+8. Test login with a loop: send 6 login requests in 10 seconds. The first 5 must pass or fail with `401` (wrong password still counts), the 6th must return `429`.
+9. Check the `Retry-After` header on the `429` response. Log `429` responses in your test notes.
 
 ## Acceptance Criteria
 
 - [ ] 6th login request in one minute returns `429`.
 - [ ] `GET /products` works normally under 100 requests per minute.
 - [ ] The `429` response has a `Retry-After` header.
-- [ ] Login, register, and password reset (if you have them) are all limited.
+- [ ] Login is limited. (Register and password reset are not built in any level yet — limit them too if you add them.)
 - [ ] A normal user flow does not hit the limit by mistake.
 - [ ] `UseRateLimiter()` runs before the endpoints.
 

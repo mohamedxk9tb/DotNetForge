@@ -12,16 +12,20 @@ public sealed record Todo(
     DateTime CreatedAt);
 
 /// <summary>Body of POST /api/v1/todos. The title is required.</summary>
+// [property: ...] matters: on a record, an attribute on a positional
+// parameter lands on the constructor parameter, not the property —
+// and Validator only reads the property. Without [property:],
+// TryValidateObject sees no rules and every bad title passes.
 public sealed record CreateTodoRequest(
-    [Required(ErrorMessage = "Title is required.")]
-    [StringLength(200, MinimumLength = 1, ErrorMessage = "Title must be 1 to 200 characters.")]
-    [RegularExpression(@".*\S.*", ErrorMessage = "Title cannot be only spaces.")]
+    [property: Required(ErrorMessage = "Title is required.")]
+    [property: StringLength(200, MinimumLength = 1, ErrorMessage = "Title must be 1 to 200 characters.")]
+    [property: RegularExpression(@".*\S.*", ErrorMessage = "Title cannot be only spaces.")]
     string Title);
 
 /// <summary>Body of PUT /api/v1/todos/{id}. Full update: title and done flag.</summary>
 public sealed record UpdateTodoRequest(
-    [Required(ErrorMessage = "Title is required.")]
-    [StringLength(200, MinimumLength = 1, ErrorMessage = "Title must be 1 to 200 characters.")]
-    [RegularExpression(@".*\S.*", ErrorMessage = "Title cannot be only spaces.")]
+    [property: Required(ErrorMessage = "Title is required.")]
+    [property: StringLength(200, MinimumLength = 1, ErrorMessage = "Title must be 1 to 200 characters.")]
+    [property: RegularExpression(@".*\S.*", ErrorMessage = "Title cannot be only spaces.")]
     string Title,
     bool IsDone);

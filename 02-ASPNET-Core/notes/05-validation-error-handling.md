@@ -38,15 +38,20 @@ app.Run();
 
 // Types must come AFTER the top-level statements in a Program.cs file.
 // Data annotations describe the rules on the model itself.
-// The RegularExpression rule rejects a title of only spaces: " " has a
-// length of 1, so StringLength alone would let it through with a 201.
+// [property: ...] matters: on a record, an attribute on a positional
+// parameter lands on the constructor parameter, not the property —
+// and Validator only reads the property. Without [property:],
+// TryValidateObject sees no rules and every bad title passes.
+// A title of only spaces is rejected: `[Required]` treats
+// whitespace-only as missing, and the RegularExpression rule is the
+// backstop that names the problem.
 public sealed record CreateTodoRequest(
-    [Required(ErrorMessage = "Title is required.")]
-    [StringLength(100, MinimumLength = 1)]
-    [RegularExpression(@".*\S.*", ErrorMessage = "Title cannot be only spaces.")]
+    [property: Required(ErrorMessage = "Title is required.")]
+    [property: StringLength(100, MinimumLength = 1)]
+    [property: RegularExpression(@".*\S.*", ErrorMessage = "Title cannot be only spaces.")]
     string Title,
 
-    [Range(1, 5, ErrorMessage = "Priority must be between 1 and 5.")]
+    [property: Range(1, 5, ErrorMessage = "Priority must be between 1 and 5.")]
     int Priority);
 
 public sealed record Todo(Guid Id, string Title, int Priority);
@@ -54,7 +59,7 @@ public sealed record Todo(Guid Id, string Title, int Priority);
 
 `Validator.TryValidateObject` runs the rules. If validation fails, I build a list of field errors and return 400 with one error shape: a message plus the list. If it passes, I create the todo and return 201. The endpoint never touches the database with bad data.
 
-For a complex rule — "start date must be before end date" — annotations get awkward, so I use FluentValidation (a separate package: `dotnet add package FluentValidation`):
+For a complex rule — "start date must be before end date" — annotations get awkward, so I use FluentValidation (a separate package: `dotnet add package FluentValidation`). NuGet is the shared library of .NET packages: that command downloads the package from NuGet and records it in the project file.
 
 ```csharp
 public sealed class CreateTodoValidator : AbstractValidator<CreateTodoRequest>
@@ -67,9 +72,28 @@ public sealed class CreateTodoValidator : AbstractValidator<CreateTodoRequest>
 }
 ```
 
-I call the validator in the endpoint the same way, and I return the same `{ Error, Errors }` shape on failure.
+```csharp
+// I call the validator in the endpoint and build the same error shape:
+app.MapPost("/todos/fluent", async (CreateTodoRequest request) =>
+{
+    var validator = new CreateTodoValidator();
+    var result = await validator.ValidateAsync(request);
+    if (!result.IsValid)
+    {
+        var errors = result.Errors
+            .Select(e => new { Field = e.PropertyName, Message = e.ErrorMessage })
+            .ToList();
+        return Results.BadRequest(new { Error = "Validation failed.", Errors = errors });
+    }
 
-> ⚠️ **Watch out:** a title of only spaces passes `[Required]` and `[StringLength(100, MinimumLength = 1)]`. I add the `RegularExpression(@".*\S.*")` rule, or I check `string.IsNullOrWhiteSpace`, in the note, the example, and the todo-api project — the same rule in all three places.
+    var todo = new Todo(Guid.NewGuid(), request.Title, request.Priority);
+    return Results.Created($"/todos/{todo.Id}", todo);
+});
+```
+
+In a real app I register validators once with `AddValidatorsFromAssembly` (from the FluentValidation package) and inject the validator instead of creating it with `new`.
+
+> ⚠️ **Watch out:** a title of only spaces passes `[Required]` and `[StringLength(100, MinimumLength = 1)]`. I add the `RegularExpression(@".*\S.*")` rule, or I check `string.IsNullOrWhiteSpace`, in the note, the example, and the todo-api project — the same rule in all three places. That pattern only says the title must hold one character that is not a space: `.*` means any characters, and `\S` means one non-space character. I read a regex in plain words like that before I copy one.
 
 ## What can go wrong
 
@@ -89,7 +113,7 @@ I validate in the endpoint but not in the service, so another caller skips valid
 
 ## Try it
 
-1. Copy the code above into a project from `dotnet new web` and run it.
+1. Replace the contents of the template's `Program.cs` in a project from `dotnet new web` with the code above and run it.
 2. Send `{"title": " ", "priority": 1}` and prove it returns 400, not 201.
 3. Send `{"title": "Buy milk", "priority": 9}` and read the field error for `Priority`.
 
@@ -103,3 +127,5 @@ I validate in the endpoint but not in the service, so another caller skips valid
 ---
 
 ← Previous: [Configuration and Logging](04-configuration-logging.md) | [Next: API Design →](06-api-design.md) | [↑ Level contents](../README.md)
+
+Task: [task5.md](../tasks/task5.md) | Example: [05-validation-error-handling.cs](../examples/05-validation-error-handling.cs)

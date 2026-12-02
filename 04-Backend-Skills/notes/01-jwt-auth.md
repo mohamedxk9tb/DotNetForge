@@ -10,6 +10,8 @@ My store API went live on a Friday. By Monday, someone was reading other users' 
 
 ## How it works
 
+My service reads time from a `TimeProvider` — a clock I can freeze in tests — instead of `DateTime.UtcNow`.
+
 ```csharp
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
@@ -19,6 +21,9 @@ using Microsoft.IdentityModel.Tokens;
 public sealed class AuthService
 {
     private readonly string _secret;
+    private readonly string _issuer;
+    private readonly string _audience;
+    // TimeProvider is a clock I can freeze in tests (note 07).
     private readonly TimeProvider _time;
 
     public AuthService(IConfiguration config, TimeProvider time)
@@ -29,6 +34,8 @@ public sealed class AuthService
             throw new InvalidOperationException(
                 "Jwt:Key is missing or too short.");
         }
+        _issuer = config["Jwt:Issuer"] ?? "DotNetForge";
+        _audience = config["Jwt:Audience"] ?? "DotNetForge-Api";
         _time = time;
     }
 
@@ -39,14 +46,14 @@ public sealed class AuthService
 
         var claims = new[]
         {
-            new Claim(ClaimTypes.NameIdentifier, userId),
-            new Claim(ClaimTypes.Name, userName),
-            new Claim(ClaimTypes.Role, role),
+            new Claim(JwtRegisteredClaimNames.Sub, userId),
+            new Claim("name", userName),
+            new Claim("role", role),
         };
 
         var token = new JwtSecurityToken(
-            issuer: config["Jwt:Issuer"] ?? "DotNetForge",
-            audience: config["Jwt:Audience"] ?? "DotNetForge-Api",
+            issuer: _issuer,
+            audience: _audience,
             claims: claims,
             expires: _time.GetUtcNow().AddMinutes(15).UtcDateTime,
             signingCredentials: credentials);
@@ -56,9 +63,15 @@ public sealed class AuthService
 }
 ```
 
-I register validation in `Program.cs` with `AddJwtBearer`: `ValidateIssuer`, `ValidateAudience`, `ValidateLifetime`, and `ValidateIssuerSigningKey` all on. `UseAuthentication` runs before `UseAuthorization`, both before my endpoints. A token lives 15 minutes, so a leak hurts for 15 minutes. The secret comes from User Secrets or env vars, never from code — the app throws at startup when it is missing or short. Three settings trap beginners — `ClockSkew`, `MapInboundClaims`, and the clock — see note 07.
+I register validation in `Program.cs` with `AddJwtBearer`: `ValidateIssuer`, `ValidateAudience`, `ValidateLifetime`, and `ValidateIssuerSigningKey` all on. I also set `NameClaimType = "sub"` and `RoleClaimType = "role"`, so the framework reads the user id and the role from the same short names my token carries. `UseAuthentication` runs before `UseAuthorization`, both before my endpoints. A token lives 15 minutes, so a leak hurts for 15 minutes — after note 07's ClockSkew fix. With the default 5-minute skew, a leaked token still passes for 20 minutes. The secret comes from User Secrets or env vars, never from code — the app throws at startup when it is missing or short. Three settings trap beginners — `ClockSkew`, `MapInboundClaims`, and the clock — see note 07.
 
 > 💡 **Why this matters:** a JWT can be decoded by anyone, so I keep the claims small — id, name, role — never secret data.
+
+![JWT flow](../../assets/jwt-flow.svg)
+
+Read the diagram: the five steps match the flow above — I log in, the server checks the hash, signs a token, and I send it as a Bearer token on every request while the server checks the signature.
+
+![JWT flow, animated](../../assets/animated/jwt-flow.svg)
 
 ### Passwords
 
@@ -66,6 +79,13 @@ I never store a plain-text password, not even for a demo. I hash it in memory at
 
 ```csharp
 using Microsoft.AspNetCore.Identity;
+
+// DemoUser is a small record: id, name, hashed password, role.
+public sealed record DemoUser(string Id, string UserName, string Password, string Role);
+
+// adminPassword comes from User Secrets, never from code:
+//   dotnet user-secrets set "DemoUsers:Admin:Password" "admin123"
+var adminPassword = builder.Configuration["DemoUsers:Admin:Password"]!;
 
 var hasher = new PasswordHasher<DemoUser>();
 
@@ -75,12 +95,12 @@ var admin = new DemoUser("1", "admin", hashed, "Admin");
 
 // At login: verify the typed password.
 var result = hasher.VerifyHashedPassword(admin, admin.Password, request.Password);
-if (result == PasswordVerificationResult.Failed) return Results.Unauthorized();
+if (result == PasswordVerificationResult.Failed) return Results.Json(new { Error = "Invalid login." }, statusCode: 401);
 ```
 
 ### Refresh tokens
 
-A 15-minute token alone means a login every 15 minutes. The fix is a refresh token: a long-lived, random value in my database, sent only to `/refresh` and rotated on every use. The full design is in appendix notes 06, 07, and 09. I never store a token in `localStorage`: any script on the page can read it. I keep tokens in memory, or in a `HttpOnly` cookie.
+A 15-minute token alone means a login every 15 minutes. The fix is a refresh token: a long-lived, random value in my database, sent only to `/refresh` and rotated on every use. The full design is in appendix notes 06, 07, and 09. I never store a token in `localStorage`: any script on the page can read it. I keep tokens in memory, or in a `HttpOnly` cookie (JavaScript cannot read the cookie).
 
 ## What can go wrong
 
@@ -103,7 +123,12 @@ A 15-minute token alone means a login every 15 minutes. The fix is a refresh tok
 ## Try it
 
 1. I log in with curl and call `/me`: with the token, with no token, with a changed token.
-2. I decode the token at jwt.io and check the `exp` claim — never a real token on a public site.
+2. I decode the token payload locally and check the `exp` claim — I split the token on `.`, take the middle part, and base64-decode it. I never paste a real token on a public site like jwt.io.
+
+```bash
+# Decode the payload locally: split on ".", decode the middle part.
+python3 -c "import sys, base64, json; p = sys.argv[1].split('.')[1]; print(json.loads(base64.urlsafe_b64decode(p + '=' * (-len(p) % 4))))" "$TOKEN"
+```
 3. I check secret, issuer, and audience match.
 
 > 📌 **Remember:** the server proves who the user is on every request. The client is never trusted — not the id, not the role, not its own token.
@@ -119,3 +144,5 @@ A 15-minute token alone means a login every 15 minutes. The fix is a refresh tok
 ---
 
 ← Previous: [Pagination and Filtering](../../03-EF-Core-Data/notes/06-pagination-filtering.md) | [Next: JWT Traps →](07-jwt-traps.md) | [↑ Level contents](../README.md)
+
+Task: [task1.md](../tasks/task1.md) | Example: [01-jwt-auth.cs](../examples/01-jwt-auth.cs)

@@ -27,7 +27,17 @@ var store = new Dictionary<Guid, Todo>
         Guid.Parse("11111111-1111-1111-1111-111111111111"), "Learn Minimal APIs", false)
 };
 
-todos.MapGet("/", () => Results.Ok(store.Values.ToList()));
+todos.MapGet("/", (int? page, int? pageSize) =>
+{
+    int p = Math.Max(page ?? 1, 1);
+    int size = Math.Clamp(pageSize ?? 10, 1, 50);
+    var items = store.Values
+        .OrderBy(t => t.Id)
+        .Skip((p - 1) * size)
+        .Take(size)
+        .ToList();
+    return Results.Ok(items);
+});
 
 todos.MapGet("/{id:guid}", (Guid id) =>
 {
@@ -79,7 +89,7 @@ public sealed record CreateTodoRequest(string Title);
 public sealed record UpdateTodoRequest(string Title, bool IsDone);
 ```
 
-`MapGroup("/api/v1/todos")` creates a group with a shared prefix and version. `:guid` makes the route match only valid GUIDs. A create returns 201 with the new resource. A delete returns 204 No Content, which means "done, nothing to send back". An update or delete of a missing id returns 404 — a 200 for a todo that does not exist would lie to the client.
+`Skip(n)` skips the first n rows and `Take(n)` returns the next n — together they turn `page` and `pageSize` into one slice of the list. `MapGroup("/api/v1/todos")` creates a group with a shared prefix and version. `:guid` makes the route match only valid GUIDs. A create returns 201 with the new resource. A delete returns 204 No Content, which means "done, nothing to send back". An update or delete of a missing id returns 404 — a 200 for a todo that does not exist would lie to the client.
 
 > ⚠️ **Watch out:** a list endpoint without pagination returns 100,000 rows one day. I paginate every list from the start: `?page=1&pageSize=10`, with the page size clamped to 50.
 
@@ -102,8 +112,8 @@ I change a field name and a mobile app breaks. I nest resources too deep: `/user
 
 ## Try it
 
-1. Copy the code above into a project from `dotnet new web` and run it.
-2. Call `PUT /api/v1/todos/11111111-1111-1111-1111-111111111111` and then the same PUT with a random id — read the two status codes.
+1. Replace the contents of the template's `Program.cs` in a project from `dotnet new web` with the code above and run it.
+2. Call `PUT /api/v1/todos/11111111-1111-1111-1111-111111111111` with body `{"title": "Learn Minimal APIs", "isDone": true}`, then the same PUT with a random id and the same body — read the two status codes.
 3. Call `DELETE` on the seeded id twice and read the second response.
 
 ## Exit checklist
@@ -116,3 +126,5 @@ I change a field name and a mobile app breaks. I nest resources too deep: `/user
 ---
 
 ← Previous: [Validation and Error Handling](05-validation-error-handling.md) | [Next: SQL Basics for Backend →](../../03-EF-Core-Data/notes/01-sql-basics-for-backend.md) | [↑ Level contents](../README.md)
+
+Task: [task6.md](../tasks/task6.md) | Example: [06-api-design.cs](../examples/06-api-design.cs)

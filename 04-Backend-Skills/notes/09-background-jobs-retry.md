@@ -23,6 +23,13 @@ private async Task ProcessWithRetryAsync(EmailJob job, CancellationToken token)
         {
             _logger.LogInformation("Email try {Attempt} for order {OrderId}", attempt, job.OrderId);
 
+            // Demo: order 998 always fails, so I can watch it land in
+            // the dead-letter queue after 3 tries.
+            if (job.OrderId == 998)
+            {
+                throw new InvalidOperationException("Simulated permanent email failure for order 998.");
+            }
+
             // Demo: order 999 fails on the first try, so I can watch the retry.
             if (job.OrderId == 999 && attempt == 1)
             {
@@ -73,6 +80,10 @@ public sealed class DeadLetterQueue
 
     public async Task AddAsync(FailedJob job)
         => await _channel.Writer.WriteAsync(job);
+
+    // I read the dead letters and clear them by hand: each read takes
+    // one entry out, so what I read is what I still have to fix.
+    public bool TryRead(out FailedJob? job) => _channel.Reader.TryRead(out job);
 }
 ```
 
@@ -89,6 +100,22 @@ public EmailWorker(JobQueue queue, DeadLetterQueue deadLetters,
     _deadLetters = deadLetters;
     _logger = logger;
 }
+```
+
+I read the dead letters through an endpoint — reading clears the queue, so what I read is what I still have to fix:
+
+```csharp
+// Admin only: read the dead-letter queue. Reading clears it: each entry
+// is a job that failed 3 times, and each one is a bug I still have to fix.
+app.MapGet("/admin/dead-letters", (DeadLetterQueue deadLetters) =>
+{
+    var found = new List<FailedJob>();
+    while (deadLetters.TryRead(out var failed) && failed is not null)
+    {
+        found.Add(failed);
+    }
+    return Results.Ok(found);
+}).RequireAuthorization("AdminOnly");
 ```
 
 ## What can go wrong
@@ -110,8 +137,8 @@ public EmailWorker(JobQueue queue, DeadLetterQueue deadLetters,
 
 ## Try it
 
-1. I make one job fail on the first try (order id 999) and check it retries three times, then logs an error, and the next good job still runs.
-2. I post order 998 (it always fails) and check it lands in the dead-letter queue — I read it at `GET /admin/dead-letters`.
+1. I post order 999 (it fails on try 1 only) and check it succeeds on try 2 after one retry, then the next good job still runs.
+2. I post order 998 (it always fails) and check it lands in the dead-letter queue — I read it at `GET /admin/dead-letters`. Reading clears the queue, so I read it once and check the entry is there.
 3. I shut the app down mid-retry and check that no fake failure is logged.
 
 > 📌 **Remember:** a failed job should be loud: retried, then parked where I can see it.
@@ -126,3 +153,5 @@ public EmailWorker(JobQueue queue, DeadLetterQueue deadLetters,
 ---
 
 ← Previous: [Background Jobs](04-background-jobs.md) | [Next: File Upload →](05-file-upload.md) | [↑ Level contents](../README.md)
+
+Task: [task4.md](../tasks/task4.md) | Example: [04-background-jobs.cs](../examples/04-background-jobs.cs)

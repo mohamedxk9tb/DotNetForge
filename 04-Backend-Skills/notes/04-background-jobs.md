@@ -10,11 +10,20 @@ A user placed an order. My API sent a confirmation email, updated the stock, and
 
 ## How it works
 
+Two new pieces. A `Channel<T>` is a safe queue between the request and the worker: many requests can write to it, one worker reads from it, and I need no lock. A `BackgroundService` is a loop that runs with the app: it starts when the app starts, reads jobs one at a time, and stops cleanly when the app shuts down.
+
+The flow, in one line:
+
+```text
+POST /orders → I save the order → EnqueueAsync → Channel (100 jobs max) → EmailWorker → email sent
+```
+
 ```csharp
 using System.Threading.Channels;
 
-// A small job. I keep it simple: an id and a type.
-public sealed record EmailJob(int OrderId, string Email);
+// A small job. I keep it simple: only the order id.
+// The worker loads the email from the saved order when it runs.
+public sealed record EmailJob(int OrderId);
 
 public sealed class JobQueue
 {
@@ -88,22 +97,30 @@ public sealed class EmailWorker : BackgroundService
 builder.Services.AddSingleton<JobQueue>();
 builder.Services.AddHostedService<EmailWorker>();
 
+// The order store from note 02: a dictionary keyed by id.
+var orders = new ConcurrentDictionary<int, Order>();
+
 app.MapPost("/orders", async (Order order, JobQueue queue) =>
 {
-    // I save the order fast, then enqueue the slow email.
-    await queue.EnqueueAsync(new EmailJob(order.Id, order.Email));
+    // I save the order first, then enqueue the slow email.
+    // A job must be saved before the API returns 201: a restart
+    // after enqueue but before the save loses the order, and the
+    // worker would send an email for an order that does not exist.
+    orders[order.Id] = order;
+    await queue.EnqueueAsync(new EmailJob(order.Id));
     return Results.Created($"/orders/{order.Id}", order);
 });
 ```
 
-`Channel<EmailJob>` is a safe queue: many requests can write to it, one worker reads from it, and I need no lock. `EnqueueAsync` is fast — the request never waits for the email. When the app shuts down, the token is cancelled, and the worker rethrows `OperationCanceledException` instead of logging a fake failure. Retries and the dead-letter queue live in note 09.
+When the app shuts down, the token is cancelled, and the worker rethrows `OperationCanceledException` instead of logging a fake failure. `EnqueueAsync` is fast — the request never waits for the email, unless the queue is full: a full queue makes the writer wait (backpressure by design), so a stuck worker slows new orders instead of growing memory forever. Retries and the dead-letter queue live in note 09.
 
 > 💡 **Why this matters:** the pattern is the same in every option — enqueue fast, process slow. I learn it once with `BackgroundService`, and it still fits when I move to Hangfire or a message queue.
 
 ## What can go wrong
 
 - A restart loses in-memory jobs. If the app restarts after enqueue but before the email is sent, the email never goes out. I never use an in-memory queue for money-critical work — for that I use Hangfire or a queue that saves jobs first.
-- A slow worker falls behind. I watch the queue size, add a second worker, or make the job faster.
+- A double-submit still creates two orders: backgrounding only makes it faster. I fix it with an idempotency key: the client sends one unique key per buy (an `Idempotency-Key` header), I store it with the order, and a second create with the same key returns the first order instead of a second one.
+- A slow worker falls behind. I watch the queue size — I log each enqueue, and `_channel.Reader.Count` tells me how many jobs wait — then I add a second worker, or make the job faster.
 
 > ⚠️ **Watch out:** I pass only an id in the job, never a huge object. The worker loads the data it needs when it runs.
 
@@ -117,7 +134,7 @@ app.MapPost("/orders", async (Order order, JobQueue queue) =>
 
 ## Try it
 
-1. I create an order and time the response. It must return in well under 1 second, before the email finishes.
+1. I create an order. It must return before the email finishes: the response comes first, the email log appears after it.
 2. I check the logs: did the worker start? Did it read the job? A job with no logs is invisible.
 
 > 📌 **Remember:** a request should be fast. Slow work goes to the background, with a queue and a log.
@@ -132,3 +149,5 @@ app.MapPost("/orders", async (Order order, JobQueue queue) =>
 ---
 
 ← Previous: [Caching: Invalidation and Stampedes](08-caching-invalidation.md) | [Next: Background Jobs: Retry and Dead-Letter Queue →](09-background-jobs-retry.md) | [↑ Level contents](../README.md)
+
+Task: [task4.md](../tasks/task4.md) | Example: [04-background-jobs.cs](../examples/04-background-jobs.cs)

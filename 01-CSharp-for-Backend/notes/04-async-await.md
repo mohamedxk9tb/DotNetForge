@@ -38,6 +38,12 @@ static async Task ProcessOrderAsync(int orderId, CancellationToken token)
     {
         await Task.WhenAll(orderTask, chargeTask);
     }
+    catch (OperationCanceledException)
+    {
+        // Cancellation is not a failure I handle here: I let it rise
+        // to the outer catch, which reports it.
+        throw;
+    }
     catch (Exception ex)
     {
         // One call failed. I say which one, and I do not pretend both ran.
@@ -65,9 +71,18 @@ static async Task<bool> ChargeAsync(int orderId, CancellationToken token)
 }
 ```
 
-`await Task.Delay(500, token)` pauses this method without blocking the thread. The thread goes back to the pool and can serve another request. `Task.WhenAll` waits until both tasks finish. The token cancels the work after 5 seconds, so a hanging request cannot run forever. (The `try`/`catch` shape here is the same one note 05 explains in full.)
+```mermaid
+flowchart LR
+    A[t = 0: start Load 300ms + Charge 500ms] --> B[t = 300ms: Load done]
+    B --> C[t = 500ms: Charge done, WhenAll returns]
+    C --> D[Total about 500ms, not 800ms]
+```
 
-> ⚠️ **Watch out:** `.Result` and `.Wait()` block on async code, and that can deadlock the server. I always `await`. I also never use `async void` — it cannot be awaited, and its exceptions crash the process.
+Read the diagram: both calls start at t = 0, the 300 ms load finishes first, and `Task.WhenAll` returns when the 500 ms charge finishes — about 500 ms in total, not 800 ms. The two numbers to hold on to are 500 ms in parallel and 800 ms one after the other.
+
+`await Task.Delay(500, token)` pauses this method without blocking the thread. The thread goes back to the pool and can serve another request. `Task.WhenAll` waits until both tasks finish. The token cancels the work after 5 seconds, so a hanging request cannot run forever. In short: `try` runs the risky code, and `catch` runs only when that code throws — the type in parentheses picks which failures it handles. (The `try`/`catch` shape here is the same one note 05 explains in full.)
+
+> ⚠️ **Watch out:** `.Result` and `.Wait()` block a thread-pool thread while it waits for the work to finish. Under load the pool runs out of free threads, new requests queue up, and the server stops answering — thread-pool starvation, not a deadlock (ASP.NET Core has no sync context to deadlock on). I always `await`. I also never use `async void` — it cannot be awaited, and its exceptions crash the process.
 
 ## What can go wrong
 
@@ -89,7 +104,7 @@ I start too many parallel tasks. Ten calls in parallel is fine. Ten thousand is 
 
 1. Copy the code above into a new console project and run it.
 2. Time the parallel version against a version that awaits one call, then the other.
-3. Change the timeout to 100 ms and watch the cancellation get caught cleanly.
+3. Change the timeout to 100 ms and watch the outer catch report the cancellation cleanly.
 
 ## Exit checklist
 
@@ -101,3 +116,5 @@ I start too many parallel tasks. Ten calls in parallel is fine. Ten thousand is 
 ---
 
 ← Previous: [LINQ and Collections](03-linq-collections.md) | [Next: Exceptions →](05-exceptions.md) | [↑ Level contents](../README.md)
+
+Task: [task4.md](../tasks/task4.md) | Example: [04-async-await.cs](../examples/04-async-await.cs)

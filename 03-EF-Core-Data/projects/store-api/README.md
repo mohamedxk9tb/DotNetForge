@@ -1,6 +1,6 @@
 # Store API — Level 3 Project
 
-A small Minimal API store built with EF Core and SQLite. It puts all six Level 3 notes together: SQL through LINQ, migrations, relationships, good queries, transactions, and pagination.
+A small Minimal API store built with EF Core and SQLite. It puts all seven Level 3 notes together: SQL through LINQ, migrations, relationships, good queries, transactions, and pagination.
 
 ## What It Does
 
@@ -26,7 +26,7 @@ The tests run the real API in memory against a throwaway SQLite file: a product 
 You need the .NET 10 SDK.
 
 ```bash
-cd projects/store-api
+cd 03-EF-Core-Data/projects/store-api
 dotnet run
 ```
 
@@ -116,6 +116,6 @@ The project uses SQLite so it runs anywhere with no server. To switch to SQL Ser
 
 1. Install the provider: `dotnet add package Microsoft.EntityFrameworkCore.SqlServer`.
 2. In `Program.cs`, replace `options.UseSqlite("Data Source=store.db")` with `options.UseSqlServer("Server=localhost;Database=StoreDb;Trusted_Connection=True;TrustServerCertificate=True")`.
-3. Delete the old SQLite migrations only if this is still a local learning project whose migrations never ran anywhere shared, run `dotnet ef migrations add InitialCreate`, then `dotnet ef database update`. I never delete a migration that already ran on a teammate's machine, in test, or in production.
+3. Delete the old SQLite migrations only if this is still a local learning project whose migrations never ran anywhere shared, run `dotnet ef migrations add InitialCreate`, then `dotnet ef database update`. I never delete a migration that already ran on another machine, in test, or in production.
 
 The models, queries, and transactions do not change. Only the provider and the connection string change. Keep the connection string in configuration (`appsettings.json` or an environment variable) in a real app, never hard-coded.

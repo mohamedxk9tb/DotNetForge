@@ -55,13 +55,13 @@ public static class Pricing
 public sealed record Customer(string Name, string? Email);
 ```
 
-`string?` means the value can be null. `string` without `?` means it must have a value — but that is only a promise the compiler checks. A database row or a JSON body can still hand me a null at runtime, so I never trust the promise blindly at a boundary. `?.` returns null instead of crashing, and `??` turns that null into a safe default. The guard at the top fails fast on a negative price with a clear message instead of computing a wrong total.
+The `Customer` above is a record — a small data type I explain fully in note 02. `string?` means the value can be null. `string` without `?` means it must have a value — but that is only a promise the compiler checks. A database row or a JSON body can still hand me a null at runtime, so I never trust the promise blindly at a boundary. `?.` returns null instead of crashing, and `??` turns that null into a safe default. The guard at the top fails fast on a negative price with a clear message instead of computing a wrong total.
 
 > ⚠️ **Watch out:** the `!` operator tells the compiler "trust me, this is not null". If I am wrong, I get the same 2am crash, and now the compiler cannot warn me.
 
 ## What can go wrong
 
-A nullable warning is a real bug report. In this repo the shared build settings (`Directory.Build.props`) turn `TreatWarningsAsErrors` on, so a warning fails my build. I treat every warning as a bug, and the build enforces it: when my code warns, I fix the code — I never silence the warning to make the build pass. Warnings pile up fast when they are only advice, and nobody reads a list of 50 warnings, so the repo is set up to stop at the first one. A second trap is using `""` or `0` to mean "missing": an empty discount code and a missing discount code are not the same thing, and a report or a price rule will treat them the same and give a wrong result.
+A nullable warning is a real bug report. In this repo the shared build settings (`Directory.Build.props`) turn `TreatWarningsAsErrors` on, so a warning fails my build. I treat every warning as a bug, and the build enforces it: when my code warns, I fix the code — I never silence the warning to make the build pass. Warnings pile up fast when they are only advice, and nobody reads a list of 50 warnings, so the repo is set up so any warning fails the build: I fix the first warning instead of collecting fifty. A second trap is using `""` or `0` to mean "missing": an empty discount code and a missing discount code are not the same thing, and a report or a price rule will treat them the same and give a wrong result.
 
 > 📌 **Remember:** `string` means "I promise this is present". The compiler checks my promise. The runtime can still break it.
 
@@ -89,4 +89,6 @@ A nullable warning is a real bug report. In this repo the shared build settings 
 
 ---
 
-← [Start: DotNetForge README](../../README.md) | [Next: Records and Immutability →](02-records-and-immutability.md) | [↑ Level contents](../README.md)
+← Previous: [The C# I Need Before Level 2](00-csharp-you-need.md) | [Next: Records and Immutability →](02-records-and-immutability.md) | [↑ Level contents](../README.md)
+
+Task: [task1.md](../tasks/task1.md) | Example: [01-types-and-nullable.cs](../examples/01-types-and-nullable.cs)

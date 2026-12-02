@@ -46,5 +46,5 @@ Use the right code. The client reads the code before it reads your message.
 2. **404 vs 400:** a bad ID format (like `abc` for a number) is 400 — but only if you do not use a route constraint. With a `:int` constraint (`/products/{id:int}`), `abc` never reaches your code: the route does not match and ASP.NET Core returns 404 with an empty body. A good ID that does not exist is 404.
 3. **Never return 200 with an error inside the body.** The code IS the result.
 4. **Never return 500 for a client mistake.** 500 means our bug, not theirs.
-5. **Always return the same error shape.** Example: `{ "error": "Product not found", "code": "NOT_FOUND" }`.
+5. **Always return the same error shape.** Example: `{ "Error": "Product not found" }`. For validation errors, add `Errors`: `{ "Error": "Validation failed.", "Errors": { "Name": ["Name is required."] } }`. PascalCase keys, no `code` field — the same shape in every note, every example, and every project.
 6. **On 201, set the `Location` header** to the URL of the new thing.

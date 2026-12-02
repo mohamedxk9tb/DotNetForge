@@ -69,14 +69,14 @@ app.MapGet("/products/{id:int}", async (StoreDbContext db, int id) =>
         .Select(p => new ProductDto(p.Id, p.Name, p.Price, p.Stock, p.Category!.Name))
         .FirstOrDefaultAsync();
 
-    return product is null ? Results.NotFound() : Results.Ok(product);
+    return product is null ? Results.NotFound(new { Error = "Product not found." }) : Results.Ok(product);
 });
 
 app.MapPost("/products", async (StoreDbContext db, CreateProductRequest request) =>
 {
     if (string.IsNullOrWhiteSpace(request.Name) || request.Price < 0 || request.Stock < 0)
     {
-        return Results.BadRequest("Name is required. Price and stock must be zero or more.");
+        return Results.BadRequest(new { Error = "Name is required. Price and stock must be zero or more." });
     }
 
     var category = await db.Categories
@@ -85,7 +85,7 @@ app.MapPost("/products", async (StoreDbContext db, CreateProductRequest request)
         .FirstOrDefaultAsync();
     if (category is null)
     {
-        return Results.BadRequest("Category does not exist.");
+        return Results.BadRequest(new { Error = "Category does not exist." });
     }
 
     var product = new Product
@@ -113,7 +113,7 @@ app.MapPost("/products/{id:int}/purchase", async (StoreDbContext db, int id, Pur
 {
     if (request.Quantity <= 0)
     {
-        return Results.BadRequest("Quantity must be at least 1.");
+        return Results.BadRequest(new { Error = "Quantity must be at least 1." });
     }
 
     await using var transaction = await db.Database.BeginTransactionAsync();
@@ -126,7 +126,7 @@ app.MapPost("/products/{id:int}/purchase", async (StoreDbContext db, int id, Pur
     {
         await transaction.RollbackAsync();
         var exists = await db.Products.AnyAsync(p => p.Id == id);
-        return exists ? Results.BadRequest("Not enough stock.") : Results.NotFound();
+        return exists ? Results.BadRequest(new { Error = "Not enough stock." }) : Results.NotFound(new { Error = "Product not found." });
     }
 
     var product = await db.Products.FindAsync(id);
@@ -136,7 +136,7 @@ app.MapPost("/products/{id:int}/purchase", async (StoreDbContext db, int id, Pur
         // now: someone deleted it in between. I roll the stock change
         // back instead of crashing on a null product.
         await transaction.RollbackAsync();
-        return Results.NotFound();
+        return Results.NotFound(new { Error = "Product not found." });
     }
 
     var order = new Order

@@ -1,5 +1,5 @@
 // Example 04 - Async and Await
-// Run with: dotnet run
+// Replace the contents of the Program.cs of a project created with "dotnet new console", then run it with: dotnet run
 // await frees the thread while the code waits. Never use async void.
 
 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
@@ -26,6 +26,12 @@ static async Task ProcessOrderAsync(int orderId, CancellationToken token)
     try
     {
         await Task.WhenAll(orderTask, chargeTask);
+    }
+    catch (OperationCanceledException)
+    {
+        // Cancellation is not a failure I handle here: I let it rise
+        // to the outer catch, which reports it.
+        throw;
     }
     catch (Exception ex)
     {

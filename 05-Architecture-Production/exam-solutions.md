@@ -18,7 +18,7 @@ You cannot tell which version `latest` was. `latest` is a moving label: it point
 
 ## Q5. The N+1 query problem
 
-`GetCustomerNames` calls `loadOne` once per id, inside a loop. For 100 ids, that is 100 separate calls, each with network time. The fix is to load all names in one call, then map them in memory: one method like `loadMany(ids)` that returns a dictionary, then `ids.Select(id => byId[id])`. The `Total` method is fine because it works on data already in memory, with no call per line.
+`GetCustomerNames` calls `loadOne` once per id, inside a loop. For 100 ids, that is 100 separate calls, each with network time. The fix is to load all names in one call, then map them in memory: one method like `loadMany(ids)` that returns a dictionary, then `ids.Where(id => byId.TryGetValue(id, out _)).Select(id => byId[id])` — the same `TryGetValue` form as note 05. A missing id is skipped, never a crash: `byId[id]` on its own throws `KeyNotFoundException`. The `Total` method is fine because it works on data already in memory, with no call per line.
 
 ## Q6. What it proves, and what is missing
 
@@ -38,7 +38,7 @@ Recommend Option A (one model) or Option B (CQRS Lite, same database). Full CQRS
 2. Reproduce it with real data size: 50,000 rows, not 20.
 3. Count the queries: turn on EF Core logging in dev and count how many SQL queries one request makes. Look for N+1.
 4. Check the query plan for a missing index.
-5. Add paging (`Take` with `Skip`, max 50) and return only the fields the screen needs.
+5. Add paging (`OrderBy` first, then `Skip` with `Take`, max 50) and return only the fields the screen needs.
 6. Measure again and compare before and after.
 
 What NOT to do first: add more servers, add caching everywhere, or rewrite the endpoint. Caching a list of 50,000 products hides the real problem and risks stale data.
@@ -46,3 +46,7 @@ What NOT to do first: add more servers, add caching everywhere, or rewrite the e
 ## Q10. Do not deploy on Friday evening
 
 Stop the release. Three failing items are three real risks: no tested backup means you cannot recover the data; the developer exception page leaks stack traces and config to attackers; no version tag means you cannot roll back cleanly. The smallest safe next step is to fix the cheapest item first (turn off the developer exception page and tag the release), then test a backup restore on a test machine, then deploy on a working day when the team is available and someone is on call. "Just this once" is how the bad weekend starts.
+
+## Q11. The Query path reads, never writes
+
+The dashboard is a read, so the bottom path in the diagram serves it: the Query handler reads the one shared store and shapes a DTO with only the fields the screen needs — the order total and the customer name. That handler must never change data. If I add "mark as viewed" inside a Query, a read becomes a write, and caching breaks: a cached read would run a write, or a write would hide behind a read that looks safe to cache.

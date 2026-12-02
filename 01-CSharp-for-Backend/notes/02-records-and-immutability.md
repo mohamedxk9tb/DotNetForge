@@ -72,7 +72,7 @@ I keep `sealed` on my records because I prefer it: sealing keeps the design simp
 ## Try it
 
 1. Copy the code above into a new console project and run it.
-2. Add a `List<Order>` history, add all three versions, and print each status.
+2. Add a `List<Order>` history, add both versions (`order` and `paidOrder`), and print each status.
 3. Put a `List<string>` property on a record, change the list after creation, and watch the "immutable" record change.
 
 ## Exit checklist
@@ -85,3 +85,5 @@ I keep `sealed` on my records because I prefer it: sealing keeps the design simp
 ---
 
 ← Previous: [Types and Nullable](01-types-and-nullable.md) | [Next: LINQ and Collections →](03-linq-collections.md) | [↑ Level contents](../README.md)
+
+Task: [task2.md](../tasks/task2.md) | Example: [02-records-and-immutability.cs](../examples/02-records-and-immutability.cs)

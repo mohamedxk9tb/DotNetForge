@@ -10,7 +10,7 @@ I had a store page that took 12 seconds to load. My API code looked fine. The re
 
 ## How it works
 
-Six ideas cover 90% of backend SQL: `SELECT`, `WHERE`, `JOIN`, `GROUP BY`, `ORDER BY`, and `LIMIT`.
+Six ideas cover most of the backend SQL I write: `SELECT`, `WHERE`, `JOIN`, `GROUP BY`, `ORDER BY`, and `LIMIT`.
 
 ```sql
 -- Cheap products, newest first, first 20 only
@@ -29,6 +29,8 @@ LEFT JOIN Products p ON p.CategoryId = c.Id
 GROUP BY c.Id, c.Name
 ORDER BY ProductCount DESC;
 ```
+
+Here `db` is the `StoreDbContext` from note 02 — I read the query now and run it after that note. `.Take(20)` keeps the first 20 rows.
 
 ```csharp
 // The same first query in LINQ. EF Core turns it into SQL like the one above.
@@ -51,7 +53,7 @@ Every example in this level is SQLite dialect. The ideas are the same everywhere
 | Idea | SQLite (this level) | SQL Server |
 |---|---|---|
 | Take 20 rows | `LIMIT 20` | `TOP 20` |
-| Skip 20, take 20 | `LIMIT 20 OFFSET 20` | `OFFSET 20 ROWS FETCH NEXT 20 ROWS ONLY` |
+| Skip 20, take 20 | `LIMIT 20 OFFSET 20` | `OFFSET 20 ROWS FETCH NEXT 20 ROWS ONLY` — `ORDER BY` required |
 | `Skip` / `Take` in LINQ | becomes `LIMIT` / `OFFSET` | becomes `OFFSET` / `FETCH` |
 
 I write LINQ once, and EF Core translates `Skip` / `Take` to the right dialect. But when I read raw SQL, I must know which dialect I am reading.
@@ -77,8 +79,14 @@ I write LINQ once, and EF Core translates `Skip` / `Take` to the right dialect. 
 
 ## Try it
 
-1. Turn on logging with `LogTo(Console.WriteLine)` in development, or print one query with `ToQueryString()`.
-2. Run `EXPLAIN QUERY PLAN` before a slow query in a SQLite tool. If I see `SCAN Products`, the database reads the whole table: I need an index or a better filter.
+1. Turn on logging in development — `LogTo` goes on the options when I register the context (note 02) — or print one query with `ToQueryString()`.
+
+```csharp
+builder.Services.AddDbContext<StoreDbContext>(options =>
+    options.UseSqlite("Data Source=store.db")
+           .LogTo(Console.WriteLine));
+```
+2. Run `EXPLAIN QUERY PLAN` before a slow query in DB Browser for SQLite (free, at sqlitebrowser.org). I open my database file with Open Database, pick the Execute SQL tab, and run the query there. If I see `SCAN Products`, the database reads the whole table: I need an index or a better filter.
 3. Fix the LINQ, print the SQL again, and check that it changed.
 
 > 📌 **Remember:** filter in SQL, take only what I need, and cap every list. A query that is fast on 5 rows can still fail on 50,000.
@@ -92,4 +100,6 @@ I write LINQ once, and EF Core translates `Skip` / `Take` to the right dialect. 
 
 ---
 
-← Previous: [API Design](../../02-ASPNET-Core/notes/06-api-design.md) | [Next: EF Core Setup and the DbContext →](02-ef-core-setup-migrations.md) | [↑ Level contents](../README.md)
+← Previous: [API Design](../../02-ASPNET-Core/notes/06-api-design.md) | [Next: EF Core Setup and the DbContext →](02-ef-core-setup-dbcontext.md) | [↑ Level contents](../README.md)
+
+Task: [task1.md](../tasks/task1.md) | Example: [01-sql-basics-for-backend.cs](../examples/01-sql-basics-for-backend.cs)

@@ -43,12 +43,14 @@ Content-Type: application/json
 }
 
 ### Log in with a wrong password (expect 401)
+# A short wrong password on purpose: it must not match the real one in
+# length or in value, so a length-blind compare cannot pass it by luck.
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
 {
   "username": "admin",
-  "password": "wrong-password"
+  "password": "wrong"
 }
 
 ### List products, page 1 (no auth)

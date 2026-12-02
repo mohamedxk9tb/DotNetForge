@@ -10,19 +10,22 @@
 
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using System.Collections.Concurrent;
 
 public sealed class EmailWorker : BackgroundService
 {
     private readonly JobQueue _queue;
     private readonly DeadLetterQueue _deadLetters;
     private readonly ILogger<EmailWorker> _logger;
+    private readonly ConcurrentDictionary<int, Order> _orders;
 
     public EmailWorker(JobQueue queue, DeadLetterQueue deadLetters,
-        ILogger<EmailWorker> logger)
+        ILogger<EmailWorker> logger, ConcurrentDictionary<int, Order> orders)
     {
         _queue = queue;
         _deadLetters = deadLetters;
         _logger = logger;
+        _orders = orders;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -37,6 +40,15 @@ public sealed class EmailWorker : BackgroundService
 
     private async Task ProcessWithRetryAsync(EmailJob job, CancellationToken token)
     {
+        // The job carries only the order id, so I load the email from
+        // the saved order — the same rule note 04 teaches. If the order
+        // is gone, there is nobody to email, so I stop without retrying.
+        if (!_orders.TryGetValue(job.OrderId, out var order))
+        {
+            _logger.LogError("Order {OrderId} no longer exists; I skip its email.", job.OrderId);
+            return;
+        }
+
         for (var attempt = 1; attempt <= 3; attempt++)
         {
             try
@@ -60,7 +72,7 @@ public sealed class EmailWorker : BackgroundService
 
                 // I replace this line with a real email call.
                 await Task.Delay(500, token);
-                _logger.LogInformation("Email sent for order {OrderId}", job.OrderId);
+                _logger.LogInformation("Email sent to {Email} for order {OrderId}", order.Email, job.OrderId);
                 return;
             }
             catch (OperationCanceledException)

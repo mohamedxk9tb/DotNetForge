@@ -5,7 +5,7 @@ A complete Minimal API Todo app. In-memory store, validation, proper status code
 ## How to Run
 
 ```bash
-cd projects/todo-api
+cd 02-ASPNET-Core/projects/todo-api
 dotnet run
 ```
 

@@ -14,6 +14,11 @@ public sealed class OrdersHub(IOrderStore store) : Hub
 {
     public async Task JoinOrderGroup(string orderId)
     {
+        // Context.UserIdentifier is the "sub" claim: validation sets
+        // NameClaimType = "sub", and the demo token carries the user name
+        // as "sub", so this matches the order's OwnerUserId. IsInRole
+        // below works the same way, from the "role" claim, because
+        // validation sets RoleClaimType = "role".
         var userId = Context.UserIdentifier
             ?? throw new HubException("Unknown user.");
 
@@ -22,7 +27,7 @@ public sealed class OrdersHub(IOrderStore store) : Hub
         var order = store.Get(orderId);
         if (order is null)
             throw new HubException("Order was not found.");
-        if (order.OwnerUserId != userId && !Context.User.IsInRole("Admin"))
+        if (order.OwnerUserId != userId && Context.User?.IsInRole("Admin") is not true)
             throw new HubException("You do not own this order.");
 
         await Groups.AddToGroupAsync(Context.ConnectionId, $"order-{orderId}");

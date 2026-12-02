@@ -2,7 +2,7 @@
 
 ## TL;DR
 
-I replace long if-else chains with a switch expression on an enum. With no `_` arm, the compiler warns me (CS8509) when I add a status and forget an arm. Specific arms come before general ones.
+I replace long if-else chains with a switch expression on an enum. With no `_` arm, the compiler errors (CS8509) when I add a status and forget an arm — the build fails until I add it. Specific arms come before general ones.
 
 ## The problem I hit
 
@@ -65,9 +65,9 @@ public enum OrderStatus
 public sealed record Order(int Id, decimal Total, OrderStatus Status, bool IsPaid);
 ```
 
-`{ Status: OrderStatus.Paid, Total: > 500 }` combines two checks, and `> 500` is a relational pattern. Order matters: this arm must come before the plain `Paid` arm, or it will never run. The exhaustiveness check only works on an enum in a switch expression — not on a string, and not in a switch statement. In `CheckValue` the `_` arm stays, because the input is `object` and any type can arrive.
+`{ Status: OrderStatus.Paid, Total: > 500 }` combines two checks, and `> 500` is a relational pattern. Order matters: this arm must come before the plain `Paid` arm, or it will never run. The compiler can prove a switch expression covers every value only when the type has a fixed list of values, like an enum. For a string or an `object` it cannot prove that, so a `_` arm is required — and a switch statement never gets this check at all, only a switch expression does. In `CheckValue` the `_` arm stays, because the input is `object` and any type can arrive.
 
-> ⚠️ **Watch out:** if I add a `_` arm to the enum switch to silence the compiler, the new status gets the wrong behavior instead of a warning, and the exhaustiveness check is gone.
+> ⚠️ **Watch out:** if I add a `_` arm to the enum switch to silence the compiler, the new status gets the wrong behavior instead of an error, and the exhaustiveness check is gone.
 
 ## What can go wrong
 
@@ -88,7 +88,7 @@ A general arm placed before a specific arm hides the specific one. The code comp
 ## Try it
 
 1. Copy the code above into a new console project and run it.
-2. Add `Refunded` to the enum and read the CS8509 warning at the switch.
+2. Add `Refunded` to the enum and read the CS8509 error at the switch — the build fails until I add an arm for it.
 3. Move the plain `Paid` arm above the large-paid arm and watch the large order get the wrong message.
 
 ## Exit checklist
@@ -101,3 +101,5 @@ A general arm placed before a specific arm hides the specific one. The code comp
 ---
 
 ← Previous: [Exceptions](05-exceptions.md) | [Next: Minimal API vs Controller →](../../02-ASPNET-Core/notes/01-minimal-api-vs-controller.md) | [↑ Level contents](../README.md)
+
+Task: [task6.md](../tasks/task6.md) | Example: [06-pattern-matching.cs](../examples/06-pattern-matching.cs)

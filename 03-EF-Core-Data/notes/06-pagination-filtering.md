@@ -25,7 +25,9 @@ public async Task<PagedResult<ProductDto>> GetProductsAsync(
         // LIKE is case-insensitive on SQLite, and the NOCASE index on
         // Product.Name makes the search use it. I never call ToLower() on
         // the column: it would stop the index and force a full table scan.
-        var term = $"%{search.Trim()}%";
+        var clean = search.Trim();
+        if (clean.Length > 100) clean = clean[..100];
+        var term = $"%{clean}%";
         query = query.Where(p => EF.Functions.Like(p.Name, term));
     }
 
@@ -49,7 +51,7 @@ public async Task<PagedResult<ProductDto>> GetProductsAsync(
 public record PagedResult<T>(List<T> Items, int TotalCount, int Page, int PageSize);
 ```
 
-`Math.Clamp(pageSize, 1, 50)` stops a client from asking for 100,000 rows. `OrderBy(p => p.Id)` gives a stable order: without it, pages overlap and rows repeat. `Skip` and `Take` become `LIMIT` and `OFFSET` in SQLite, and `OFFSET` / `FETCH` in SQL Server. Nothing touches the database until `ToListAsync`. The response carries the total count, so the client can show pages and know when to stop.
+`Math.Clamp(pageSize, 1, 50)` stops a client from asking for 100,000 rows. `OrderBy(p => p.Id)` gives a stable order: without it, pages overlap and rows repeat. `Skip` and `Take` become `LIMIT` and `OFFSET` in SQLite, and `OFFSET` / `FETCH` in SQL Server. Nothing materializes the page until `ToListAsync` — but `CountAsync` runs its own query first, so the page costs two queries: the count, then the rows. The response carries the total count, so the client can show pages and know when to stop.
 
 > 💡 **Why this matters:** the filter must run before `Skip` / `Take` and before `ToListAsync` — filtering after loads the whole table first, the same bug as returning everything.
 
@@ -108,3 +110,5 @@ public async Task<List<ProductDto>> GetNextPageAsync(
 ---
 
 ← Previous: [Transactions](05-transactions.md) | [Next: JWT Auth →](../../04-Backend-Skills/notes/01-jwt-auth.md) | [↑ Level contents](../README.md)
+
+Task: [task6.md](../tasks/task6.md) | Example: [06-pagination-filtering.cs](../examples/06-pagination-filtering.cs)

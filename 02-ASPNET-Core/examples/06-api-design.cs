@@ -21,7 +21,17 @@ var store = new Dictionary<Guid, Todo>
         Guid.Parse("11111111-1111-1111-1111-111111111111"), "Learn Minimal APIs", false)
 };
 
-todos.MapGet("/", () => Results.Ok(store.Values.ToList()));
+todos.MapGet("/", (int? page, int? pageSize) =>
+{
+    int p = Math.Max(page ?? 1, 1);
+    int size = Math.Clamp(pageSize ?? 10, 1, 50);
+    var items = store.Values
+        .OrderBy(t => t.Id)
+        .Skip((p - 1) * size)
+        .Take(size)
+        .ToList();
+    return Results.Ok(items);
+});
 
 todos.MapGet("/{id:guid}", (Guid id) =>
 {

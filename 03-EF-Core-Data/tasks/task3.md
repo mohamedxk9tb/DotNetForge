@@ -1,6 +1,6 @@
 # Task 3 — Model Products and Categories
 
-Related note: `notes/03-relationships.md`
+Related note: [notes/03-relationships.md](../notes/03-relationships.md)
 
 ## Goal
 

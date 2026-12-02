@@ -36,6 +36,12 @@ I never add a fourth callout, and I never skip one of the three.
 - A concept note is **300–600 words**. That is enough for one idea.
 - **800 words is the hard maximum.** If my draft passes 800 words, I split it into two notes. I count the words in the note body, not the code.
 
+### Diagrams
+
+- I draw a complex flow as an SVG in `assets/`, and I embed it in its note with a short "Read the diagram" walkthrough that points at its parts step by step. A diagram no note shows is a diagram no reader sees.
+- I use Mermaid only for a simple linear diagram inside a note — one straight chain of steps, no branches.
+- I never draw the same idea twice in two systems: one diagram, one source, and the note text matches it.
+
 ### Where a note lives
 
 I put the note in the right level folder, under `notes/`, with the next number in the series (`07-my-topic.md`). Then I add one row for it in the level `README.md` table, in the same order as the tasks and examples.
@@ -80,3 +86,4 @@ I add it to [`resources.md`](resources.md) or to `tools/resources/books.md` / `t
 - [ ] I opened every link I added, and it works.
 - [ ] I added no secret, no meta file, and no GitHub Actions workflow.
 - [ ] If I fixed a technical flaw, I logged it in `tools/what-i-got-wrong.md` first.
+

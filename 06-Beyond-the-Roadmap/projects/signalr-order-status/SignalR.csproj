@@ -10,6 +10,7 @@
     <LangVersion>14</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>9083f696-ce19-4889-8a05-7186143e7ba0</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>

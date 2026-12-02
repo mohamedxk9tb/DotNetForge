@@ -11,31 +11,35 @@ My store let sellers upload a product image. One seller uploaded `image.jpg.exe`
 ## How it works
 
 ```csharp
+// Product id -> saved file name. The upload fills it in;
+// the download in note 10 reads it.
+var productImages = new ConcurrentDictionary<int, string>();
+
 // The request-size limit rejects oversized uploads first.
 // Note 10 explains why it is not my only check.
 app.MapPost("/products/{id:int}/image", async (int id, IFormFile file) =>
 {
     // I check the product exists before I accept any file.
-    if (!products.ContainsKey(id)) return Results.NotFound("Product does not exist.");
+    if (!products.ContainsKey(id)) return Results.NotFound(new { Error = "Product does not exist." });
 
     if (file is null || file.Length == 0)
-        return Results.BadRequest("No file was uploaded.");
+        return Results.BadRequest(new { Error = "No file was uploaded." });
 
     // Max size: 2 MB.
     if (file.Length > 2 * 1024 * 1024)
-        return Results.BadRequest("File is too large. Max size is 2 MB.");
+        return Results.BadRequest(new { Error = "File is too large. Max size is 2 MB." });
 
     var allowed = new[] { ".jpg", ".jpeg", ".png" };
     var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
     if (!allowed.Contains(extension))
-        return Results.BadRequest("Only .jpg and .png files are allowed.");
+        return Results.BadRequest(new { Error = "Only .jpg and .png files are allowed." });
 
     // I check the real bytes, not only the name.
     await using var stream = file.OpenReadStream();
     var header = new byte[8];
     var read = await stream.ReadAsync(header);
     if (read < 4 || !IsImageHeader(header))
-        return Results.BadRequest("File content is not a valid image.");
+        return Results.BadRequest(new { Error = "File content is not a valid image." });
 
     // Safe name: a new GUID plus the checked extension.
     var safeName = $"{Guid.NewGuid()}{extension}";
@@ -47,6 +51,7 @@ app.MapPost("/products/{id:int}/image", async (int id, IFormFile file) =>
     await using var target = File.Create(path);
     await stream.CopyToAsync(target);
 
+    productImages[id] = safeName;
     return Results.Ok(new { FileName = safeName });
 })
 .RequireAuthorization("AdminOnly")
@@ -66,9 +71,7 @@ I rename every file with a new GUID because a user file name can contain `../` a
 
 > 💡 **Why this matters:** the extension check is an allow list, not a block list. A file named `photo.png` with EXE bytes fails the magic-bytes check. The name never decides — the bytes decide.
 
-### About `DisableAntiforgery()`
-
-I do not call it here. My project has no antiforgery middleware, so that call would change nothing — it is a no-op without the middleware. If I add `AddAntiforgery` later, my curl tests must send the token instead, and only then does the call matter.
+> 💡 **If you see this line in other code:** `DisableAntiforgery()` turns off antiforgery validation on one endpoint — but only when validation is on in the first place. CSRF is an attack where a bad site makes a logged-in browser send a request it never meant to send. Adding `AddAntiforgery` alone does not turn validation on for a Minimal API endpoint: the endpoint must opt in with `.ValidateAntiforgery()` (in MVC it is automatic). My endpoint has no validation on, so there is nothing to disable.
 
 ## What can go wrong
 
@@ -102,3 +105,5 @@ I do not call it here. My project has no antiforgery middleware, so that call wo
 ---
 
 ← Previous: [Background Jobs: Retry and Dead-Letter Queue](09-background-jobs-retry.md) | [Next: File Download, Storage, and Limits →](10-file-download-storage.md) | [↑ Level contents](../README.md)
+
+Task: [task5.md](../tasks/task5.md) | Example: [05-file-upload.cs](../examples/05-file-upload.cs)

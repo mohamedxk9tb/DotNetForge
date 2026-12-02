@@ -1,6 +1,6 @@
 # Level 6 Exam — Beyond the Roadmap
 
-Answer all 10 questions. Multiple choice: pick one answer. Code reading: read the code, then answer. Design questions: explain your decision and the trade-off. Read the note for each topic first — the exam covers notes 01 to 07.
+Answer all 13 questions. Multiple choice: pick one answer. Code reading: read the code, then answer. Design questions: explain your decision and the trade-off. Read the note for each topic first — the exam covers notes 01 to 10.
 
 ## Multiple Choice
 
@@ -86,3 +86,19 @@ public static List<string> GetNamesFast(
 ### Q9. Your shop API saves an order, then publishes an `OrderPlaced` message to RabbitMQ so a worker sends the confirmation email. The process crashes between saving the order and publishing the message. The order exists, but no email is ever sent, and nothing in your logs shows the loss. Explain the fix, in order: what do you change in the database, what do you change in the publisher, and how do you know the fix works?
 
 ### Q10. A user reports: "I was logged out for no reason, twice this week." Your app uses refresh token rotation with reuse detection. List the three things you check first, in order, and for each one say what you would see if that was the cause — and what your fix would be.
+
+### Q11. Your Kafka topic `orders.placed` keeps events for 7 days (the default retention). A new analytics reader joins 10 days after the first order was placed. What does it read, and why?
+
+A. Every event from the beginning — Kafka keeps messages forever.
+B. Only the events from the last 7 days. Events older than the retention window are already deleted, so the reader cannot replay them.
+C. Nothing — a new reader always starts from the latest offset.
+D. Only the events from the last 7 days, but it can ask the broker to restore the older ones from a backup.
+
+### Q12. Your refresh endpoint allows 5 tries per minute per IP. An attacker floods it with bad tokens from one IP, while a real user behind the same office NAT refreshes once with a good token. What happens to the real user, and what does the limiter actually protect against?
+
+A. Nothing happens to the real user — the limiter counts per user, not per IP.
+B. The real user may get a 429 too, because the limit is per IP and the office shares one IP. The limiter only slows the flood to 5 tries a minute; it does not tell a real refresh from an attack, and it does not stop a false reuse alarm.
+C. The real user is safe because a good token never counts against the limit.
+D. The limiter blocks the attacker forever after the first 5 bad tries.
+
+### Q13. Look at the reuse detection decision tree in note 07. I log in, refresh once to get token B, wait 11 seconds, then present token A again. Follow the tree: which branch do I take, and what happens to token B? What would change if I had presented token A only 5 seconds after the refresh?

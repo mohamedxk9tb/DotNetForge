@@ -24,6 +24,10 @@ builder.Services.AddOptions<ShopOptions>()
 
 var app = builder.Build();
 
+// Log the effective values once, at startup, so a silent default is visible.
+app.Logger.LogInformation("Shop {ShopName}, max items per order: {MaxItemsPerOrder}",
+    builder.Configuration["Shop:Name"], builder.Configuration["Shop:MaxItemsPerOrder"]);
+
 app.MapGet("/shop", (IOptions<ShopOptions> options, ILogger<Program> logger) =>
 {
     var shop = options.Value;
@@ -47,12 +51,13 @@ app.MapGet("/shop/limits", (IOptions<ShopOptions> options) =>
 app.Run();
 
 // Types must come AFTER the top-level statements in a Program.cs file.
-// Typed settings, with safe defaults if a key is missing.
+// Typed settings. Name has no default on purpose: [Required] can only
+// fire when there is nothing to fall back to.
 // The rules are checked at startup by ValidateDataAnnotations().
 public sealed class ShopOptions
 {
     [Required]
-    public string Name { get; set; } = "My Shop";
+    public required string Name { get; set; }
 
     [Range(1, 100)]
     public int MaxItemsPerOrder { get; set; } = 10;

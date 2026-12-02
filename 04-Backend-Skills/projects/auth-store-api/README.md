@@ -26,7 +26,7 @@ Demo orders: order 1 belongs to sara (user id `2`), order 2 belongs to admin (us
 
 ## How to Run
 
-You need the .NET 10 SDK. The project file is already in this folder, so just run it:
+You need the .NET 10 SDK and the 7 User Secrets below. A plain `dotnet run` with no setup throws at startup — the app needs its secret and demo users from User Secrets, and it has no "no setup" mode:
 
 ```bash
 cd 04-Backend-Skills/projects/auth-store-api
@@ -41,6 +41,7 @@ The API runs on `http://localhost:5000` by default (check the console output for
 dotnet user-secrets init
 dotnet user-secrets set "Jwt:Key" "a-long-random-dev-secret-at-least-32-chars"
 dotnet user-secrets set "Jwt:Issuer" "DotNetForge"
+dotnet user-secrets set "Jwt:Audience" "DotNetForge-Api"
 dotnet user-secrets set "DemoUsers:Admin:UserName" "admin"
 dotnet user-secrets set "DemoUsers:Admin:Password" "admin123"
 dotnet user-secrets set "DemoUsers:Sara:UserName" "sara"

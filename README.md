@@ -9,11 +9,11 @@
 
 ## Who Made This
 
-Hi, I'm Mohamed Kotb, a third-year computer science student on the Full Stack .NET track. I built this roadmap while learning backend myself, because I wanted one clear path from my first API to a production-ready system — the path I wish I had when I started. Everything here is what I tried, what broke for me, and what I would do next time.
+Hi, I'm Mohamed Kotb, a third-year computer science student on the Full Stack .NET track. I built this roadmap while learning backend myself, because I wanted one clear path from my first API to a production-shaped system — the path I wish I had when I started. Everything here is what I tried, what broke for me, and what I would do next time.
 
 In DotNetForge, I show you how to build real backend systems with .NET. You will not only learn C# syntax. You will learn how I think: how to design an API, how to protect data, how to find a slow query, and how to ship code that other people can trust.
 
-I made this for students like me — Arab students who want a clear path from zero backend skills to a production-ready API. All content is in simple English. Short sentences. Simple words. Real code.
+I made this for students like me — Arab students who want a clear path from zero backend skills to a production-shaped API. All content is in simple English. Short sentences. Simple words. Real code.
 
 ## Who Is This For?
 
@@ -29,16 +29,16 @@ You do not need work experience. You need time, patience, and a computer.
 - **.NET 10 SDK** — download it free from Microsoft. Check it with `dotnet --version`. This track targets .NET 10 (LTS until 14 November 2028).
 - **Visual Studio Code** — free, light, and enough for the whole track. The C# extension helps a lot.
 - **Git** — to copy this repo and save your work.
-- **Docker (optional)** — only for Level 4 caching with Redis and for SQL Server. You can finish Levels 1 to 3 without it. See `tools/docker/README.md` when you need it.
+- **Docker (optional)** — only for Level 4 caching with Redis, for SQL Server, and for Level 5 note 04 (Docker) and Level 6 note 05 (Testcontainers). You can finish Levels 1 to 3 without it. See `tools/docker/README.md` when you need it.
 
-No paid service is needed. No cloud account is needed. Everything runs on your own machine.
+No paid service is needed for Levels 1–5. No cloud account is needed for Levels 1–5 — Level 6 note 04 (Azure deployment) needs an Azure account. Everything else runs on your own machine.
 
 ## How To Use This Roadmap
 
 Each level follows the same rhythm. Follow it in order. Do not skip steps.
 
 1. **Read the notes.** Each note starts with a real production problem, compares real options, and ends with my decision.
-2. **Run the examples.** Open the matching file in `examples/`. Read it line by line. Change one thing and see what breaks.
+2. **Run the examples.** The files in `examples/` are snippets, not runnable projects: copy one into a project to run it (each level README shows how). Read it line by line. Change one thing and see what breaks.
 3. **Do the tasks.** Each task has a clear goal and an acceptance checklist. A task is done only when every item is true.
 4. **Solve the problems.** Start with easy, then medium. Use the hints. Do not look for a full solution first.
 5. **Build the project.** Each level ends with a real project. It puts all the notes together.
@@ -70,7 +70,7 @@ Level 1 gives you the language. Level 2 gives you the API. Level 3 gives you the
 | [Level 4 — Real Backend Skills](04-Backend-Skills/README.md) | JWT auth, roles and authorization, caching with Redis, background jobs, file uploads, and rate limiting. |
 | [Level 5 — Architecture and Production](05-Architecture-Production/README.md) | Clean architecture, CQRS, testing, logging, Docker deployment, and the final production-shaped store API (JWT auth, persistent database, DTOs, paging). |
 
-After Level 5, there is an optional appendix: [06 — Beyond the Roadmap](06-Beyond-the-Roadmap/README.md) — SignalR, gRPC, messaging, Azure deployment, integration testing with Testcontainers, refresh-token rotation, and reuse detection, plus a small SignalR project and a 10-question exam. It is not a full level. Read a note only when you need it.
+After Level 5, there is an optional appendix: [06 — Beyond the Roadmap](06-Beyond-the-Roadmap/README.md) — SignalR, gRPC, messaging, Azure deployment, integration testing with Testcontainers, refresh-token rotation, reuse detection, and refresh rate limiting, plus a small SignalR project and a 13-question exam. It is not a full level. Read a note only when you need it.
 
 When you want to go deeper, see [resources.md](resources.md): verified Microsoft Learn paths, free courses, and 5 backend books I recommend.
 
@@ -85,7 +85,7 @@ DotNetForge/
   .gitignore                 Standard .NET ignore rules
   .editorconfig              Code style rules
   Directory.Build.props      Shared build settings (.NET 10, C# 14)
-  DotNetForge.sln            Solution file: all five projects in one place
+  DotNetForge.sln            Solution file: all six projects in one place (the five level projects + the xUnit tests)
   01-CSharp-for-Backend/     Level 1: notes, tasks, examples, problems, exam, project
   02-ASPNET-Core/            Level 2: notes, tasks, examples, problems, exam, project
   03-EF-Core-Data/           Level 3: notes, tasks, examples, problems, exam, project
@@ -97,30 +97,34 @@ DotNetForge/
   tools/what-i-got-wrong.md  The mistakes I fixed, and the rules that stop them coming back
   scripts/                   Helper scripts to run examples
   assets/                    Diagrams (SVG) and icons for the hard ideas
+  tests/                     xUnit tests (DotNetForge.Tests)
+  global.json                Pins .NET SDK 10.0.115
 ```
 
-Every level has the same shape: `README.md`, `notes/`, `tasks/`, `examples/`, `problems/`, `exam.md`, `exam-solutions.md`, and `projects/`. Once you learn one level, you know where everything lives.
+The Level 6 project (`signalr-order-status`) is not in the solution — it runs on its own with `dotnet run` from its folder.
+
+Every level has the same shape: `README.md`, `notes/`, `tasks/`, `examples/`, `problems/`, `exam.md`, `exam-solutions.md`, and `projects/`. Once you learn one level, you know where everything lives. Level 6 is an appendix: it has notes, tasks, one project and an exam, but no `examples/` or `problems/`.
 
 ## Tools
 
 The `tools/` folder holds things you will use again and again:
 
-- **Progress tracker** — a checklist for all five levels. Copy it and tick boxes as you finish.
-- **Cheat sheets** — short tables for C#, EF Core, HTTP status codes, and JWT.
-- **API testing** — ready `.http` files for the Todo API, Store API, and Auth API. Open them in VS Code with the REST Client extension.
+- [Progress tracker](tools/progress-tracker.md) — a checklist for all five levels plus the Level 6 appendix. Copy it and tick boxes as you finish.
+- [Cheat sheets](tools/cheat-sheets/) — short tables for C#, EF Core, HTTP status codes, and JWT.
+- [API testing](tools/api-testing/) — ready `.http` files for the Todo API, Store API, Auth API, and the Ecommerce API. Open them in VS Code with the REST Client extension.
 - **Docker** — SQL Server 2022 and Redis in one command. See `tools/docker/README.md`.
-- **Code review checklist** — what I check before I approve your pull request.
-- **Decision guides** — Minimal API vs controller, SQL vs NoSQL, and when to cache.
-- **Interview questions** — 30 questions with short model answers, grouped by level.
-- **Glossary** — `tools/glossary.md`: every hard English term in the repo, one simple line each.
-- **Books and courses** — `resources.md` and `tools/resources/`: verified Microsoft Learn paths, free courses, and 5 backend books I recommend.
+- [Code review checklist](tools/code-review-checklist.md) — what I check before I approve your pull request.
+- [Decision guides](tools/decision-guides/) — Minimal API vs controller, SQL vs NoSQL, and when to cache.
+- [Interview questions](tools/interview-questions.md) — 30 questions with short model answers, grouped by level.
+- [Glossary](tools/glossary.md) — every hard English term in the repo, one simple line each.
+- **Books and courses** — [resources.md](resources.md) and `tools/resources/`: verified Microsoft Learn paths, free courses, and 5 backend books I recommend.
 
-The `assets/` folder holds 10 static diagrams that explain the hard ideas with pictures: the request lifecycle, the middleware pipeline, DI lifetimes, the N+1 problem, the JWT flow, clean architecture, caching, CQRS, Docker deployment, and the testing pyramid. The `assets/animated/` folder holds 6 animated versions of the hardest flows (middleware pipeline, JWT flow, N+1, DI lifetimes, caching, CQRS), and `assets/icons/` holds one icon per level plus one for tools.
+The `assets/` folder holds 12 static diagrams that explain the hard ideas with pictures: the request lifecycle, the middleware pipeline, DI lifetimes, the N+1 problem, the JWT flow, clean architecture, caching, CQRS, Docker deployment, the testing pyramid, refresh token rotation, and the outbox flow. Each diagram is shown in its note, with a short "Read the diagram" walkthrough that points at its parts step by step. The `assets/animated/` folder holds 6 animated versions of the hardest flows (middleware pipeline, JWT flow, N+1, DI lifetimes, caching, CQRS), and `assets/icons/` holds one icon per level (levels 1–6) plus one for tools.
 
 ## How To Run Projects Locally
 
 ```bash
-# 1. Check your .NET version (you need 8.0 or newer)
+# 1. Check your .NET version (you need the .NET 10 SDK, 10.0.115 — see global.json)
 dotnet --version
 
 # 2. Go to any project folder, for example the Level 2 Todo API
@@ -130,15 +134,15 @@ cd 02-ASPNET-Core/projects/todo-api
 dotnet run
 ```
 
-To build all five projects at once, from the repo root:
+To build all six projects at once, from the repo root:
 
 ```bash
 dotnet build DotNetForge.sln
 ```
 
-Every project has its own `.csproj` file, so it also runs on its own with a bare `dotnet run` from its folder. No setup steps, no files to copy.
+Every project has its own `.csproj` file, so it also runs on its own with a bare `dotnet run` from its folder. No setup steps, no files to copy — for Levels 1–3. The Level 4 project (`auth-store-api`) needs 7 user-secrets first — see its README.
 
-The API will print its local address, usually `http://localhost:5000` (check the console output for the real port — there is no `launchSettings.json` in the projects, so no fixed HTTPS port exists). Open that address in your browser, or send requests with the `.http` files in `tools/api-testing/`.
+The API will print its local address, usually `http://localhost:5000` (check the console output for the real port — the Level 4 project, `auth-store-api`, has a `launchSettings.json` with an `http` profile pinned to `http://localhost:5000` and no HTTPS profile, so no fixed HTTPS port exists; the other projects have no `launchSettings.json`). Open that address in your browser, or send requests with the `.http` files in `tools/api-testing/`.
 
 To run any example quickly, use the helper script:
 
@@ -168,7 +172,7 @@ Before you add a note, a task, or a project, read [CONTRIBUTING.md](CONTRIBUTING
 
 ## Last verified
 
-I last checked the links and the structure of this repo on **2 December 2026** (Cairo time): the 4 course links in `tools/resources/courses.md` open, the 5 books in `tools/resources/books.md` match `resources.md`, and the Level 5 capstone and Level 6 appendix match their READMEs. The code was not built here — `dotnet build` still needs to run on a machine with the .NET 10 SDK (see `05-Architecture-Production/projects/ecommerce-api/README.md` for what is still unverified).
+I last checked this repo on **2 December 2026** (Cairo time). What I actually verified: all 428 internal links resolve (0 broken, checked by script); the 5 books live in `tools/resources/books.md` and `resources.md` links to the full book and course lists instead of repeating them; the new Microsoft Learn authentication link opens. Structure: 47 notes, every one ≤800 words by the CONTRIBUTING count (longest 794), each with exactly 3 callouts and a `TL;DR` heading; 12 static diagrams and 6 animated ones, all embedded in their notes; exams have 11 questions in Levels 1–5 and 13 in Level 6, matching their solutions and READMEs; the two renamed notes leave zero references to the old names. Build: `dotnet build DotNetForge.sln` passed with 0 warnings and 0 errors in 10.76s, the SignalR project (not in the solution) builds clean on its own, and the 9 xUnit tests passed 9/9 through the xUnit console runner (in-process, 2.774s). Live smoke tests passed too: auth login, `/me`, orders, products and dead-letters; capstone health and products; todo-api validation (empty title → 400, valid title → 201); SignalR login (correct → 200, wrong → 401). `dotnet test` (VSTest) does not run in the assistant sandbox — its loopback traffic is redirected to the proxy — so I still verify `dotnet test` on a normal machine.
 
 ## License
 

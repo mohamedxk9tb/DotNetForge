@@ -17,10 +17,10 @@ A small e-commerce API, production-shaped: products, orders, validation, JWT aut
 
 ## What it does NOT do (yet)
 
-- **No real migrations.** In Development the app uses `EnsureCreated` to make the local database file. The real migration (`dotnet ef migrations add ...`) is the next step, and I do not claim one exists. In Production the database must already exist and be migrated by the deploy pipeline.
+- **No real migrations.** In Development the app uses `EnsureCreated` to make the local database file. The real migration (`dotnet ef migrations add ...`) is the next step, and I do not claim one exists — see "Swapping the database" below for the two install commands the migration needs first. In Production the database must already exist and be migrated by the deploy pipeline.
 - **No tests in this folder.** The test project (`tests/DotNetForge.Tests`) is added separately. See `tools/code-review-checklist.md`.
 - **No payments.** A payment provider goes behind an interface later. I never store card numbers.
-- **Demo login only.** The `/auth/login` users (`admin` / `customer`) are for learning. Their passwords come from environment variables, with dev-only defaults in Development. I never ship these defaults to production.
+- **Demo login only.** The `/auth/login` users (`admin` / `customer`) are for learning. Their passwords live in the local `appsettings.Development.json` (dev-only defaults, never committed) or in `DemoAuth__*` environment variables / user secrets, which win over the file. No password lives in the code. I never ship these defaults to production.
 
 ## Architecture
 
@@ -54,7 +54,7 @@ This is the Clean Architecture idea from note 01, in small form. The service doe
 I need the .NET 10 SDK.
 
 ```bash
-cd projects/ecommerce-api
+cd 05-Architecture-Production/projects/ecommerce-api
 dotnet run
 ```
 
@@ -85,7 +85,15 @@ curl -X POST http://localhost:5000/products \
   -d '{"name":"Headphones","category":"Accessories","price":80,"stock":10}'
 ```
 
-Demo users: `admin` (role `Admin`) and `customer` (role `Customer`). Passwords come from `DemoAuth:AdminPassword` / `DemoAuth:CustomerPassword` (env vars `DemoAuth__AdminPassword` / `DemoAuth__CustomerPassword`). In Development only, a missing password falls back to a dev-only default and the app says so loudly. In Production a missing password means login stays off.
+Demo users: `admin` (role `Admin`) and `customer` (role `Customer`). Passwords come from `DemoAuth:AdminPassword` / `DemoAuth:CustomerPassword`. The dev-only defaults live in the local `appsettings.Development.json` (never committed). To change them, set user secrets or environment variables — those win over the file:
+
+```bash
+dotnet user-secrets set "DemoAuth:AdminPassword" "a-password-you-pick"
+dotnet user-secrets set "DemoAuth:CustomerPassword" "another-password-you-pick"
+# or: DemoAuth__AdminPassword='...' DemoAuth__CustomerPassword='...' dotnet run
+```
+
+If no password is set anywhere, demo login stays off and the app says so loudly at startup. In Production a missing password always means login stays off.
 
 The JWT signing key (`Jwt:Key`) also comes from the environment or user secrets, never from a committed file. In Development only, a missing key means the app generates a random one for the run — dev tokens will not survive a restart.
 
@@ -128,7 +136,7 @@ curl -X POST http://localhost:5000/orders/<order-id-here>/cancel \
 | POST | `/orders` | Logged in | Create an order, or 400 / 404 on bad input |
 | POST | `/orders/{id}/cancel` | Logged in | Cancel a `Created` order (returns stock), or 404 / 409 |
 
-Errors are safe: a bad request returns `{ "error": "..." }` with a clear message, and an unexpected error returns a generic message while the real details go to the server logs. No stack trace is sent to the client in production.
+Errors are safe: a bad request returns `{ "Error": "..." }` with a clear message, and an unexpected error returns a generic message while the real details go to the server logs. No stack trace is sent to the client in production.
 
 List responses look like this:
 
@@ -170,7 +178,15 @@ The store is a `DbContext` (`Data/ShopDbContext.cs`) behind the service's method
 
 1. SQLite (default): `Database:Provider=sqlite`, connection string `Data Source=shop.db`. No server needed.
 2. SQL Server (compose or Azure): `Database:Provider=sqlserver`, connection string `Server=...;Database=ShopDb;...` from an environment variable.
-3. The next step is a real migration: `dotnet ef migrations add InitialCreate`, run on deploy. `EnsureCreated` in Development is a stand-in, not a migration.
+3. The next step is a real migration, run on deploy. The migration command needs two installs first — the Design package in this project, and the `dotnet-ef` tool (once per machine):
+
+```bash
+dotnet add package Microsoft.EntityFrameworkCore.Design
+dotnet tool install --global dotnet-ef
+dotnet ef migrations add InitialCreate
+```
+
+`EnsureCreated` in Development is a stand-in, not a migration.
 
 The Domain rules in `Order.Create` do not change. That is the point of the split.
 

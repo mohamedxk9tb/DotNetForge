@@ -1,5 +1,5 @@
 // Example 02 - Records and Immutability
-// Run with: dotnet run
+// Replace the contents of the Program.cs of a project created with "dotnet new console", then run it with: dotnet run
 // Positional properties are init-only: I set them at creation, then they
 // are read-only. with creates a new version. The old one does not change.
 // Status is an enum, not a string: a typo cannot become a new status.

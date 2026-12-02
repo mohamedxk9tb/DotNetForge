@@ -6,7 +6,7 @@ Login says who I am. It never says what I can do. I check the role on the server
 
 ## The problem I hit
 
-My store API had login. Every logged-in user could call every endpoint. A normal user found the delete endpoint by guessing the URL and deleted a product. One request, one product gone. The team had checked "is the user logged in?" and forgotten "is this user allowed to do this?".
+My store API had login. Every logged-in user could call every endpoint. A normal user found the delete endpoint by guessing the URL and deleted a product. One request, one product gone. I had checked "is the user logged in?" and forgotten "is this user allowed to do this?".
 
 ## How it works
 
@@ -37,7 +37,41 @@ var orders = new ConcurrentDictionary<int, Order>
 ```
 
 ```csharp
+// Program.cs setup: auth must be registered before I use it.
+// Validation is the same as note 01: issuer, audience, lifetime,
+// and key all checked, MapInboundClaims = false,
+// NameClaimType = "sub", RoleClaimType = "role", ClockSkew = zero.
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = builder.Configuration["Jwt:Issuer"] ?? "DotNetForge",
+            ValidAudience = builder.Configuration["Jwt:Audience"] ?? "DotNetForge-Api",
+            IssuerSigningKey = new SymmetricSecurityKey(
+                Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!)),
+            NameClaimType = "sub",
+            RoleClaimType = "role",
+            ClockSkew = TimeSpan.Zero
+        };
+    });
+
+var app = builder.Build();
+app.UseAuthentication();
+app.UseAuthorization();
+```
+
+```csharp
 // Program.cs: one named policy, reused on every admin endpoint.
+// Validation sets RoleClaimType = "role", so RequireRole reads the
+// "role" claim from the token.
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("AdminOnly", policy =>
@@ -57,9 +91,9 @@ app.MapPost("/products", (Product product) =>
 // User can read only their own order.
 app.MapGet("/orders/{id:int}", (int id, ClaimsPrincipal user) =>
 {
-    if (!orders.TryGetValue(id, out var order)) return Results.NotFound();
+    if (!orders.TryGetValue(id, out var order)) return Results.NotFound(new { Error = "Order not found." });
 
-    var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
+    var userId = user.FindFirstValue("sub");
     var isAdmin = user.IsInRole(Roles.Admin);
 
     // Owner or Admin. No one else.
@@ -67,15 +101,17 @@ app.MapGet("/orders/{id:int}", (int id, ClaimsPrincipal user) =>
 
     return Results.Ok(order);
 }).RequireAuthorization();
+
+app.Run();
 ```
 
-`RequireAuthorization("AdminOnly")` runs before my handler. No valid token means `401`. A valid token with the wrong role means `403`. Inside the order endpoint, I read the user id from the token, not from the client — and the ownership check is the key: the role says "User", ownership says "this User". Both checks matter.
+`ClaimsPrincipal` is the logged-in user, built from the token. `RequireAuthorization("AdminOnly")` runs before my handler. No valid token means `401`. A valid token with the wrong role means `403`. Inside the order endpoint, I read the user id from the token, not from the client — my token carries that id as `sub`, and validation sets `NameClaimType = "sub"`, so `IsInRole` reads the role from the `role` claim too — and the ownership check is the key: the role says "User", ownership says "this User". Both checks matter. A policy with a handler is the stronger form of the ownership check: it moves the rule out of the endpoint, so no endpoint can forget it. I keep the manual check here because it is the smallest working version, and I test it in Try-it 3.
 
-> 💡 **Why this matters:** the check runs before my code, so a forgotten check inside the handler cannot open an admin endpoint. The rule is visible at the top of the endpoint, and a new developer sees it at once.
+> 💡 **Why this matters:** the role check runs before my code, so a forgotten `RequireAuthorization` cannot open an admin endpoint. The rule is visible at the top of the endpoint, and a reader of my code sees it at once. But the ownership check lives inside the handler: if I forget it, any logged-in user reads any order. The policy part is automatic; the ownership part is on me.
 
 ## What can go wrong
 
-- A missing check: a new endpoint is added, the developer forgets `RequireAuthorization`, and the endpoint is open to the world. My code review checklist must catch this, and a test that calls the endpoint with no token must catch it too.
+- A missing check: a new endpoint is added, the developer forgets `RequireAuthorization`, and the endpoint is open to the world. My own checklist must catch this, and a test that calls the endpoint with no token must catch it too.
 - A token with a stale role: if I remove an admin, their old token still says Admin until it expires. Short token life limits this, and a real system needs a revoke list.
 - Trusting a `userId` from the request body or query string. The id must come from the token.
 - Using `"admin"` in one place and `"Admin"` in another. Constants stop this.
@@ -89,7 +125,6 @@ app.MapGet("/orders/{id:int}", (int id, ClaimsPrincipal user) =>
 | Admin-only action | `RequireAuthorization("AdminOnly")` with a policy |
 | Any logged-in user | `RequireAuthorization()` |
 | User-owned data (orders) | Role check + ownership check against the token id |
-| A complex rule ("only their own order") | A policy, not a string check in ten places |
 
 ## Try it
 
@@ -109,3 +144,5 @@ app.MapGet("/orders/{id:int}", (int id, ClaimsPrincipal user) =>
 ---
 
 ← Previous: [JWT Traps](07-jwt-traps.md) | [Next: Caching with Redis →](03-caching-redis.md) | [↑ Level contents](../README.md)
+
+Task: [task2.md](../tasks/task2.md) | Example: [02-roles-authorization.cs](../examples/02-roles-authorization.cs)

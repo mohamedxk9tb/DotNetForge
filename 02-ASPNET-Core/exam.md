@@ -1,6 +1,6 @@
 # Level 2 Exam — ASP.NET Core
 
-Answer all 10 questions. No notes, no search. Then check `exam-solutions.md`.
+Answer all 11 questions. No notes, no search. Then check `exam-solutions.md`.
 
 ---
 
@@ -8,7 +8,7 @@ Answer all 10 questions. No notes, no search. Then check `exam-solutions.md`.
 
 ### Q1
 
-I build a small internal service with 5 endpoints. My team has 3 developers. Which style fits best, and why?
+I build a small internal service with 5 endpoints, on my own. Which style fits best, and why?
 
 A. Controllers, because Minimal APIs cannot handle 5 endpoints.
 B. Minimal APIs, because they are short, direct, and easy to read for a small service.
@@ -46,7 +46,7 @@ builder.Services.AddOptions<ShopOptions>()
 public sealed class ShopOptions
 {
     [Required]
-    public string Name { get; set; } = "My Shop";
+    public required string Name { get; set; }
 
     [Range(1, 100)]
     public int MaxItemsPerOrder { get; set; } = 10;
@@ -90,7 +90,10 @@ app.MapPost("/todos", (CreateTodoRequest request) =>
     var context = new ValidationContext(request);
     if (!Validator.TryValidateObject(request, context, results, validateAllProperties: true))
     {
-        return Results.BadRequest(new { Error = "Validation failed." });
+        var errors = results
+            .Select(r => new { Field = r.MemberNames.FirstOrDefault() ?? "", Message = r.ErrorMessage })
+            .ToList();
+        return Results.BadRequest(new { Error = "Validation failed.", Errors = errors });
     }
     var todo = new Todo(Guid.NewGuid(), request.Title, request.Priority);
     return Results.Created($"/todos/{todo.Id}", todo);
@@ -129,7 +132,7 @@ D. The endpoint should return 201 instead of 200.
 
 ---
 
-## Part C — Design and Trade-offs (3 questions)
+## Part C — Design and Trade-offs (4 questions)
 
 ### Q8
 
@@ -137,8 +140,12 @@ My `Program.cs` has grown to 900 lines with 25 endpoints, validation copied in e
 
 ### Q9
 
-My API runs in development, staging, and production. Each environment needs a different database connection string and a different log level. A teammate suggests putting all three connection strings in `appsettings.json` and committing the file. What is wrong with that plan, and what do I do instead?
+My API runs in development, staging, and production. Each environment needs a different database connection string and a different log level. A tutorial suggests putting all three connection strings in `appsettings.json` and committing the file. What is wrong with that plan, and what do I do instead?
 
 ### Q10
 
 I must change the response of `GET /api/v1/todos`: the field `title` becomes `name`, and a new field `dueDate` is added. A mobile app in production uses the old shape. How do I ship this change without breaking the mobile app? Explain the steps.
+
+### Q11
+
+Look at the middleware pipeline diagram in note 02. A request comes in. Which step runs first, which step runs last, and where does the response travel after the endpoint runs? I register `UseAuthorization` before `UseAuthentication` — what does the diagram order say is wrong with that?

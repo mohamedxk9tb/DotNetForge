@@ -8,7 +8,10 @@
 
 using System.Threading.Channels;
 
-public sealed record EmailJob(int OrderId, string Email);
+// A small job. I keep it simple: only the order id.
+// The worker loads the email from the saved order when it runs —
+// the job never carries data that already lives on the order.
+public sealed record EmailJob(int OrderId);
 
 public sealed class JobQueue
 {

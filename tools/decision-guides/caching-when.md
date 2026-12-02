@@ -15,7 +15,7 @@ Caching makes slow things fast by keeping a copy of the answer. It also makes si
 
 | Situation | Why it hurts |
 |---|---|
-| The data changes every second (stock, live price, balance) | Users see old numbers, and old numbers cost money — so I cache catalog fields (name, description), never the live stock or price of a product |
+| The data changes every second (stock, live price, balance) | Users see old numbers, and old numbers cost money — so I cache catalog fields (name, description), never the live stock or price of a product without clear-on-write and a short TTL. The track caches the product list for 60 seconds only because every write clears it |
 | The data belongs to one user only (my orders, my profile) | The cache key gets complex, and a leak shows my data to you |
 | The query is already fast (one row by ID, with an index) | The cache adds code and bugs for zero gain |
 | You cannot answer "when does this copy die?" | If you cannot invalidate it, do not cache it |
@@ -39,7 +39,9 @@ Write   -> Save to the database -> Delete the old copy from the cache.
 
 The write must delete the cache copy. If the write forgets, users see old data until the TTL ends. That is the most common caching bug.
 
-See `assets/caching-flow.svg` for the picture.
+![Cache flow](../../assets/caching-flow.svg)
+
+The picture shows the same flow: a request checks the cache first — a hit returns the copy, a miss reads the database and saves a copy — and a write saves to the database, then deletes the old copy.
 
 ## Cache Levels (Simple to Advanced)
 

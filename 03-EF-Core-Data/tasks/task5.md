@@ -1,6 +1,6 @@
 # Task 5 — Make an Order Atomic
 
-Related note: `notes/05-transactions.md`
+Related note: [notes/05-transactions.md](../notes/05-transactions.md)
 
 ## Goal
 

@@ -59,7 +59,7 @@ public class TodosController : ControllerBase
 
 1. **Start with Minimal APIs.** Learn the HTTP ideas first: routes, status codes, binding. That is Level 2.
 2. **Move to controllers when the API grows.** When one file has 20 endpoints and you cannot find anything, it is time.
-3. **You can mix them.** One app can have Minimal APIs for simple endpoints and controllers for the big parts. This is normal.
+3. **You can mix them across route groups, not inside one.** One app can have Minimal APIs for one resource and controllers for another. The rule is one style per route group or resource, and by default one style per project. Mixing both for the same route or the same resource is not normal — it hides which style owns that route.
 4. **The real rule:** the style matters less than the shape. Clear routes, right status codes, thin endpoints, logic in services. A messy controller is worse than a clean Minimal API.
 
 ## In This Track

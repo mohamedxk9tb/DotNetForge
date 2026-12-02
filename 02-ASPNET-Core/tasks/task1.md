@@ -10,7 +10,7 @@ Build one tiny API two ways: first as a Minimal API, then as a controller. Compa
 
 1. Create a new folder `task1` and run `dotnet new web -n Task1Api` inside it.
 2. In `Program.cs`, add a Minimal API with two endpoints:
-   - `GET /books` returns a list of 3 books (id, title, author).
+   - `GET /books` returns a list of 2 books (id, title, author).
    - `POST /books` accepts `{ "title": "...", "author": "..." }`, checks the title is not empty, and returns 201 with the created book.
 3. Run the app. Test both endpoints with `curl`. Write down the status codes you get.
 4. Now add a controller: create `BooksController.cs` with the same two endpoints, using `[ApiController]`, `[Route("api/books")]`, `[HttpGet]`, and `[HttpPost]`. Before that works, I must wire controllers up in `Program.cs` — the `dotnet new web` template does not include this, so without it every request to `/api/books` returns 404:
@@ -27,7 +27,7 @@ Build one tiny API two ways: first as a Minimal API, then as a controller. Compa
 - [ ] Both versions run and answer `curl` calls.
 - [ ] `POST /books` with an empty title returns 400.
 - [ ] `POST /books` with a valid title returns 201 with the created book.
-- [ ] `GET /books` returns the 3 books.
+- [ ] `GET /books` returns the 2 books.
 - [ ] `decision.md` exists and gives a real reason, not "I liked it more."
 
 ## My Review Checklist
@@ -36,4 +36,4 @@ Build one tiny API two ways: first as a Minimal API, then as a controller. Compa
 - [ ] Are the status codes right (201 for create, 400 for bad input)?
 - [ ] Is the response shape the same in both versions?
 - [ ] Is there duplicated code between the two versions? Where would you put the shared logic?
-- [ ] Would a new teammate find the endpoints fast in the version you kept?
+- [ ] Would a new reader find the endpoints fast in the version you kept?

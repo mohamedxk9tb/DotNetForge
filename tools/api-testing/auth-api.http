@@ -13,7 +13,14 @@
 #
 # I checked every request below against Program.cs. The real
 # endpoints are: POST /login, GET /me, GET /products, POST /products,
-# PUT /products/{id}, DELETE /products/{id}, GET /orders/{id}.
+# PUT /products/{id}, DELETE /products/{id}, POST /products/{id}/image,
+# GET /products/{id}/image, GET /orders/{id}, POST /orders,
+# GET /admin/dead-letters.
+# Prerequisites: set the 7 User Secrets from the project README
+# (Jwt:Key, Jwt:Issuer, Jwt:Audience, and the demo user names and
+# passwords) — the app throws at startup without them. Login is
+# rate-limited: 5 tries per minute per IP, so a 6th login in a minute
+# returns 429.
 # There is no /health, no /auth/register, no /auth/login,
 # no /auth/refresh, and no /admin/users. The real demo users are
 # admin / admin123 (role Admin) and sara / sara123 (role User).

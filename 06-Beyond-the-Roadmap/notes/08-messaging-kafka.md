@@ -1,11 +1,13 @@
 # 08 — Messaging: Kafka Event Streams
 
-**TL;DR:** Kafka keeps every event in an append-only log that many readers can replay.
+## TL;DR
+
+Kafka keeps every event in an append-only log that many readers can replay.
 I use it when many readers need every event, or when I need replay — not for one-worker jobs.
 
 ## The problem I hit
 
-An order is placed, and five readers need to know: email, stock, warehouse, audit, analytics. RabbitMQ deletes an acked message, so a late reader gets nothing. Kafka keeps the events, so a reader that joins a month later still starts from the beginning.
+An order is placed, and five readers need to know: email, stock, warehouse, audit, analytics. RabbitMQ deletes an acked message, so a late reader gets nothing. Kafka keeps the events, so a reader that joins later still starts from the beginning — if I set retention to cover that long.
 
 > ⚠️ **Watch out:** Kafka keeps messages for a set retention time, not forever. The default is 7 days, so I set retention on purpose.
 
@@ -13,7 +15,21 @@ An order is placed, and five readers need to know: email, stock, warehouse, audi
 
 A topic is a named log split into partitions. The message key picks the partition, so one order's events stay in order. A consumer group shares the work: one reader per partition. The offset is my place in the log. Package: `dotnet add package Confluent.Kafka`.
 
+I run Kafka locally with the compose file in this appendix — one broker in KRaft mode (no ZooKeeper), plus a short-lived init container that creates the topic:
+
+```bash
+docker compose -f ../docker-compose.kafka.yml up -d
+docker exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092   --describe --topic orders.placed   # shows the 3 partitions
+```
+
+A rebalance is Kafka moving partitions between the readers of a group: when a reader joins or dies, the group re-assigns its partitions, and work that was in flight on the dead reader can run twice on the new one — that is "rebalance redelivery", and it is why my consumer stays idempotent.
+
 ```csharp
+// ct is the cancellation token: Ctrl+C stops the consumer cleanly.
+using var cts = new CancellationTokenSource();
+Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
+var ct = cts.Token;
+
 // Producer: the key is the order Id, so one order's events stay in order.
 using var producer = new ProducerBuilder<string, string>(new ProducerConfig
 {
@@ -47,7 +63,7 @@ while (true)
 - `Earliest`: a new group reads from the start.
 - No auto-commit: I commit by hand, after the work. Auto-commit can commit early, and a crash then loses the message.
 
-> 💡 **Why this matters:** a new reader can replay the whole log from offset 0. I add analytics months later without changing the producer at all.
+> 💡 **Why this matters:** a new reader can replay the whole log from offset 0 — as long as the events are still inside retention. I add analytics later without changing the producer at all, but only for the window retention kept.
 
 ## What can go wrong
 
@@ -67,8 +83,14 @@ while (true)
 
 ## Try it
 
-1. I start Kafka locally with a topic `orders.placed`, 3 partitions.
-2. I produce 3 events with one order Id key and check one partition.
+1. I start Kafka locally with `docker compose -f ../docker-compose.kafka.yml up -d` and check the topic exists with `kafka-topics.sh --describe --topic orders.placed` (3 partitions).
+2. I produce 3 events with one order Id key and check they all land in one partition. First I ask the broker which partition holds them — `kafka-get-offsets.sh` shows the latest offset per partition, and the partition with offset 3 got my 3 events:
+
+```bash
+docker exec kafka /opt/kafka/bin/kafka-get-offsets.sh --bootstrap-server localhost:9092 --topic orders.placed
+```
+
+Then I read them back from that partition with `docker exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic orders.placed --partition <the-partition-number> --from-beginning --max-messages 3`.
 3. I kill a consumer mid-task and check another reader in the group takes over.
 4. I start a second group and replay from the beginning.
 
@@ -83,6 +105,6 @@ while (true)
 
 ---
 
-← Previous: [Messaging: RabbitMQ and the Outbox](03-messaging-rabbitmq-kafka.md) | [Next: Azure Deployment Basics →](04-azure-deployment-basics.md) | [↑ Appendix contents](../README.md)
+← Previous: [Messaging: RabbitMQ and the Outbox](03-messaging-rabbitmq-outbox.md) | [Next: Azure Deployment Basics →](04-azure-deployment-basics.md) | [↑ Appendix contents](../README.md)
 
 Official docs: [Apache Kafka documentation — kafka.apache.org](https://kafka.apache.org/documentation/)

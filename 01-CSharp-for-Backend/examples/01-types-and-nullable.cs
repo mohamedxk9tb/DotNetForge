@@ -1,5 +1,5 @@
 // Example 01 - Types and Nullable
-// Run with: dotnet run
+// Replace the contents of the Program.cs of a project created with "dotnet new console", then run it with: dotnet run
 // string? means "can be null". string means "I promise this is present" -
 // the compiler checks the promise, but a database row or JSON body can
 // still hand me a null at runtime, so I check at the boundary.

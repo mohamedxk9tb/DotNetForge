@@ -70,7 +70,7 @@ I call `ToList()` too early, and I load all the data into memory first, then thr
 ## Try it
 
 1. Copy the code above into a new console project and run it.
-2. Move `ToList()` before `Where` and count how many items the query touches.
+2. Move `ToList()` before `Where`, store the result in a variable, and print its `Count`: it is 5 — the whole list — even though only 4 orders are paid. The early `ToList()` loaded a row the filter then threw away.
 3. Build a query, add an item to the list, then loop over the query — and watch the new item appear.
 
 ## Exit checklist
@@ -83,3 +83,5 @@ I call `ToList()` too early, and I load all the data into memory first, then thr
 ---
 
 ← Previous: [Records and Immutability](02-records-and-immutability.md) | [Next: Async and Await →](04-async-await.md) | [↑ Level contents](../README.md)
+
+Task: [task3.md](../tasks/task3.md) | Example: [03-linq-collections.cs](../examples/03-linq-collections.cs)

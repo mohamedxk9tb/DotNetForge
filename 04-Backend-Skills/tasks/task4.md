@@ -14,18 +14,18 @@ Make order creation fast. `POST /orders` returns at once. The confirmation email
 2. Create a `JobQueue` class with a `Channel<EmailJob>` and `EnqueueAsync` / `DequeueAsync` methods.
 3. Create an `EmailWorker` class that extends `BackgroundService`. It reads jobs in a loop and processes each one.
 4. Register both in `Program.cs`: `AddSingleton<JobQueue>()` and `AddHostedService<EmailWorker>()`.
-5. Change `POST /orders`: save the order, enqueue an `EmailJob` with the order id and email, and return `201` at once. Do not send the email inside the handler.
+5. Change `POST /orders`: save the order, enqueue an `EmailJob` with the order id, and return `201` at once. Do not send the email inside the handler.
 6. In the worker, simulate the email with a 2-second delay and a log line "Email sent for order X". For learning, make one job fail on the first try (for example, order id 999) to test retries.
 7. Add retry logic: 3 tries, wait 2 seconds, then 4 seconds. Log each failure. After 3 failures, log an error.
-8. Test: create an order and time the response. It must return in well under 1 second. Check the logs: the email log must appear after the response.
+8. Test: create an order. It must return before the email finishes: the response comes first, the email log appears after it.
 
 ## Acceptance Criteria
 
-- [ ] `POST /orders` returns `201` fast (under 1 second), before the email finishes.
+- [ ] `POST /orders` returns `201` before the email finishes: the response arrives first, the email log appears after it.
 - [ ] The worker logs "Email sent" for each order, after the response.
 - [ ] A failing job retries 3 times, then logs an error.
 - [ ] A bad job does not stop the next good job.
-- [ ] The job carries only an id and an email, not a huge object.
+- [ ] The job carries only an id, not a huge object.
 - [ ] The worker stops cleanly when the app stops (uses the cancellation token).
 
 ## My Review Checklist

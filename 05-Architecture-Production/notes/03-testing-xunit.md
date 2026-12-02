@@ -1,6 +1,8 @@
 # 03 — Testing with xUnit
 
-**TL;DR:** I prove a rule works with a test before I ship it.
+## TL;DR
+
+I prove a rule works with a test before I ship it.
 A test is a method with a `[Fact]` or `[Theory]` attribute, and a bug fix is not done until a failing test proves it first.
 
 ## The problem I hit
@@ -14,6 +16,10 @@ Without tests, every change is a gamble. Tests are the proof that my code does w
 ## How it works
 
 I follow the test pyramid: many fast unit tests, some integration tests, few end-to-end tests. I test behavior, not implementation: I test "a negative price is rejected", not "the method calls Save once".
+
+![Testing pyramid](../../assets/testing-pyramid.svg)
+
+Read the diagram: the wide base is fast unit tests, the middle is fewer integration tests, and the top is one or two end-to-end tests for a critical journey like checkout.
 
 ```csharp
 using Xunit;
@@ -74,7 +80,23 @@ The walkthrough, in short:
 - `[Theory]` with `[InlineData]` runs the same test with different inputs, covering edge cases without copy-paste.
 - `Assert.Throws` proves bad input is rejected. A test that only checks happy paths is half a test.
 
-Run it with `dotnet test`. The test project needs the `xunit` and `xunit.runner.visualstudio` packages, and a reference to the project under test.
+Run it with `dotnet test`. The test project needs the `xunit` and `xunit.runner.visualstudio` packages, and a reference to the project under test. I create it with four commands:
+
+```bash
+dotnet new xunit -n Shop.Tests
+dotnet add Shop.Tests/Shop.Tests.csproj package xunit xunit.runner.visualstudio
+dotnet add Shop.Tests/Shop.Tests.csproj reference Shop.Application/Shop.Application.csproj
+dotnet test
+```
+
+For a test against a real database — an integration test, not a unit test — I use the Testcontainers fixture in Level 6, note 05: a real SQL Server in a container, migrations run against it, then the test saves an order and reads it back.
+
+The red-first cycle, in four numbered steps:
+
+1. I write a test that must fail — a discount the code does not have yet.
+2. I run it.
+3. I watch it fail. A test that passes before the fix proves nothing.
+4. I write the fix, and the test goes green.
 
 > 💡 **Why this matters:** a bug found by a test costs minutes. A bug found by a customer costs trust. Every bug fix gets a failing test first, then the fix.
 
@@ -116,3 +138,5 @@ Run it with `dotnet test`. The test project needs the `xunit` and `xunit.runner.
 ← Previous: [CQRS](02-cqrs.md) | [Next: Docker and Deployment →](04-docker-deployment.md) | [↑ Level contents](../README.md)
 
 Official docs: [Unit testing in .NET — Microsoft Learn](https://learn.microsoft.com/en-us/dotnet/core/testing/unit-testing-with-dotnet-test)
+
+Task: [task3.md](../tasks/task3.md) | Example: [03-testing-xunit.cs](../examples/03-testing-xunit.cs)

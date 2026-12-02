@@ -23,6 +23,7 @@ try
 catch (Exception ex)
 {
     Console.WriteLine($"Example stopped: {ex.GetType().Name}: {ex.Message}");
+    Console.WriteLine(ex.StackTrace);
 }
 
 static void RunOne(string text)
@@ -30,7 +31,13 @@ static void RunOne(string text)
     try
     {
         decimal price = ParsePrice(text);
-        Charge(price);
+        var result = Charge(price);
+        if (!result.IsSuccess)
+        {
+            Console.WriteLine($"Payment failed: {result.Error}");
+            return;
+        }
+        Console.WriteLine($"Charged {result.Value}");
     }
     catch (ArgumentOutOfRangeException ex)
     {
@@ -41,10 +48,6 @@ static void RunOne(string text)
     {
         // Text that is not a number at all.
         Console.WriteLine($"Bad input: {ex.Message}");
-    }
-    catch (PaymentFailedException ex)
-    {
-        Console.WriteLine($"Payment failed: {ex.Message}");
     }
     catch (Exception ex)
     {
@@ -66,34 +69,29 @@ static decimal ParsePrice(string text)
     return price;
 }
 
-static void Charge(decimal amount)
+static Result<decimal> Charge(decimal amount)
 {
     if (amount > 1000m)
     {
-        throw new PaymentFailedException("Amount is over the payment limit.");
+        // Over the limit is an expected business failure, so I return
+        // a result instead of throwing: the caller branches on it.
+        return Result<decimal>.Fail("Amount is over the payment limit.");
     }
-    Console.WriteLine($"Charged {amount}");
+    return Result<decimal>.Ok(amount);
 }
 
-public sealed class PaymentFailedException : Exception
-{
-    public PaymentFailedException(string message) : base(message)
-    {
-    }
-}
-```
-
-The catch blocks run from specific to general: `ArgumentOutOfRangeException` before `ArgumentException`, because the first is a kind of the second. `throw;` rethrows the same exception without losing the stack trace. `throw ex;` would reset the trace and hide where the error started.
-
-For expected failures, I use a result type instead of an exception:
-
-```csharp
+// A result type for expected failures: success carries a value,
+// failure carries a message, and the caller must check which one it got.
 public sealed record Result<T>(bool IsSuccess, T? Value, string? Error)
 {
     public static Result<T> Ok(T value) => new(true, value, null);
     public static Result<T> Fail(string error) => new(false, default, error);
 }
 ```
+
+The catch blocks run from specific to general: `ArgumentOutOfRangeException` before `ArgumentException`, because the first is a kind of the second. `throw;` rethrows the same exception without losing the stack trace. `throw ex;` would reset the trace and hide where the error started.
+
+For expected failures, I use the `Result<T>` type above instead of an exception: `Charge` returns one, and the caller branches on `IsSuccess`.
 
 > ⚠️ **Watch out:** a retry without a limit makes a small outage worse. A failing service gets hit again and again until it falls over completely.
 
@@ -110,14 +108,15 @@ I catch `Exception` too early, in a low-level method that does not know what the
 | Bad input I can check first | `TryParse` or a guard, no try block |
 | A value out of range (zero or negative price) | `ArgumentOutOfRangeException` |
 | Text that is not a number at all | `ArgumentException` |
-| An expected business failure (over the limit, out of stock) | A custom exception, or a `Result<T>` |
+| An expected business failure (over the limit, out of stock) | A `Result<T>` the caller checks |
 | An error I cannot handle here | Log it and let it rise to a central handler |
 
 ## Try it
 
 1. Copy the code above into a new console project and run it. Read each line of output and match it to its catch block.
-2. Swap the two `ArgumentException` catch blocks and run it again with `"0"`.
-3. Replace `throw;` with `throw ex;` in a test, print the stack trace, and see what disappears.
+2. Swap the two `ArgumentException` catch blocks and read the compiler error (CS0160) — that error is my proof that the order matters.
+3. Replace `throw;` with `throw ex;` in a test, run it, and read the stack trace the outer catch prints — see what disappears.
+4. When an exception makes no sense, I set a breakpoint in the debugger on the throw line and watch the values there instead of guessing — the debugger shows me the real values, the log only shows me the message.
 
 ## Exit checklist
 
@@ -129,3 +128,5 @@ I catch `Exception` too early, in a low-level method that does not know what the
 ---
 
 ← Previous: [Async and Await](04-async-await.md) | [Next: Pattern Matching →](06-pattern-matching.md) | [↑ Level contents](../README.md)
+
+Task: [task5.md](../tasks/task5.md) | Example: [05-exceptions.cs](../examples/05-exceptions.cs)

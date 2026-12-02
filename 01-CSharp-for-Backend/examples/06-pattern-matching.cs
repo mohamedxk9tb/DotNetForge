@@ -1,5 +1,5 @@
 // Example 06 - Pattern Matching
-// Run with: dotnet run
+// Replace the contents of the Program.cs of a project created with "dotnet new console", then run it with: dotnet run
 // A switch expression is a table of rules. Put specific arms before general ones.
 
 var orders = new[]
@@ -33,7 +33,7 @@ static string Describe(Order order) => order switch
     { Status: OrderStatus.Created, IsPaid: false, Total: 0 } => $"Order {order.Id} is free and unpaid.",
     { Status: OrderStatus.Created } => $"Order {order.Id} is created and waiting for payment."
     // No _ arm here. Every OrderStatus value has an arm, so the switch is
-    // exhaustive and the compiler warns me if I add a status and forget an arm.
+    // exhaustive and the compiler errors (CS8509) if I add a status and forget an arm.
 };
 
 static string CheckValue(object? value) => value switch

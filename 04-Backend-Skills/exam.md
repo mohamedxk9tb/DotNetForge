@@ -1,6 +1,6 @@
 # Level 4 — Exam
 
-Answer all 10 questions. No code help, no notes for the first try. Then check your answers in `exam-solutions.md`.
+Answer all 11 questions. No code help, no notes for the first try. Then check your answers in `exam-solutions.md`.
 
 ## Part A — Multiple Choice (4 questions)
 
@@ -69,16 +69,18 @@ app.MapPost("/upload", async (IFormFile file) =>
 });
 ```
 
-## Part C — Design and Trade-offs (3 questions)
+## Part C — Design and Trade-offs (4 questions)
 
 ### Q8. Cache stampede vs stale data
 
-Your product list is cached for 60 seconds. At noon, the cache expires and 200 users hit the database at once. You can (a) shorten the expiry to 10 seconds, (b) add a lock so only one request rebuilds the cache, or (c) warm the cache with a background job before it expires. Which do you pick, and what is the trade-off of your choice?
+Your product list is cached for 60 seconds. At noon, the cache expires and 200 users hit the database at once. You can (a) shorten the expiry to 10 seconds, or (b) add a lock so only one request rebuilds the cache. Which do you pick, and what is the trade-off of your choice?
 
 ### Q9. JWT vs session
 
-Your team builds a new API for a mobile app and a web app, with three servers behind a load balancer. I suggest JWT. A junior suggests a session stored in server memory. Which do you pick, and why? What is the main risk of your choice, and how do you reduce it?
+I build a new API for a mobile app and a web app, with three servers behind a load balancer. I consider JWT. Another developer suggests a session stored in server memory. Which do I pick, and why? What is the main risk of my choice, and how do I reduce it?
 
 ### Q10. Background job failure
 
-An order email job fails three times in your background worker. The user never gets a confirmation. Design what happens next: what do you log, where does the job go, who is alerted, and how do you make sure the user is not emailed twice if the job is retried later? Explain your trade-offs.
+An order email job fails three times in your background worker. The user never gets a confirmation. Design what happens next: what do you log, where does the job go, and how do you make sure the user is not emailed twice if the job is retried later? Explain your trade-offs.
+
+### Q11. Look at the rate limiting decision diagram in note 06. A bot sends 6 login requests in 10 seconds from one IP. Follow the diagram: which limit applies, what happens to the 6th request, and what does the response carry so a good client knows when to try again? Why does the diagram send a 429 instead of making the request wait in a queue?

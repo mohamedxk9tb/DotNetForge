@@ -1,6 +1,8 @@
 # 05 — Integration Testing with Testcontainers
 
-**TL;DR:** Testcontainers starts a real database in a Docker container for my tests, then throws it away.
+## TL;DR
+
+Testcontainers starts a real database in a Docker container for my tests, then throws it away.
 Unit tests prove the rules; these tests prove the real database works.
 
 ## The problem I hit
@@ -26,13 +28,13 @@ public sealed class ShopDbContext(DbContextOptions<ShopDbContext> options) : DbC
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         // A real database rule: a negative price must fail in the database, not only in C#.
-        // Add it with a migration: dotnet ef migrations add AddPriceCheck
+        // The check constraint is created by the AddPriceCheck migration (see below).
         modelBuilder.Entity<Product>()
             .ToTable(t => t.HasCheckConstraint("CK_Product_Price_Positive", "[Price] >= 0"));
     }
 }
 
-// One container per test class, shared with IClassFixture. No collection definition: a collection no test class uses is dead code.
+// One container per test class, shared with IClassFixture.
 public sealed class ShopDbFixture : IAsyncLifetime
 {
     // Pinned image, never latest: latest today is not latest next month.
@@ -81,7 +83,14 @@ public sealed class OrderRepositoryTests(ShopDbFixture fixture) : IClassFixture<
 The walkthrough, in short:
 
 - `MsSqlBuilder().WithImage(...)` pins the SQL Server version, so the container matches production.
-- `InitializeAsync` starts the container and runs `MigrateAsync()`, so the schema is real, current. A comment that says "run migrations here" is not a migration.
+- `InitializeAsync` starts the container and runs `MigrateAsync()`, so the schema is real, current. The migration must exist before `MigrateAsync()` runs: with no migration, the fresh database has no tables and `SaveChangesAsync` fails. The migration lives in the project that holds the `DbContext` — in this note, the test project itself. I add the Design package there, then I create the migration from that project's folder:
+
+```bash
+dotnet add package Microsoft.EntityFrameworkCore.Design
+dotnet tool install --global dotnet-ef   # once, if the ef tool is missing
+dotnet ef migrations add AddPriceCheck
+```
+- `Order` comes from Level 5, note 01: `AddLine` adds a line, `Lines` holds them, and `Total` is computed from the lines — the test checks all three.
 - `IClassFixture<ShopDbFixture>` shares one container across one test class. One container per test is slow.
 - `CreateContext()` builds the context from `DbContextOptions`, never from a raw string.
 - `.Include(o => o.Lines)` loads the lines with the order. Without it, `found.Total` is 0.
@@ -123,3 +132,5 @@ The walkthrough, in short:
 ← Previous: [Azure Deployment Basics](04-azure-deployment-basics.md) | [Next: Refresh Token Rotation →](06-refresh-token-rotation.md) | [↑ Appendix contents](../README.md)
 
 Official docs: [Testcontainers for .NET — testcontainers.com](https://dotnet.testcontainers.org/)
+
+Task: [task5.md](../tasks/task5.md)

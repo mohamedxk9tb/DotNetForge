@@ -1,6 +1,6 @@
 # Task 6 — Production Checklist: Run a Fake Launch
 
-Related note: `notes/06-production-checklist.md`
+Related note: [notes/06-production-checklist.md](../notes/06-production-checklist.md)
 
 ## Goal
 
@@ -16,12 +16,12 @@ Run the production checklist from note 06 against a small API, find at least 5 r
 6. Write a rollback plan in `launch-checklist.md`: which image tag to run, the exact command to run it, who runs it, and how you will know the rollback worked (which endpoint to check). The rollback tag is `0.9.0` — the version you built and deployed in step 5. A rollback to a tag that was never built does not exist.
 7. Write a runbook section: the backup restore steps (even if the backup is just a file copy for now), and what to do when the health check fails.
 8. Do a fake deploy: build the Docker image with the version tag, run it, call `/health`, and call one real endpoint. Then do a fake rollback: stop it, run the `0.9.0` tag, and call `/health` again.
-9. Ask a classmate or a reviewer to run your checklist against your API. Write down what they found that you missed.
+9. Ask a classmate or a reviewer to run your checklist against your API — or review it yourself a day later, with fresh eyes. Write down what they found (or what you found) that you missed.
 
 ## Acceptance criteria
 
 - [ ] `launch-checklist.md` exists, with every item marked pass or fail.
-- [ ] At least 5 items failed at first, and all 5 are fixed.
+- [ ] Every item that failed at first is fixed.
 - [ ] The startup check fails fast when a required setting is missing in production.
 - [ ] The developer exception page is off outside Development.
 - [ ] No secret is in the code or in `appsettings.json`.
@@ -34,5 +34,5 @@ Run the production checklist from note 06 against a small API, find at least 5 r
 - [ ] Is the checklist honest? A copied and pasted checklist with all items marked pass is worse than no checklist.
 - [ ] Is there a tested backup, or only a claim that backups exist?
 - [ ] Does the rollback plan name a real tag and a real command, or only say "roll back"?
-- [ ] Who is on call, and do they know the rollback command?
-- [ ] Did the reviewer find a gap you missed? If yes, add it to the checklist.
+- [ ] Who is on call, and do they know the rollback command? For this exercise, write your own name as the on-call.
+- [ ] Did the reviewer — or your own fresh-eyes review a day later — find a gap you missed? If yes, add it to the checklist.

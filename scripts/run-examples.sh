@@ -4,15 +4,19 @@
 #   bash scripts/run-examples.sh --help
 #   bash scripts/run-examples.sh --list
 #   bash scripts/run-examples.sh --level 3 --example 04-good-queries-n-plus-1
-#   bash scripts/run-examples.sh --level 2 --example 01-minimal-api-vs-controller
+#   bash scripts/run-examples.sh --level 1 --example 01-types-and-nullable
 #
 # NOTE: the examples are short code snippets, not runnable projects.
 # A single .cs file runs with dotnet-script (install once:
 # dotnet tool install -g dotnet-script). A snippet that has no '#r nuget'
 # line needs no packages. A folder example runs with plain 'dotnet run'.
+# Level 2 examples are the exception: they are Program.cs excerpts that
+# only build inside a project created with `dotnet new web`, so this
+# script refuses them — create the project and replace Program.cs instead.
 #
-# The script finds the example folder under the level's examples/
-# directory and runs it with `dotnet run`.
+# The script finds the example under the level's examples/ directory:
+# a folder example runs with `dotnet run`, a single .cs file runs with
+# dotnet-script, and a Level 2 example is refused (see the NOTE above).
 
 set -e
 
@@ -35,7 +39,7 @@ Options:
 
 Examples:
   bash scripts/run-examples.sh --level 3 --example 04-good-queries-n-plus-1
-  bash scripts/run-examples.sh --level 2 --example 01-minimal-api-vs-controller
+  bash scripts/run-examples.sh --level 1 --example 01-types-and-nullable
   bash scripts/run-examples.sh --list
 EOF
 }
@@ -116,6 +120,19 @@ esac
 LEVEL_DIR="$(find "$ROOT" -maxdepth 1 -type d -name "0$LEVEL-*" | head -n 1)"
 if [ -z "$LEVEL_DIR" ]; then
   echo "Error: level $LEVEL folder not found under $ROOT." >&2
+  exit 1
+fi
+
+# Level 2 examples are Program.cs excerpts, not standalone files: they only
+# build inside a project created with `dotnet new web`, so neither
+# `dotnet run` nor dotnet-script can run them from the examples folder.
+if [ "$LEVEL" = "2" ]; then
+  echo "Level 2 examples are Program.cs excerpts, not standalone files." >&2
+  echo "Run one like this instead:" >&2
+  echo "  dotnet new web -n MyExample" >&2
+  echo "  cd MyExample" >&2
+  echo "  # replace Program.cs with $LEVEL_DIR/examples/$EXAMPLE.cs, then:" >&2
+  echo "  dotnet run" >&2
   exit 1
 fi
 

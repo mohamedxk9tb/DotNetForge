@@ -22,7 +22,7 @@ Solve each one with code. Short story first, then the goal. Hints only, no full 
 
 **Story:** A discount bug came back for the third time. Each time someone fixed it by hand and shipped it. Each time it returned a month later.
 
-**Goal:** Write xUnit tests for a `TotalWithDiscount` method that prove the discount works and that bad input is rejected. Add one test that reproduces the exact bug: a 50 percent discount on a price of 99 with quantity 3.
+**Goal:** Write xUnit tests for a `TotalWithDiscount` method that prove the discount works and that bad input is rejected. Add one test that reproduces the exact bug: a 25 percent discount on a price of 79 with quantity 4.
 
 **Hints:** Use `[Fact]` for single cases and `[Theory]` with `[InlineData]` for the bad inputs. Compute the expected value by hand before you write the test. A test that only checks the happy path is half a test.
 

@@ -8,7 +8,7 @@ Take a small API with three lifetime bugs, find them, and fix them. You will lea
 
 ## Steps
 
-1. Create a new folder `task3` and run `dotnet new web -n Task3Api` inside it.
+1. Create a new folder `task3` and run `dotnet new web -n Task3Api` inside it. I tell users apart with a `?user=` query string: `POST /cart?user=A` adds to A's list, and `GET /cart?user=B` reads B's list. Every step below that says "as user A" or "as user B" means I add that `?user=A` or `?user=B` to the URL.
 2. Create a service `VisitCounter` with a `Count` property and an `Increment()` method. Register it as a **singleton** on purpose.
 3. Add `GET /visits`: it increments the counter and returns the count. Call it 5 times. Write down the numbers you see.
 4. Now create a service `UserCart` with a `List<string>` of items. Register it as a **singleton** on purpose (this is the bug).

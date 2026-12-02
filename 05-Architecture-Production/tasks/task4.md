@@ -1,6 +1,6 @@
 # Task 4 — Docker: Ship the API in a Container
 
-Related note: `notes/04-docker-deployment.md`
+Related note: [notes/04-docker-deployment.md](../notes/04-docker-deployment.md)
 
 ## Goal
 
@@ -36,9 +36,19 @@ services:
       MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD}"
     ports:
       - "127.0.0.1:1433:1433"
+    healthcheck:
+      test: ["CMD", "/opt/mssql-tools18/bin/sqlcmd", "-S", "localhost", "-U", "sa", "-P", "${MSSQL_SA_PASSWORD}", "-C", "-Q", "SELECT 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
 ```
 
-Run it with `MSSQL_SA_PASSWORD='Your-Strong-Password-123' docker compose up --build`.
+The double underscore `__` in `ConnectionStrings__ShopDb` is how an environment variable names a nested setting: it means `ConnectionStrings` → `ShopDb`. `TrustServerCertificate=True` tells the driver to accept the container's self-signed certificate instead of failing the connection.
+
+Run it with `MSSQL_SA_PASSWORD='Your-Strong-Password-123' docker compose up --build`. On PowerShell the same run is `$env:MSSQL_SA_PASSWORD='Your-Strong-Password-123'; docker compose up --build`.
+
+The SQL Server image is about 2 GB to download the first time — start the download early and do not stop it halfway.
 
 ## Acceptance criteria
 

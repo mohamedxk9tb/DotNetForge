@@ -1,6 +1,6 @@
 # Task 3 — Testing with xUnit: Prove the Price Rules
 
-Related note: `notes/03-testing-xunit.md`
+Related note: [notes/03-testing-xunit.md](../notes/03-testing-xunit.md)
 
 ## Goal
 
@@ -17,7 +17,7 @@ Build a small test suite for a price calculator using xUnit. Cover the happy pat
 7. Write a `[Theory]` with at least 3 rows for valid discounts: 0, 25, and 50 percent. Check the exact total each time.
 8. Run `dotnet test`. All tests must pass.
 9. Now break the code on purpose: change the discount formula to divide by 1000 instead of 100. Run the tests. They must fail. Fix the code, and confirm the tests pass again.
-10. Add a test for a real bug: a discount of 50 percent on a price of 99 with quantity 3. Compute the expected value by hand first, then write the test.
+10. Add a test for a real bug: a discount of 25 percent on a price of 79 with quantity 4. Compute the expected value by hand first, then write the test.
 
 ## Acceptance criteria
 

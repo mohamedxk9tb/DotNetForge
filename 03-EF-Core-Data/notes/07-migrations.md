@@ -19,11 +19,19 @@ dotnet ef database update
 
 `migrations add` reads my models, compares them with the last snapshot, and writes the new file. `database update` runs each migration that has not run yet, in order.
 
-> 💡 **Why this matters:** with migrations, any teammate rebuilds my database with one command, and I roll back with `database update <PreviousMigrationName>`.
+> 💡 **Why this matters:** with migrations, any reader rebuilds my database with one command, and I roll back with `database update <PreviousMigrationName>`.
 
 ### Seeding: starter data once
 
-Seeding fills an empty database with starter rows, once, on first start. I check both tables first: checking products only, then crashing after categories, seeds them again as duplicates. I seed both in one transaction and one save.
+Seeding fills an empty database with starter rows, once, on first start. I check both tables first — if either one already has rows, I stop. The old version checked products only: if the app crashed after saving the categories but before saving the products, the next start saw products missing, seeded the categories again, and made duplicates. I seed both in one transaction and one save.
+
+```csharp
+// The guard, from the store-api SeedData: either table non-empty means done.
+if (await db.Categories.AnyAsync() || await db.Products.AnyAsync())
+{
+    return;
+}
+```
 
 ### Deleting a migration?
 
@@ -37,12 +45,12 @@ The store-api ships one hand-written migration: `20260102000000_AddOrderPriceSna
 ## What can go wrong
 
 - No backup before `database update` on production: a dropped column deletes data forever.
-- A non-nullable column on a table with rows: old rows have no value, so the migration fails.
+- A non-nullable column on a table with rows: EF Core fills the old rows with the CLR default (`0`, `""`), so the migration succeeds — but a silent `0` price or an empty name can be wrong for the business. I read the generated migration and pick a default with meaning, or I add the column as nullable first, fill the old rows, then make it non-nullable in a second migration.
 - Two developers creating a migration at once: same base, and the merge breaks.
 - Works on SQLite, fails on SQL Server: the two handle types and defaults differently.
 - Old migrations are history: I never edit one that already ran.
 
-> ⚠️ **Watch out:** `EnsureCreated()` builds the database from my models with no history. I never use it in a real project: with real data, there is no way back.
+> ⚠️ **Watch out:** `EnsureCreated()` builds the database from my models with no history. I never use it in a real project: with real data, there is no way back. The one exception is a learning demo that owns its database: the Level 5 capstone uses `EnsureCreatedAsync()` in Development only, and its README says so — a throwaway database, never shared data.
 
 ## When to use it
 
@@ -58,6 +66,8 @@ The store-api ships one hand-written migration: `20260102000000_AddOrderPriceSna
 1. Change a model, run `migrations add`, read `Up` before I apply it.
 2. Run `dotnet ef migrations script` to see the SQL without running it.
 3. I check `__EFMigrationsHistory`: a migration in the folder but not in the table has not run.
+
+To roll back the last migration on a dev database, I step back to the previous migration, remove the file, then update again:
 
 ```bash
 dotnet ef database update AddProductPrice
@@ -76,4 +86,6 @@ dotnet ef database update
 
 ---
 
-← Previous: [EF Core Setup and the DbContext](02-ef-core-setup-migrations.md) | [Next: Relationships →](03-relationships.md) | [↑ Level contents](../README.md)
+← Previous: [EF Core Setup and the DbContext](02-ef-core-setup-dbcontext.md) | [Next: Relationships →](03-relationships.md) | [↑ Level contents](../README.md)
+
+Task: [task2.md](../tasks/task2.md) | Example: [02-ef-core-setup-migrations.cs](../examples/02-ef-core-setup-migrations.cs)

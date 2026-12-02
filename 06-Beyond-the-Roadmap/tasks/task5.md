@@ -1,6 +1,6 @@
 # Task 5 — Testcontainers: Test the Real Database
 
-Related note: `notes/05-integration-testing-testcontainers.md`
+Related note: [notes/05-integration-testing-testcontainers.md](../notes/05-integration-testing-testcontainers.md)
 
 ## Goal
 

@@ -1,5 +1,5 @@
 // Example 03 - LINQ and Collections
-// Run with: dotnet run
+// Replace the contents of the Program.cs of a project created with "dotnet new console", then run it with: dotnet run
 // LINQ is lazy. The query runs only when you use its result.
 
 var orders = new List<Order>

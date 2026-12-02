@@ -1,6 +1,6 @@
 # Task 3 — Messaging: Order Placed, Email Later
 
-Related note: `notes/03-messaging-rabbitmq-kafka.md`
+Related note: [notes/03-messaging-rabbitmq-outbox.md](../notes/03-messaging-rabbitmq-outbox.md)
 
 Kafka is a separate note: `notes/08-messaging-kafka.md`.
 
@@ -10,14 +10,14 @@ Move order confirmation emails out of the web request and into a RabbitMQ queue.
 
 ## Steps
 
-1. Read `notes/03-messaging-rabbitmq-kafka.md`.
+1. Read `notes/03-messaging-rabbitmq-outbox.md`.
 2. Start RabbitMQ locally with Docker: `docker run -d --name rabbitmq -p 5672:5672 -p 15672:15672 rabbitmq:4-management`.
 3. Open the management UI at `http://localhost:15672` and log in with `guest` / `guest`. Check that the server is alive.
-4. In the shop API, add a publisher that sends an `OrderPlaced` message to a durable queue after the order is saved. Mark the message as persistent.
+4. In the shop API, save the order and the outbox row in one database transaction (see note 03), and add the `OutboxPublisher` background service from the note. The web request never publishes directly — it only writes the outbox row. Mark the message as persistent.
 5. Build a small worker (a console app or a background service) that reads the queue and "sends" the email. For this task, writing a line to a log file counts as sending.
-6. Set `autoAck` to false. Ack only after the email line is written. Kill the worker mid-task and check that RabbitMQ gives the message to another worker.
+6. Set `autoAck` to false. Ack only after the email line is written. Start a second worker first, then kill the first worker mid-task, and check that RabbitMQ gives the message to the second worker. Without a running second worker there is nothing to take over, so the check proves nothing.
 7. Make the email step idempotent: keep a table or a file of sent order Ids, and skip an order Id that was already sent.
-8. Send a bad message by hand (for example, empty JSON) to the queue. Check what the worker does. Add a dead-letter queue so a message that fails 3 times stops blocking the queue.
+8. Send a bad message by hand: open the management UI at `http://localhost:15672`, go to Queues → `orders.placed` → Publish message, and publish empty JSON `{}`. Check what the worker does. The note's consumer nacks with `requeue: false`, so a message that fails once goes to the dead-letter queue at once — there is no 3-retry count in this code. Check the message lands in `orders.placed.dlq` after one failure instead of blocking the queue.
 9. Check the queue depth in the management UI while the worker is stopped, then start the worker and watch the queue drain.
 
 ## Acceptance criteria

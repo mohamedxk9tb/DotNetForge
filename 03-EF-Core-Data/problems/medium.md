@@ -17,14 +17,14 @@ Solve each problem with EF Core and a small amount of code. Use the hints if you
 
 ## 2. The Last Item, Twice
 
-**Story:** A popular product has 1 item left. Two customers click "Buy" at the exact same second. Both orders succeed. The stock is now -1, and the store must call one customer to cancel.
+**Story:** A popular product has 1 item left. Two customers click "Buy" at the exact same second. Both orders succeed. The stock ends at 0, but two orders exist for one item, and the store must call one customer to cancel.
 
 **Goal:** Make the buy action safe when two requests run at the same time, so only one of them succeeds.
 
 **Hints:**
 - A check in C# and a save are two separate steps. Another request can slip between them.
 - The fix must run in the database, not in your code.
-- Look up a concurrency token (`RowVersion`) or a conditional update that only succeeds when `Stock >= quantity`.
+- A `RowVersion` is a `byte[]` column the database changes on every update — EF Core checks it on save and throws if another request changed the row first. Look up a concurrency token (`RowVersion`) or a conditional update that only succeeds when `Stock >= quantity`.
 - Check how many rows the update changed. Zero rows means the second buyer lost.
 
 ## 3. The Broken Deploy

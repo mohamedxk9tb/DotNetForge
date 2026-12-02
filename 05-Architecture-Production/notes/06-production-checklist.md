@@ -1,6 +1,8 @@
 # 06 — Production Checklist
 
-**TL;DR:** I run a short checklist before every release.
+## TL;DR
+
+I run a short checklist before every release.
 The most expensive failures are boring and preventable: a missing backup, a secret in the code, no health check, no rollback plan.
 
 ## The problem I hit
@@ -24,7 +26,7 @@ public static class ProductionStartupCheck
         var config = builder.Configuration;
         if (!env.IsProduction())
             return;
-        // One connection string name in the whole track: "ShopDb".
+        // One connection string name in this level's capstone: "ShopDb".
         var connection = config.GetConnectionString("ShopDb");
         if (string.IsNullOrWhiteSpace(connection))
             throw new InvalidOperationException("Missing connection string 'ShopDb' in production.");
@@ -43,8 +45,8 @@ In `Program.cs`, I call `ProductionStartupCheck.Check(builder);`, then I add a r
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/error");
-    app.UseHttpsRedirection();
     app.UseHsts();
+    app.UseHttpsRedirection();
 }
 
 app.Map("/error", () => Results.Problem("Something went wrong. Please try again."));
@@ -54,16 +56,17 @@ The walkthrough, in short:
 
 - `Check` runs at startup. Crashing at startup with a clear message beats failing at the first user request.
 - `UseExceptionHandler("/error")` needs the `/error` endpoint to exist. I map it, and it returns a safe message with no stack trace.
-- `UseHttpsRedirection()` comes before `UseHsts()`. HSTS without the redirect leaves plain HTTP working.
+- I turn on HTTPS redirection and HSTS outside Development: plain HTTP redirects to HTTPS, and HSTS tells the browser to use HTTPS only for my site from now on. Either order works — what matters is that both are on.
+- CORS tells the browser which other sites may call my API. I allow only my real front-end, so a random site cannot call it from a visitor's browser.
 
 My checklist, in five groups:
 
 ```text
 CONFIG: no secrets in code or image; connection string from env vars; HTTPS only, HSTS on; dev exception page OFF.
-DATA: backup exists and a restore was tested this month; migrations run on deploy; connection string points to production.
+DATA: backup exists and a restore was tested this month; migrations run on deploy (`dotnet ef database update` in the pipeline, or `MigrateAsync()` at startup — I pick one, never both); connection string points to production.
 RELIABILITY: /health exists and the platform checks it; logs go to one place; errors return a safe message, never a stack trace.
 SECURITY: default passwords changed; dependencies updated; CORS allows only the real front-end; rate limiting is on for login.
-RELEASE: tests pass on CI; version tag set, e.g. 1.4.0; someone is on call and knows the rollback.
+RELEASE: `dotnet test` passes locally; version tag set, e.g. 1.4.0; I am on call for this exercise and I know the rollback command.
 ```
 
 > 💡 **Why this matters:** if one checklist item fails, the release stops. A checklist with 100 items will be skipped. One with 15 real items will be used.
@@ -80,12 +83,12 @@ RELEASE: tests pass on CI; version tag set, e.g. 1.4.0; someone is on call and k
 | Small internal tool, no real users | Short checklist: config, secrets, health, rollback. |
 | Public shop that takes payments | Full checklist, plus a tested backup and an on-call person. |
 | A growing team | I automate the checks in the pipeline, so a failing check blocks the deploy. |
-| Friday evening, no one on call | I do not deploy. I deploy when the team is available. |
+| Friday evening, I am alone | I do not deploy. I deploy on a working day, when I am fresh and I have time to fix a problem. |
 
 ## Try it
 
 1. I copy the checklist into `launch-checklist.md` and mark each item pass or fail, honestly.
-2. I find at least 5 failing items and fix them.
+2. I mark each item pass or fail honestly, and I fix the failing ones — even one failing item stops the release.
 3. I write a rollback plan: which tag, the exact command, who runs it, and which endpoint proves the rollback worked.
 4. I do a fake deploy and a fake rollback, and `/health` must answer both times.
 
@@ -103,3 +106,5 @@ RELEASE: tests pass on CI; version tag set, e.g. 1.4.0; someone is on call and k
 ← Previous: [Performance and Observability](05-performance-observability.md) | [Next: Appendix — Beyond the Roadmap →](../../06-Beyond-the-Roadmap/notes/01-signalr-realtime.md) | [↑ Level contents](../README.md)
 
 Official docs: [ASP.NET Core error handling — Microsoft Learn](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/error-handling)
+
+Task: [task6.md](../tasks/task6.md) | Example: [06-production-checklist.cs](../examples/06-production-checklist.cs)

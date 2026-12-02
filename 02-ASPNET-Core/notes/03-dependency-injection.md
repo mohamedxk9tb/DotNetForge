@@ -19,7 +19,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddScoped<IGreeter, Greeter>();
 
 // Scope validation (ValidateScopes) catches a scoped service inside a
-// singleton at startup. It is on in Development by default, and I keep
+// singleton when the singleton is first resolved — on the first request,
+// not at startup. It is on in Development by default, and I keep
 // it that way: a bad registration should fail on my machine, not on the
 // server. I keep it in Development only — I do not switch it on in Production.
 var app = builder.Build();
@@ -47,11 +48,17 @@ public sealed class Greeter : IGreeter
 
 `IGreeter` is an interface. The endpoint depends on the interface, not the class. `AddScoped<IGreeter, Greeter>()` tells the container: when someone asks for `IGreeter`, create a `Greeter`, one per request. In the `MapGet` handler, the framework sees the `IGreeter` parameter, asks the container, and passes the instance in.
 
-> ⚠️ **Watch out:** scoped is per request, not per user. A scoped cart is empty on the next request, because the next request gets a new instance. A cart that must survive across requests needs a store keyed by user — for example a singleton `ConcurrentDictionary<string, List<string>>` keyed by user id — not a scoped service.
+![DI lifetimes](../../assets/di-lifetimes.svg)
+
+Read the diagram: three boxes, three lifetimes. Transient makes a new object every time it is asked for — light, stateless services. Scoped makes one object per HTTP request — the `DbContext` lives here, and it is the default I reach for. Singleton makes one object for the whole app lifetime — config and cache live here, and they must be thread-safe. The rule at the bottom is the one I never break: a long-lived service must never hold a short-lived one.
+
+![DI lifetimes, animated](../../assets/animated/di-lifetimes.svg)
+
+> ⚠️ **Watch out:** scoped is per request, not per user. A scoped cart is empty on the next request, because the next request gets a new instance. A cart that must survive across requests needs a store keyed by user — for example a singleton `ConcurrentDictionary<string, ConcurrentBag<string>>` keyed by user id, so two requests for the same user cannot corrupt the same list — not a scoped service.
 
 ## What can go wrong
 
-I register a service as singleton but it holds user data, and user A sees user B's data. I inject a scoped service into a singleton and the app throws at startup or serves stale data — scope validation in Development catches this early, and that is a good thing. I register a service as transient but it opens a database connection each time, and I run out of connections under load. I forget to register a service and the app crashes at startup with a clear error — this one is actually good, because it fails fast instead of failing at 3am.
+I register a service as singleton but it holds user data, and user A sees user B's data. I inject a scoped service into a singleton and the app throws on the first request that resolves it, or serves stale data — scope validation in Development catches this early, and that is a good thing. I register a service as transient but it opens a database connection each time, and I run out of connections under load. I forget to register a service and the app crashes at startup with a clear error — this one is actually good, because it fails fast instead of failing at 3am.
 
 > 📌 **Remember:** I never inject a scoped service into a singleton. The container stops me, and it is right: the singleton would hold a dead request's data forever.
 
@@ -67,17 +74,19 @@ I register a service as singleton but it holds user data, and user A sees user B
 
 ## Try it
 
-1. Copy the code above into a project from `dotnet new web` and run it.
+1. Replace the contents of the template's `Program.cs` in a project from `dotnet new web` with the code above and run it.
 2. Call `/greet/Ali` twice and read the two responses.
-3. Register `Greeter` as a singleton, inject a scoped service into it, and read the startup error.
+3. Add a scoped service — a `RequestClock` class that records when the request started — take it in `Greeter`'s constructor, register `Greeter` as a singleton, call `/greet/Ali`, and read the error on the first request.
 
 ## Exit checklist
 
 - [ ] Every service is registered with the shortest safe lifetime.
 - [ ] No service is created with `new` inside an endpoint.
 - [ ] No scoped service is injected into a singleton.
-- [ ] No singleton holds user data or request data.
+- [ ] A singleton holds user data only as a store keyed by user id, with a thread-safe value — never one shared list, never request data.
 
 ---
 
 ← Previous: [Routing and Middleware](02-routing-middleware.md) | [Next: Configuration and Logging →](04-configuration-logging.md) | [↑ Level contents](../README.md)
+
+Task: [task3.md](../tasks/task3.md) | Example: [03-dependency-injection.cs](../examples/03-dependency-injection.cs)

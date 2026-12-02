@@ -1,6 +1,6 @@
 # Task 1 — Write SQL for a Store Report
 
-Related note: `notes/01-sql-basics-for-backend.md`
+Related note: [notes/01-sql-basics-for-backend.md](../notes/01-sql-basics-for-backend.md)
 
 ## Goal
 
@@ -8,7 +8,36 @@ Write the SQL for a small store report, run it on a real SQLite database, and pr
 
 ## Steps
 
-1. Create a SQLite database with two tables: `Categories (Id, Name)` and `Products (Id, Name, Price, Stock, CategoryId, CreatedAt)`. Add at least 5 categories and 30 products, with some products out of stock and some categories empty.
+1. Create a SQLite database with two tables: `Categories (Id, Name)` and `Products (Id, Name, Price, Stock, CategoryId, CreatedAt)`. Add at least 5 categories and 30 products, with some products out of stock and some categories empty. These are the commands — run them in DB Browser for SQLite (see note 01) or with the `sqlite3` command line:
+
+   ```sql
+   CREATE TABLE Categories (
+       Id INTEGER PRIMARY KEY,
+       Name TEXT NOT NULL
+   );
+
+   CREATE TABLE Products (
+       Id INTEGER PRIMARY KEY,
+       Name TEXT NOT NULL,
+       Price REAL NOT NULL,
+       Stock INTEGER NOT NULL,
+       CategoryId INTEGER NOT NULL,
+       CreatedAt TEXT NOT NULL,
+       FOREIGN KEY (CategoryId) REFERENCES Categories (Id)
+   );
+
+   INSERT INTO Categories (Id, Name) VALUES
+       (1, 'Books'), (2, 'Games'), (3, 'Toys'), (4, 'Food'), (5, 'Tools');
+
+   INSERT INTO Products (Id, Name, Price, Stock, CategoryId, CreatedAt) VALUES
+       (1, 'C# in Depth', 45, 12, 1, '2026-01-10'),
+       (2, 'Chess Set', 30, 0, 3, '2026-01-09'),
+       (3, 'Board Game', 120, 5, 2, '2026-01-08');
+
+   CREATE INDEX IX_Products_Price ON Products (Price);
+   ```
+
+   The three `INSERT` rows above are the pattern: repeat the same shape to reach 30 products, with different prices, some `Stock` of 0, and leave one category with no products at all.
 2. Write a query that returns the name and price of in-stock products under 100, newest first, limited to 10 rows. Select only the columns you need.
 3. Write a query that returns each category id and name with its product count, including categories with zero products. Group by `Id` and `Name` together: two categories can share a name, and grouping by name alone would merge them.
 4. Write a query that returns the total stock value (`Price * Stock`) per category, ordered from highest to lowest.

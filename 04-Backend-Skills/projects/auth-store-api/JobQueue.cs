@@ -8,10 +8,10 @@
 
 using System.Threading.Channels;
 
-// A small job. I keep it simple: an id and an email address.
-// I pass only an id in the job, never a huge object. The worker loads
-// the data it needs when it runs.
-public sealed record EmailJob(int OrderId, string Email);
+// A small job. I keep it simple: only the order id.
+// The worker loads the email from the saved order when it runs,
+// so the job never carries data that already lives on the order.
+public sealed record EmailJob(int OrderId);
 
 public sealed class JobQueue
 {

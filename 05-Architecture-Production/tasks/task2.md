@@ -1,6 +1,6 @@
 # Task 2 — CQRS: Split Reads from Writes
 
-Related note: `notes/02-cqrs.md`
+Related note: [notes/02-cqrs.md](../notes/02-cqrs.md)
 
 ## Goal
 
@@ -14,8 +14,8 @@ Take one endpoint that both creates and lists orders, and split it into a Comman
 4. Create a `GetOrderByIdQuery` record and a `GetOrderByIdHandler` that returns an `OrderDetailsDto` with Id, CustomerName, Total, ItemCount, and Status. The Query handler must not change any data.
 5. Create a second Query for the dashboard: `ListOrdersQuery` that returns a short list of `OrderSummaryDto` objects (Id, CustomerName, Total, Status), with paging: page number and page size, max 50 per page.
 6. Wire the handlers in a small console app or a minimal API: `POST /orders` uses the Command handler, `GET /orders/{id}` and `GET /orders` use the Query handlers.
-7. Write tests: a valid Command returns a new Id; a Command with no items throws; a Query for a missing Id returns null; the list Query returns at most the page size.
-8. Try to break the split on purpose: add a "mark as viewed" update inside a Query handler, run the tests, and see why it is wrong. Then remove it.
+7. After you read note 03 (Testing with xUnit), write tests: a valid Command returns a new Id; a Command with no items throws; a Query for a missing Id returns null; the list Query returns at most the page size. Create the test project with the same four commands as task 1, step 8 (`dotnet new xunit`, `dotnet add package xunit xunit.runner.visualstudio`, `dotnet add reference`, `dotnet test`), with the reference pointing at the project that holds the handlers.
+8. Try to break the split on purpose: add a "mark as viewed" update inside a Query handler. Prove it with a test, not by looking: add a counter to the fake repository that counts `Save` calls, and assert the counter is still 0 after the Query runs. The test must fail while the write is inside the Query — a green test here would teach the wrong lesson. Then remove the write.
 
 ## Acceptance criteria
 
@@ -33,4 +33,4 @@ Take one endpoint that both creates and lists orders, and split it into a Comman
 - [ ] Are the names clear? `CreateOrderCommand` and `GetOrderByIdQuery` say what they do.
 - [ ] Is the read model a copy of the database table, or shaped for the screen?
 - [ ] Did you add a separate read database? If yes, show the load numbers that forced it. If not, good.
-- [ ] Can a dashboard change break order creation? If the handlers are separate, it cannot.
+- [ ] Can a dashboard change break order creation? If the handlers are separate, it cannot break the write rules — but in this demo the two sides share one in-memory store, so a change to the shared DTO shape still can. In a real app I split the store as well.

@@ -1,5 +1,5 @@
 // Example 05 - Exceptions
-// Run with: dotnet run
+// Replace the contents of the Program.cs of a project created with "dotnet new console", then run it with: dotnet run
 // Catch what you can handle. Log what you cannot. Never swallow an exception.
 
 // The top-level caller wraps the run: if an unknown error escapes RunOne
@@ -15,6 +15,7 @@ try
 catch (Exception ex)
 {
     Console.WriteLine($"Example stopped: {ex.GetType().Name}: {ex.Message}");
+    Console.WriteLine(ex.StackTrace);
 }
 
 static void RunOne(string text)
@@ -22,7 +23,13 @@ static void RunOne(string text)
     try
     {
         decimal price = ParsePrice(text);
-        Charge(price);
+        var result = Charge(price);
+        if (!result.IsSuccess)
+        {
+            Console.WriteLine($"Payment failed: {result.Error}");
+            return;
+        }
+        Console.WriteLine($"Charged {result.Value}");
     }
     catch (ArgumentOutOfRangeException ex)
     {
@@ -33,11 +40,6 @@ static void RunOne(string text)
     {
         // Text that is not a number at all.
         Console.WriteLine($"Bad input: {ex.Message}");
-    }
-    catch (PaymentFailedException ex)
-    {
-        // A known business failure. Log it and tell the user clearly.
-        Console.WriteLine($"Payment failed: {ex.Message}");
     }
     catch (Exception ex)
     {
@@ -61,18 +63,21 @@ static decimal ParsePrice(string text)
     return price;
 }
 
-static void Charge(decimal amount)
+static Result<decimal> Charge(decimal amount)
 {
     if (amount > 1000m)
     {
-        throw new PaymentFailedException("Amount is over the payment limit.");
+        // Over the limit is an expected business failure, so I return
+        // a result instead of throwing: the caller branches on it.
+        return Result<decimal>.Fail("Amount is over the payment limit.");
     }
-    Console.WriteLine($"Charged {amount}");
+    return Result<decimal>.Ok(amount);
 }
 
-public sealed class PaymentFailedException : Exception
+// A result type for expected failures: success carries a value,
+// failure carries a message, and the caller must check which one it got.
+public sealed record Result<T>(bool IsSuccess, T? Value, string? Error)
 {
-    public PaymentFailedException(string message) : base(message)
-    {
-    }
+    public static Result<T> Ok(T value) => new(true, value, null);
+    public static Result<T> Fail(string error) => new(false, default, error);
 }

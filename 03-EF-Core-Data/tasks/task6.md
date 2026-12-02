@@ -1,6 +1,6 @@
 # Task 6 — Build a Paged, Filtered Product List
 
-Related note: `notes/06-pagination-filtering.md`
+Related note: [notes/06-pagination-filtering.md](../notes/06-pagination-filtering.md)
 
 ## Goal
 
