@@ -1,6 +1,6 @@
 # Task 3 — Cache the Product List
 
-**Note:** `notes/03-caching-redis.md`
+**Note:** `notes/03-caching-redis.md` (and `notes/08-caching-invalidation.md` for invalidation and stampedes)
 **Example:** `examples/03-caching-redis.cs`
 **Time:** 45-60 minutes
 

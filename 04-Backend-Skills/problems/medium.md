@@ -31,7 +31,7 @@ Solve these after the easy problems. Each one needs two or more ideas from this 
 **Goal:** Design a fix for the stampede. Implement a simple version: a lock so only one request rebuilds the cache, or a background job that warms the cache before it expires. Explain why your fix works and what its limit is.
 
 **Hints:**
-- Read the stampede section in note 03.
+- Read the stampede section in note 08.
 - A lock must be short. Do not hold it while you wait for a slow database call without a timeout.
 - What happens if the one request that rebuilds the cache fails?
 
@@ -42,7 +42,7 @@ Solve these after the easy problems. Each one needs two or more ideas from this 
 **Goal:** Change the design so a restart does not lose order emails. You can use Hangfire, a database job table, or a message queue. Pick one, explain why, and sketch the code: how a job is saved, how it is read, and how a failure is retried.
 
 **Hints:**
-- Read the trade-offs in note 04. In-memory is fast but not safe.
+- Read the trade-offs in note 04 (and the retry rules in note 09). In-memory is fast but not safe.
 - A job must be saved before the API returns `201`. Why?
 - A job must be safe to run twice. How do you stop a retry from sending two emails?
 

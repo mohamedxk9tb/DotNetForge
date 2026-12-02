@@ -1,6 +1,6 @@
 # Task 1 — Add JWT Login to a Store API
 
-**Note:** `notes/01-jwt-auth.md`
+**Note:** `notes/01-jwt-auth.md` (and `notes/07-jwt-traps.md` for the ClockSkew and claim traps)
 **Example:** `examples/01-jwt-auth.cs`
 **Time:** 45-60 minutes
 

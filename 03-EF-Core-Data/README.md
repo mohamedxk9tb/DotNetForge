@@ -12,17 +12,18 @@ Most backend bugs live in the data layer. A slow page, a lost order, a broken de
 
 ## Contents
 
-I read the notes in order. Each note has a matching task and a code snippet.
+I read the notes in order. Each note has a matching task; notes 02 and 07 share one task and one code snippet.
 
 1. [SQL Basics for Backend](notes/01-sql-basics-for-backend.md) — the SQL I actually use in backend work
-2. [EF Core Setup and Migrations](notes/02-ef-core-setup-migrations.md) — EF Core setup and migrations
-3. [Relationships](notes/03-relationships.md) — one-to-many, many-to-many, and loading
-4. [Good Queries and the N+1 Problem](notes/04-good-queries-n-plus-1.md) — good queries and the N+1 problem
-5. [Transactions](notes/05-transactions.md) — transactions and safe money moves
-6. [Pagination and Filtering](notes/06-pagination-filtering.md) — pagination and filtering that scale
+2. [EF Core Setup and the DbContext](notes/02-ef-core-setup-migrations.md) — EF Core setup and the DbContext
+3. [Migrations](notes/07-migrations.md) — migrations, seeding, and hand-written migrations
+4. [Relationships](notes/03-relationships.md) — one-to-many, many-to-many, and loading
+5. [Good Queries and the N+1 Problem](notes/04-good-queries-n-plus-1.md) — good queries and the N+1 problem
+6. [Transactions](notes/05-transactions.md) — transactions and safe money moves
+7. [Pagination and Filtering](notes/06-pagination-filtering.md) — pagination and filtering that scale
 
-- [Tasks](tasks/) — one practical task per note: `task1.md` to `task6.md`
-- [Examples](examples/) — one code snippet per note: `01-...cs` to `06-...cs`. Snippets, not runnable projects: I copy them into a project to run them.
+- [Tasks](tasks/) — `task1.md` to `task6.md`; task 2 covers notes 02 and 07
+- [Examples](examples/) — one code snippet per note: `01-...cs` to `06-...cs`. The `02-...cs` snippet covers notes 02 and 07. Snippets, not runnable projects: I copy them into a project to run them.
 - [Problems](problems/) — `easy.md` (5 problems) and `medium.md` (5 problems)
 - [Project: store-api](projects/store-api/) — a Minimal API store: products, categories, pagination, transactions, seed data
 - [Exam](exam.md) — 10 questions, with answers in [exam-solutions.md](exam-solutions.md)
@@ -42,11 +43,11 @@ By the end of this level, I can:
 
 ## How I use this level
 
-1. I read the notes in order, from `01` to `06`. Each note builds on the one before it.
+1. I read the notes in order, from `01` to `07` — note `07` (Migrations) comes right after note `02`, before note `03`. Each note builds on the one before it.
 2. I read the snippet in `examples/` for that note. I read it line by line, copy it into a project, change one thing, and see what breaks.
 3. I do the matching task in `tasks/`. A task is only done when every item in its acceptance checklist is true.
 4. I try the problems in `problems/easy.md`, then `problems/medium.md`. I use the hints, not a full solution.
-5. I build the project in `projects/store-api/`. It puts all six notes together in one small store API.
+5. I build the project in `projects/store-api/`. It puts all seven notes together in one small store API.
 6. I take the exam in `exam.md` without looking at `exam-solutions.md`. Then I check my answers and read the reasons.
 
 I need the .NET 10 SDK to run the code. No account, no cloud, and no paid service is needed.
@@ -56,13 +57,14 @@ I need the .NET 10 SDK to run the code. No account, no cloud, and no paid servic
 | File | What it is |
 |---|---|
 | `notes/01-sql-basics-for-backend.md` | SQL I actually use in backend work |
-| `notes/02-ef-core-setup-migrations.md` | EF Core setup and migrations |
+| `notes/02-ef-core-setup-migrations.md` | EF Core setup and the DbContext |
+| `notes/07-migrations.md` | Migrations, seeding, and hand-written migrations |
 | `notes/03-relationships.md` | One-to-many, many-to-many, and loading |
 | `notes/04-good-queries-n-plus-1.md` | Good queries and the N+1 problem |
 | `notes/05-transactions.md` | Transactions and safe money moves |
 | `notes/06-pagination-filtering.md` | Pagination and filtering that scale |
-| `tasks/task1.md` – `task6.md` | One practical task per note, in the same order |
-| `examples/01-...cs` – `examples/06-...cs` | Code snippets, one per note |
+| `tasks/task1.md` – `task6.md` | One task per note; task 2 covers notes 02 and 07 |
+| `examples/01-...cs` – `examples/06-...cs` | Code snippets; the `02-...cs` snippet covers notes 02 and 07 |
 | `problems/easy.md` | 5 easy practice problems |
 | `problems/medium.md` | 5 medium practice problems |
 | `exam.md` | 10 questions: 4 multiple choice, 3 code reading, 3 design |

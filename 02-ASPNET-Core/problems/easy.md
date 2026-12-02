@@ -63,6 +63,6 @@ Solve these after reading notes 01–06. Each one is small. If you get stuck for
 **Goal:** Create a `ShopOptions` class with a `Name` property, bind it to a `"Shop"` section in `appsettings.json`, and make `GET /shop` return the name from config. Change the name in the JSON file and prove the endpoint returns the new name without changing any C# code.
 
 **Hints:**
-- Bind with `builder.Services.Configure<ShopOptions>(builder.Configuration.GetSection("Shop"))`.
+- Bind with validation, like note 04: `builder.Services.AddOptions<ShopOptions>().Bind(builder.Configuration.GetSection("Shop")).ValidateDataAnnotations().ValidateOnStart()` — and put `[Required]` on `Name`, so a missing name fails at startup instead of silently.
 - Inject `IOptions<ShopOptions>` into the endpoint and read `.Value`.
 - Restart the app after you change the JSON file.

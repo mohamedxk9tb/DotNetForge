@@ -1,6 +1,6 @@
 # Task 4 — Move Email to a Background Job
 
-**Note:** `notes/04-background-jobs.md`
+**Note:** `notes/04-background-jobs.md` (and `notes/09-background-jobs-retry.md` for retry and the dead-letter queue)
 **Example:** `examples/04-background-jobs.cs`
 **Time:** 45-60 minutes
 

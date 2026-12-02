@@ -45,6 +45,7 @@ See `assets/jwt-flow.svg` for the picture.
 | Use refresh tokens for long sessions | The access token stays short |
 | Check `exp` on every request | An expired token is a dead token |
 | Never make a token that never expires | That is a password with extra steps |
+| `ClockSkew` is zero | The 5-minute default lets an expired token pass |
 
 ## Where To Store It
 
@@ -72,6 +73,7 @@ Note: this repo uses `Authorization: Bearer` tokens, not cookies, so the CSRF ri
 ```csharp
 // Make a token (login) — issuer and audience must match what the app validates,
 // or the token fails with IDX10205. The key comes from configuration, never from code.
+// The expiry comes from TimeProvider, not DateTime.UtcNow, so tests can freeze the clock.
 var key = new SymmetricSecurityKey(
     Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!));
 var token = new JwtSecurityToken(
@@ -79,13 +81,15 @@ var token = new JwtSecurityToken(
     audience: builder.Configuration["Jwt:Audience"],
     claims: [new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
              new Claim(ClaimTypes.Role, "Customer")],
-    expires: DateTime.UtcNow.AddMinutes(15),
+    expires: TimeProvider.System.GetUtcNow().AddMinutes(15).UtcDateTime,
     signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256));
 
 // Read a token (register the auth handler first, then the middleware)
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
+        // MapInboundClaims = false keeps "sub" as "sub"; the default true renames it.
+        options.MapInboundClaims = false;
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
@@ -94,7 +98,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidateIssuerSigningKey = true,
             ValidIssuer = builder.Configuration["Jwt:Issuer"],
             ValidAudience = builder.Configuration["Jwt:Audience"],
-            IssuerSigningKey = key
+            IssuerSigningKey = key,
+            // ClockSkew = Zero: the 5-minute default lets an expired token pass.
+            ClockSkew = TimeSpan.Zero
         };
     });
 

@@ -60,6 +60,7 @@ Track your way through DotNetForge. One box per step. Tick a box only when the s
 
 - [ ] Note 01 read + example run
 - [ ] Note 02 read + example run
+- [ ] Note 07 read + example run
 - [ ] Note 03 read + example run
 - [ ] Note 04 read + example run
 - [ ] Note 05 read + example run
@@ -85,6 +86,10 @@ Track your way through DotNetForge. One box per step. Tick a box only when the s
 - [ ] Note 04 read + example run
 - [ ] Note 05 read + example run
 - [ ] Note 06 read + example run
+- [ ] Note 07 read (JWT traps)
+- [ ] Note 08 read (Caching invalidation and stampedes)
+- [ ] Note 09 read (Retry and dead-letter queue)
+- [ ] Note 10 read (File download, storage, and limits)
 - [ ] Task 1 done
 - [ ] Task 2 done
 - [ ] Task 3 done
@@ -123,17 +128,19 @@ Track your way through DotNetForge. One box per step. Tick a box only when the s
 
 - [ ] Note 01 read (SignalR)
 - [ ] Note 02 read (gRPC)
-- [ ] Note 03 read (RabbitMQ and Kafka)
+- [ ] Note 03 read (RabbitMQ and the Outbox)
 - [ ] Note 04 read (Azure)
 - [ ] Note 05 read (Testcontainers)
 - [ ] Note 06 read (Refresh token rotation)
 - [ ] Note 07 read (Reuse detection)
+- [ ] Note 08 read (Kafka)
+- [ ] Note 09 read (Refresh rate limiting)
 - [ ] Task 1 done
 - [ ] Task 2 done
 - [ ] Task 3 done
 - [ ] Task 4 done
 - [ ] Task 5 done
-- [ ] Task 6 done (covers notes 06 and 07)
+- [ ] Task 6 done (covers notes 06, 07 and 09)
 - [ ] Project: signalr-order-status runs
 - [ ] Exam done (no peeking at solutions)
 

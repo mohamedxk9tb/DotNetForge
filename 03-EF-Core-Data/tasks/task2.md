@@ -1,6 +1,6 @@
 # Task 2 — Set Up EF Core and Ship Two Migrations
 
-Related note: `notes/02-ef-core-setup-migrations.md`
+Related notes: `notes/02-ef-core-setup-migrations.md` and `notes/07-migrations.md`
 
 ## Goal
 

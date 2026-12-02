@@ -13,6 +13,7 @@ A small store API that puts Level 4 together: JWT login (rate-limited), role che
 - `POST /products/{id}/image` — Admin only. Safe image upload: JPG/PNG only, max 2 MB, magic bytes checked, GUID name, stored outside `wwwroot`. The product must exist first.
 - `GET /products/{id}/image` — download the product image with the right content type. Login required.
 - `GET /orders/{id}` — owner or Admin only.
+- `POST /orders` — create an order fast (201). I save the order, enqueue the confirmation email, and return at once. The email runs in the background worker (`EmailWorker`), with up to 3 tries. Order 999 fails the first try on purpose, so I can watch a retry in the logs.
 
 Demo users (learning only). I set them with User Secrets — no password lives in this repo:
 
@@ -95,6 +96,29 @@ curl -X POST http://localhost:5000/products \
 # Try the same create as sara (User) - must get 403
 # Try with no token - must get 401
 # Read order 1 as sara (200), read order 2 as sara (403)
+
+# Create an order as sara: returns 201 at once, the email runs after it
+curl -X POST http://localhost:5000/orders \
+  -H "Authorization: Bearer <TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{"total":25.50,"email":"sara@example.com"}'
+
+# Order 999 fails the first email try on purpose: watch the console log
+# "Email try 1 ... failed", a 2-second wait, then "Email sent for order 999"
+curl -X POST http://localhost:5000/orders \
+  -H "Authorization: Bearer <TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{"id":999,"total":10.00,"email":"sara@example.com"}'
+
+# Order 998 always fails: after 3 tries it lands in the dead-letter queue.
+# Wait about 10 seconds, then read it back as admin (reading clears it).
+curl -X POST http://localhost:5000/orders \
+  -H "Authorization: Bearer <TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{"id":998,"total":10.00,"email":"sara@example.com"}'
+
+curl http://localhost:5000/admin/dead-letters \
+  -H "Authorization: Bearer <ADMIN_TOKEN>"
 ```
 
 ## How to Test with a .http File
@@ -134,9 +158,9 @@ In Visual Studio Code, the REST Client extension can run this file. In Visual St
 - **Short token life.** Tokens live for 15 minutes. There are no refresh tokens here. A real app needs refresh tokens with rotation and a revoke plan — see note 01. I never store a token in `localStorage`.
 - **Never log a token.** Do not log the full token, and do not put a token in a URL.
 - **Cache is not a database.** The product list in memory is demo data. The cache is only a fast copy. The real data source must be a database in production.
-- **Login is rate-limited (5 tries per minute per IP).** Background jobs are not in this project yet: the pattern lives in note 04 and task 4, and it is the next step before this API handles order emails.
+- **Login is rate-limited (5 tries per minute per IP).** Background jobs run in this project: `POST /orders` saves the order and enqueues an `EmailJob`; `EmailWorker` sends it with up to 3 tries (2 seconds, then 4 seconds), logs each try, and after the third failure the job lands in the dead-letter queue, which I read at `GET /admin/dead-letters` (admin only, reading clears it). Order 999 fails the first try on purpose, so I can watch a retry in the logs; order 998 always fails, so I can watch a job land in the dead-letter queue. Jobs live only in memory: a restart loses queued jobs, so I never use this for money-critical work — for that I use Hangfire or a message queue.
 
-## 4 Decisions I Made
+## 5 Decisions I Made
 
 1. **JWT with a 15-minute life, secret from config only.** A stateless token works across many servers, and a short life limits the damage if a token leaks. The secret is never in code, so it can change per environment without a code change. Demo passwords are hashed in memory at startup with `PasswordHasher` and checked with `VerifyHashedPassword`, never compared as plain text.
 
@@ -145,3 +169,5 @@ In Visual Studio Code, the REST Client extension can run this file. In Visual St
 3. **Cache with `IDistributedCache` and invalidation on every write.** The code uses an interface, so local work uses in-memory cache and production uses Redis with no code change. Every write clears the `products:all` key, so a price change shows at once. A 60-second expiry is a safety net: even if a clear is missed, stale data lasts at most one minute. The list endpoint caches one page of DTOs at a time, answers `X-Cache: HIT` / `MISS` so I can see the cache working, and falls back to the source when the cache is down. A short lock stops a stampede: only one request rebuilds a page.
 
 4. **Thread-safe demo store, and uploads that check first.** Products and orders live in a `ConcurrentDictionary`, not a shared `List`, because many requests read and write them at the same time. A `PUT` with a different id in the body than in the URL is rejected instead of silently saving the wrong product. An image upload checks that the product exists before it accepts any file, and the file is served back only through a controlled download endpoint with the right content type.
+
+5. **Order emails run in a background worker, not in the request.** `POST /orders` saves the order and enqueues an `EmailJob` in a bounded `Channel` (100 jobs, the writer waits when it is full), then returns `201` at once. `EmailWorker` sends each email with up to 3 tries, waits 2 seconds then 4 seconds, and logs every try; after the third failure the job lands in the dead-letter queue, which I read at `GET /admin/dead-letters` (admin only). A shutdown cancels the token, and the worker rethrows `OperationCanceledException` instead of logging a fake retry. The queue is in memory, so a restart loses queued jobs — that is fine for learning, and it is why I never use this shape for money-critical work.

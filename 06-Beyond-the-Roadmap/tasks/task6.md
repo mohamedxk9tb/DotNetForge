@@ -1,6 +1,6 @@
 # Task 6 — Refresh Token Rotation
 
-Related note: `notes/06-refresh-token-rotation.md` and `notes/07-refresh-token-reuse-detection.md`
+Related note: `notes/06-refresh-token-rotation.md`, `notes/07-refresh-token-reuse-detection.md` and `notes/09-refresh-rate-limiting.md`
 
 ## Goal
 
@@ -16,7 +16,7 @@ Add refresh token rotation with reuse detection to a small auth API. Every refre
 6. Test the happy path: log in, refresh once, and check that the old token no longer works and the new one does.
 7. Test reuse: log in, refresh to get token B, then present token A again. Check that the whole family is revoked and token B stops working too.
 8. Test the double refresh: send two refresh requests at the same time with the same token. Decide what your code does, and write down why a real user must not be logged out by this.
-9. Check your logs: no token, full or partial, may appear in any log line. Check that the refresh endpoint is rate limited. I use the rate limiter from Level 4, note 06 (`04-Backend-Skills/notes/06-rate-limiting.md`) — a short version is in note 07:
+9. Check your logs: no token, full or partial, may appear in any log line. Check that the refresh endpoint is rate limited. I use the rate limiter from Level 4, note 06 (`04-Backend-Skills/notes/06-rate-limiting.md`) — a short version is in note 09:
 
 ```csharp
 builder.Services.AddRateLimiter(options =>

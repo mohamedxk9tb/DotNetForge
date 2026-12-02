@@ -2,6 +2,8 @@
 
 Related note: `notes/03-messaging-rabbitmq-kafka.md`
 
+Kafka is a separate note: `notes/08-messaging-kafka.md`.
+
 ## Goal
 
 Move order confirmation emails out of the web request and into a RabbitMQ queue. The user places an order and gets an answer at once. The email is sent later by a worker. By the end, a crash before the email is sent must not lose the email, and handling the same message twice must not send two emails.

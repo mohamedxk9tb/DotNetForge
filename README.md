@@ -79,6 +79,8 @@ When you want to go deeper, see [resources.md](resources.md): verified Microsoft
 ```text
 DotNetForge/
   README.md                  Main guide (this file)
+  CONTRIBUTING.md            How to add a note, a task, or a project
+  MAINTENANCE.md             How I review, verify, and upgrade this repo
   LICENSE                    MIT License
   .gitignore                 Standard .NET ignore rules
   .editorconfig              Code style rules
@@ -92,6 +94,7 @@ DotNetForge/
   06-Beyond-the-Roadmap/     Appendix (optional): SignalR, gRPC, messaging, Azure, Testcontainers, refresh tokens
   resources.md               Books and courses to go deeper, with verified links
   tools/                     Trackers, cheat sheets, API test files, Docker, guides, glossary
+  tools/what-i-got-wrong.md  The mistakes I fixed, and the rules that stop them coming back
   scripts/                   Helper scripts to run examples
   assets/                    Diagrams (SVG) and icons for the hard ideas
 ```
@@ -160,6 +163,8 @@ I keep growing this roadmap with everyone who uses it. If you find a mistake, a 
 3. Keep the style: simple English, short sentences, real code, no filler.
 
 Small fixes are welcome. A fixed typo helps the next student.
+
+Before you add a note, a task, or a project, read [CONTRIBUTING.md](CONTRIBUTING.md) — it has the note template, the length limits, and the checklist I use. If you want to know how I keep this repo alive, read [MAINTENANCE.md](MAINTENANCE.md). And if you want to see what I already got wrong and fixed, read [tools/what-i-got-wrong.md](tools/what-i-got-wrong.md).
 
 ## Last verified
 

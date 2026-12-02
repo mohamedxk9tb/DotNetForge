@@ -4,7 +4,11 @@ SQL Server 2022 and Redis for your local machine. Nothing here is for production
 
 ## Start
 
+Set the SQL Server password first. It comes from the environment — it is never written in `docker-compose.yml` or committed to Git:
+
 ```bash
+export MSSQL_SA_PASSWORD='Your-Strong-Password-123'
+export REDIS_PASSWORD='Your-Redis-Password-123'
 cd tools/docker
 docker compose up -d
 ```
@@ -32,12 +36,12 @@ docker compose down -v
 
 ## Connection Strings
 
-Use these in `appsettings.Development.json` or User Secrets. Never put them in code that you commit.
+Use these in `appsettings.Development.json` or User Secrets. Never put them in code that you commit. `<your MSSQL_SA_PASSWORD>` is the password you exported before `docker compose up`.
 
 **SQL Server:**
 
 ```text
-Server=localhost,1433;Database=DotNetForgeDb;User Id=sa;Password=Dev-Password-1234!;TrustServerCertificate=True
+Server=localhost,1433;Database=DotNetForgeDb;User Id=sa;Password=<your MSSQL_SA_PASSWORD>;TrustServerCertificate=True
 ```
 
 **Redis:**
@@ -50,7 +54,7 @@ In C#:
 
 ```csharp
 // SQL Server (EF Core)
-options.UseSqlServer("Server=localhost,1433;Database=DotNetForgeDb;User Id=sa;Password=Dev-Password-1234!;TrustServerCertificate=True");
+options.UseSqlServer("Server=localhost,1433;Database=DotNetForgeDb;User Id=sa;Password=<your MSSQL_SA_PASSWORD>;TrustServerCertificate=True");
 
 // Redis (caching)
 builder.Services.AddStackExchangeRedisCache(options =>
@@ -64,7 +68,7 @@ builder.Services.AddStackExchangeRedisCache(options =>
 **SQL Server:**
 
 ```bash
-docker exec -it dotnetforge-sqlserver /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "Dev-Password-1234!" -C -Q "SELECT @@VERSION"
+docker exec -it dotnetforge-sqlserver /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -Q "SELECT @@VERSION"
 ```
 
 **Redis:**
@@ -77,7 +81,7 @@ You should see `PONG`.
 
 ## Warnings
 
-- The `sa` password in `docker-compose.yml` is a **fake dev password**. It is fine on your own laptop. It is not safe anywhere else.
+- The `sa` password comes from the `MSSQL_SA_PASSWORD` environment variable. It is never written in `docker-compose.yml` and never committed to Git. Compose refuses to start without it. The same rule holds for `REDIS_PASSWORD`.
 - Never expose ports 1433 or 6379 to the internet.
-- If you use this on a shared machine, change the password and keep it out of Git.
+- If you use this on a shared machine, keep the passwords out of Git and out of shared shell history (put them in a local `.env` file that Git ignores, or export them per session).
 - Data lives in Docker volumes (`sqlserver-data`, `redis-data`). `docker compose down -v` deletes it forever.

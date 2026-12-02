@@ -9,7 +9,7 @@ Make one app read different settings in development and production, without chan
 ## Steps
 
 1. Create a new folder `task4` and run `dotnet new web -n Task4Api` inside it.
-2. Create a `ShopOptions` class with `Name` (string), `MaxItemsPerOrder` (int), and `ApiKey` (string, default `""`). Bind it to a `"Shop"` section with `builder.Services.Configure<ShopOptions>(...)`. The API key lives in the options class like any other setting — I do not read it with a magic string.
+2. Create a `ShopOptions` class with `Name` (string, `[Required]`), `MaxItemsPerOrder` (int, `[Range(1, 100)]`), and `ApiKey` (string, default `""`). Bind it to a `"Shop"` section with `builder.Services.AddOptions<ShopOptions>().Bind(builder.Configuration.GetSection("Shop")).ValidateDataAnnotations().ValidateOnStart()` — the same validated pattern from note 04, so a bad value fails at startup instead of silently. The API key lives in the options class like any other setting — I do not read it with a magic string.
 3. In `appsettings.json`, set `Shop.Name` to `"Dev Shop"` and `MaxItemsPerOrder` to `5`.
 4. Create `appsettings.Production.json` with `Shop.Name` set to `"Real Shop"` and `MaxItemsPerOrder` set to `20`.
 5. Add `GET /shop` that returns the settings and logs them with `LogInformation` using placeholders, not string concatenation.

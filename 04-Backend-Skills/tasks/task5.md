@@ -1,6 +1,6 @@
 # Task 5 — Safe Product Image Upload
 
-**Note:** `notes/05-file-upload.md`
+**Note:** `notes/05-file-upload.md` (and `notes/10-file-download-storage.md` for download, storage, and limits)
 **Example:** `examples/05-file-upload.cs`
 **Time:** 45-60 minutes
 
