@@ -11,7 +11,7 @@ I built this roadmap while learning backend myself, and I keep growing it with e
 - **Real code, no filler.** Every example must run. Every claim must come from something I tried.
 - **No secrets, ever.** No password, token, key, or connection string with a real password in any file. Dev passwords live in environment variables or User Secrets, never in a committed file.
 - **No meta files in the repo.** I keep no build plan, no audit report, and no private note inside the repo. Planning notes stay outside it.
-- **No GitHub Actions.** This repo has none, and I do not add any.
+- **One GitHub Actions workflow, and I keep it minimal.** I have one workflow, and it runs on every push: it builds the solution, runs the tests, and builds the SignalR project on its own. It does no deploy, and it uses no secret. I add no second workflow.
 
 ## How I Add a New Note
 
@@ -85,6 +85,6 @@ I add it to [`resources.md`](resources.md) or to `tools/resources/books.md` / `t
 - [ ] My code runs, my `.http` file matches real endpoints, and my test checks a real behavior.
 - [ ] I ran the full local check before I sent this change, and it passed: `dotnet build DotNetForge.sln`, then `dotnet test`, then a separate `dotnet build` of `06-Beyond-the-Roadmap/projects/signalr-order-status/` (that project is outside the solution, so the solution build never builds it — I build it on its own so a break there cannot hide).
 - [ ] I opened every link I added, and it works.
-- [ ] I added no secret, no meta file, and no GitHub Actions workflow.
+- [ ] I added no secret and no meta file, and if I touched the workflow I kept it to build + test only.
 - [ ] If I fixed a technical flaw, I logged it in `tools/what-i-got-wrong.md` first.
 

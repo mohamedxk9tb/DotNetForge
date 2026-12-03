@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-b91c1c.svg)](LICENSE)
 [![Levels: 5+1](https://img.shields.io/badge/Levels-5%2B1-1a1a2e.svg)](#the-5-levels)
 
-> A backend roadmap with the mindset I use when I build real systems. Not a language course.
+> A structured .NET backend engineering roadmap with practical implementations. Not a language course.
 
 ## Who Made This
 
@@ -172,7 +172,7 @@ Before you add a note, a task, or a project, read [CONTRIBUTING.md](CONTRIBUTING
 
 ## Last verified
 
-I last checked this repo on **3 December 2026** (Cairo time). What I actually verified: all 428 internal links resolve (0 broken, checked by script); the 5 books live in `tools/resources/books.md` and `resources.md` links to the full book and course lists instead of repeating them; the new Microsoft Learn authentication link opens. Structure: 47 notes, every one ≤800 words by the CONTRIBUTING count (longest 794), each with exactly 3 callouts and a `TL;DR` heading; 12 static diagrams and 6 animated ones, all embedded in their notes; exams have 11 questions in Levels 1–5 and 13 in Level 6, matching their solutions and READMEs; the two renamed notes leave zero references to the old names. Build: `dotnet build DotNetForge.sln` passed with 0 warnings and 0 errors, the SignalR project (not in the solution) builds clean on its own, and the 33 xUnit tests passed 33/33 through the xUnit console runner (in-process, 7.729s). Live smoke tests passed too: auth login, `/me`, orders, products and dead-letters; capstone health and products; todo-api validation (empty title → 400, valid title → 201); SignalR login (correct → 200, wrong → 401); capstone order ownership (own order 200, second cancel 409, stock restored) and pagination overflow (empty page, not page 1's rows). `dotnet test` (VSTest) does not run in the assistant sandbox — its loopback traffic is redirected to the proxy — so I still verify `dotnet test` on a normal machine.
+I last checked this repo on **3 December 2026** (Cairo time). What I actually verified: all 428 internal links resolve (0 broken, checked by script); the 5 books live in `tools/resources/books.md` and `resources.md` links to the full book and course lists instead of repeating them; the new Microsoft Learn authentication link opens. Structure: 47 notes, every one ≤800 words by the CONTRIBUTING count (longest 794), each with exactly 3 callouts and a `TL;DR` heading; 12 static diagrams and 6 animated ones, all embedded in their notes; exams have 11 questions in Levels 1–5 and 13 in Level 6, matching their solutions and READMEs; the two renamed notes leave zero references to the old names. Build: `dotnet build DotNetForge.sln` passed with 0 warnings and 0 errors, the SignalR project (not in the solution) builds clean on its own, and the 34 xUnit tests passed 34/34 through the xUnit console runner (in-process, 7.159s). Live smoke tests passed too: auth login, `/me`, orders, products and dead-letters; capstone health and products; todo-api validation (empty title → 400, valid title → 201); SignalR login (correct → 200, wrong → 401); capstone order ownership (own order 200, second cancel 409, stock restored) and pagination overflow (empty page, not page 1's rows). The capstone migration applied cleanly to a fresh database, and the real health probe answered 200 with a live database and 503 with an unreachable one. `dotnet test` (VSTest) does not run in the assistant sandbox — its loopback traffic is redirected to the proxy — so I still verify `dotnet test` on a normal machine.
 
 ## License
 
