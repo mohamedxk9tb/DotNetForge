@@ -7,17 +7,17 @@ A small e-commerce API, production-shaped: products, orders, validation, JWT aut
 - **Products:** list (paged), get one, create, update, delete. Create, update, and delete need the `Admin` role.
 - **Orders:** create, list (paged), get one, cancel. Creating and cancelling need a logged-in user.
 - **Auth:** JWT login at `POST /auth/login` (demo users, see below). Access tokens live 15 minutes.
-- **Persistence:** EF Core. SQLite by default (a local `shop.db` file, created on first run in Development). SQL Server when I run `docker-compose.yml`.
+- **Persistence:** EF Core with a real migration (`Migrations/InitialCreate`): Products, Orders with a required `UserId`, and OrderLine keyed by `(OrderId, Id)`. In Development the app applies the migration at startup and seeds three products; in Production the deploy pipeline runs `dotnet ef database update` before the app starts. SQLite by default (a local `shop.db` file). SQL Server when I run `docker-compose.yml`.
 - **Validation:** bad price, bad quantity, missing name, and missing product all fail with a clear 400 or 404. I check the quantity before I look up the product, so a bad quantity is a 400, not a 404.
 - **Stock:** creating an order reduces stock. An order for more than the stock fails. Cancelling an order returns the stock.
 - **Logging:** every request logs one line with request Id, method, path, time in milliseconds, and status code. Order and product creation log the new Id.
-- **Health check:** `/health` is the endpoint a load balancer or Docker calls to know if the app is alive.
+- **Health check:** `/health` is a real probe — it checks the database connection and answers 200 `healthy` when the database answers, 503 `unhealthy` when it does not. A load balancer or Docker calls it to know if the app is alive.
 - **Paging:** list endpoints return `{ items, total, page, pageSize }`. Max page size is 50. No endpoint returns a bare list or an unbounded list.
 - **DTOs:** the API returns `ProductDto` and `OrderDto`, never entities.
 
 ## What it does NOT do (yet)
 
-- **No real migrations.** In Development the app uses `EnsureCreated` to make the local database file. The real migration (`dotnet ef migrations add ...`) is the next step, and I do not claim one exists — see "Swapping the database" below for the two install commands the migration needs first. In Production the database must already exist and be migrated by the deploy pipeline. So a first deploy against an empty SQL Server fails on first database access — there is no schema bootstrap of any kind: the Dockerfile sets no `ASPNETCORE_ENVIRONMENT` and contains no migration step.
+- **No SQL Server migration checked yet.** I have one real migration (`Migrations/InitialCreate`), scaffolded against SQLite, my local default. In Development the app applies it at startup with `MigrateAsync()`; in Production the deploy pipeline runs `dotnet ef database update` before the app starts. What I have not done is a first deploy against an empty SQL Server: the migration's column types are SQLite types, and Level 3, note 07 warns me the two providers handle types differently — so I re-check the generated SQL on SQL Server before I trust that deploy. The Dockerfile still sets no `ASPNETCORE_ENVIRONMENT` and contains no migration step; the pipeline owns that job.
 - **No tests in this folder.** The test project (`tests/DotNetForge.Tests`) is added separately. See `tools/code-review-checklist.md`.
 - **No payments.** A payment provider goes behind an interface later. I never store card numbers.
 - **Demo login only.** The `/auth/login` users (`admin` / `customer`) are for learning. Their passwords live in the local `appsettings.Development.json` (dev-only defaults, never committed) or in `DemoAuth__*` environment variables / user secrets, which win over the file. No password lives in the code. I never ship these defaults to production.
@@ -68,7 +68,7 @@ curl http://localhost:5000/products
 curl "http://localhost:5000/products?page=1&pageSize=2"
 ```
 
-The first run creates `shop.db` next to the project and seeds three products. The data survives a restart — it lives in the file, not in memory.
+The first run applies the `InitialCreate` migration to `shop.db` next to the project and seeds three products. The data survives a restart — it lives in the file, not in memory.
 
 ## Auth (demo login)
 
@@ -128,7 +128,7 @@ curl -X POST http://localhost:5000/orders/<order-id-here>/cancel \
 
 | Method | Path | Auth | What it does |
 |---|---|---|---|
-| GET | `/health` | — | Health check: status, environment, time |
+| GET | `/health` | — | Health check: database probe, 200 healthy / 503 unhealthy, plus environment and time |
 | POST | `/auth/login` | — | Demo login, returns a JWT (15 min) |
 | GET | `/products?page=1&pageSize=20` | — | List products, paged, max 50 per page |
 | GET | `/products/{id}` | — | One product, or 404 |
@@ -182,21 +182,26 @@ The store is a `DbContext` (`Data/ShopDbContext.cs`) behind the service's method
 
 1. SQLite (default): `Database:Provider=sqlite`, connection string `Data Source=shop.db`. No server needed.
 2. SQL Server (compose or Azure): `Database:Provider=sqlserver`, connection string `Server=...;Database=ShopDb;...` from an environment variable.
-3. The next step is a real migration, run on deploy. The migration command needs two installs first — the Design package in this project, and the `dotnet-ef` tool (once per machine):
+3. Migrations: the project already has the Design package (build-time only) and one migration, `Migrations/InitialCreate`. When I change a model I add the next one, read it, and apply it:
 
 ```bash
-dotnet add package Microsoft.EntityFrameworkCore.Design
-dotnet tool install --global dotnet-ef
-dotnet ef migrations add InitialCreate
+dotnet ef migrations add AddOrderNotes
+dotnet ef database update
 ```
 
-`EnsureCreated` in Development is a stand-in, not a migration.
+`migrations add` reads my models, compares them with the last snapshot, and writes the new file; `database update` runs each migration that has not run yet, in order, and records it in `__EFMigrationsHistory`. In Development the app applies pending migrations at startup, so I rarely run `database update` by hand there. In Production the deploy pipeline runs it before the app starts — the app never migrates by itself outside Development. The `dotnet-ef` tool is a once-per-machine install:
+
+```bash
+dotnet tool install --global dotnet-ef
+```
+
+`EnsureCreated` is gone from this project: it builds a schema with no history, so a later model change has nowhere to go. I never edit a migration that already ran — a new migration undoes it.
 
 The Domain rules in `Order.Create` do not change. That is the point of the split.
 
 ## What to build next
 
-- **Real migrations:** `dotnet ef migrations add`, run on deploy, as described above.
+- **Next migration when the model changes:** I add one with `dotnet ef migrations add`, read it, then apply it — never by hand-editing the database.
 - **Payments:** a payment provider behind an interface, so I can swap providers without touching the order code. Never store card numbers.
 - **Tests:** xUnit tests for `Order.Create` and for `EcommerceService` with an in-memory store, plus one integration test that calls `/health` and creates one order through the real API. The test project is `tests/DotNetForge.Tests`.
 - **CQRS:** split the order read and write handlers, as in note 02, when the dashboard reads get heavy.

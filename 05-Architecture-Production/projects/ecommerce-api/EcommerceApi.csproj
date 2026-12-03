@@ -2,7 +2,8 @@
 
   <!-- Ecommerce API — Level 5 capstone project.
        .NET 10, C# 14, nullable enabled.
-       Packages: EF Core (SQLite for local dev, SQL Server for compose/Azure)
+       Packages: EF Core (SQLite for local dev, SQL Server for compose/Azure),
+       EF Core Design (migrations only, build-time: PrivateAssets="All"),
        and JWT Bearer auth (Level 4 pattern).
        Run it with: dotnet run
        Ship it with: docker build -t ecommerce-api:1.0 . -->
@@ -17,6 +18,10 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.15" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15" />
   </ItemGroup>
