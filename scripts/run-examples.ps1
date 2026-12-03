@@ -13,8 +13,9 @@
 # only build inside a project created with `dotnet new web`, so this
 # script refuses them — create the project and replace Program.cs instead.
 #
-# The script finds the example under the level's examples/
-# directory and runs it with `dotnet run`.
+# The script finds the example under the level's examples/ directory:
+# a folder example runs with `dotnet run`, a single .cs file runs with
+# dotnet-script, and a Level 2 example is refused (see the NOTE above).
 
 param(
     [int]$Level = 0,
@@ -55,7 +56,7 @@ function List-Examples {
         Write-Host "== $($dir.Name) =="
         $examplesDir = Join-Path $dir.FullName "examples"
         if (Test-Path $examplesDir) {
-            $files = Get-ChildItem -Path $examplesDir | Sort-Object Name
+            $files = @(Get-ChildItem -Path $examplesDir | Sort-Object Name)
             if ($files.Count -eq 0) {
                 Write-Host "   (no examples yet)"
             } else {
@@ -104,20 +105,26 @@ if ($Level -eq 2) {
     Write-Error "Run one like this instead:"
     Write-Error "  dotnet new web -n MyExample"
     Write-Error "  cd MyExample"
-    Write-Error "  # replace Program.cs with $($levelDir.FullName)\examples\$Example.cs, then:"
+    Write-Error "  # replace Program.cs with $($levelDir.FullName)\examples\$($Example).cs, then:"
     Write-Error "  dotnet run"
     exit 1
 }
 
-$targetFile = Join-Path $levelDir.FullName "examples\$Example.cs"
+$targetFile = Join-Path $levelDir.FullName "examples\$($Example).cs"
 $targetDir = Join-Path $levelDir.FullName "examples\$Example"
 
 if (Test-Path $targetDir -PathType Container) {
     Write-Host "Running example '$Example' from level $Level ..."
     Write-Host "Folder: $targetDir"
-    Push-Location $targetDir
+    try {
+        Push-Location $targetDir -ErrorAction Stop
+    } catch {
+        Write-Error "Could not enter folder $targetDir."
+        exit 1
+    }
     try {
         dotnet run
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     } finally {
         Pop-Location
     }
@@ -128,13 +135,14 @@ if (Test-Path $targetDir -PathType Container) {
     $scriptTool = Get-Command dotnet-script -ErrorAction SilentlyContinue
     if ($null -ne $scriptTool) {
         dotnet-script $targetFile
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     } else {
-        Write-Host ""
-        Write-Host "This example is a single .cs file."
-        Write-Host "To run it, install dotnet-script once:"
-        Write-Host "  dotnet tool install -g dotnet-script"
-        Write-Host "Then run:"
-        Write-Host "  dotnet-script `"$targetFile`""
+        [Console]::Error.WriteLine("")
+        [Console]::Error.WriteLine("This example is a single .cs file.")
+        [Console]::Error.WriteLine("To run it, install dotnet-script once:")
+        [Console]::Error.WriteLine("  dotnet tool install -g dotnet-script")
+        [Console]::Error.WriteLine("Then run:")
+        [Console]::Error.WriteLine("  dotnet-script `"$targetFile`"")
         exit 1
     }
 } else {
