@@ -1,3 +1,5 @@
+![DotNetForge banner](assets/banner.png)
+
 # DotNetForge
 
 [![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
