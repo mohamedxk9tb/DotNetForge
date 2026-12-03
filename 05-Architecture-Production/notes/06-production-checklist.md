@@ -63,7 +63,7 @@ My checklist, in five groups:
 
 ```text
 CONFIG: no secrets in code or image; connection string from env vars; HTTPS only, HSTS on; dev exception page OFF.
-DATA: backup exists and a restore was tested this month; migrations run on deploy (`dotnet ef database update` in the pipeline, or `MigrateAsync()` at startup — I pick one, never both); connection string points to production.
+DATA: backup exists and a restore was tested this month; migrations run on deploy (`dotnet ef database update` in the pipeline) — in Development only, the app applies them at startup with `MigrateAsync()`; I pick one path per environment, never both; connection string points to production.
 RELIABILITY: /health exists and the platform checks it; logs go to one place; errors return a safe message, never a stack trace.
 SECURITY: default passwords changed; dependencies updated; CORS allows only the real front-end; rate limiting is on for login.
 RELEASE: `dotnet test` passes locally; version tag set, e.g. 1.4.0; I am on call for this exercise and I know the rollback command.
