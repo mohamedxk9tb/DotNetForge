@@ -6,7 +6,7 @@ I run the tests with:
 dotnet test
 ```
 
-from the repo root, or from this folder. Last run here on 2 December 2026: `dotnet build DotNetForge.sln` passed with 0 warnings and 0 errors, and the 9 xUnit tests passed 9/9 through the xUnit console runner (in-process). `dotnet test` (VSTest) still needs verification on a normal machine — its loopback traffic is redirected to the proxy in the assistant sandbox, so I do not claim a VSTest run yet.
+from the repo root, or from this folder. Last run here on 3 December 2026: `dotnet build DotNetForge.sln` passed with 0 warnings and 0 errors, and the 34 xUnit tests passed 34/34 through the xUnit console runner (in-process, 7.159s). `dotnet test` (VSTest) still needs verification on a normal machine — its loopback traffic is redirected to the proxy in the assistant sandbox, so I do not claim a VSTest run yet.
 
 ## What is covered
 
