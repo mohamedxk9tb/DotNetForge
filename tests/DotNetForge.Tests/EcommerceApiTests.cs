@@ -9,7 +9,8 @@ using EcommerceProgram = EcommerceApi::Program;
 // throwaway SQLite file, so a test never touches the real shop.db.
 // The factory runs with the "Testing" environment, so Program.cs
 // skips its dev-only migrate-and-seed step; the fixture below runs
-// EnsureCreatedAsync + SeedAsync itself on the temp file.
+// MigrateAsync + SeedAsync itself on the temp file, so every test
+// runs against the real migration, not a schema built by EnsureCreated.
 // Test users are minted JWTs, not demo logins: the factory sets a
 // known test signing key (Jwt:Key) in memory, so I can mint a token
 // for any "sub" — alice, bob, admin — without weakening the real
@@ -98,7 +99,7 @@ public sealed class EcommerceApiFactory : WebApplicationFactory<EcommerceProgram
     {
         using var scope = Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ShopDbContext>();
-        await db.Database.EnsureCreatedAsync();
+        await db.Database.MigrateAsync();
         if (!await db.Products.AnyAsync())
         {
             db.Products.AddRange(
@@ -388,6 +389,26 @@ public sealed class EcommerceApiTests : IClassFixture<EcommerceApiFactory>, IAsy
         Assert.True(page.Total >= 1);
     }
 
+    // (e) Health: /health is a real probe — with a real database
+    // behind it, it answers 200 and "healthy" with database "ok".
+    // The 503 side (database unreachable) I check by hand against a
+    // bad connection string, not here: this factory always has a
+    // real temp file to connect to.
+
+    [Fact]
+    public async Task Health_WithRealDatabase_Returns200_Healthy()
+    {
+        using var client = Client();
+        var response = await client.GetAsync("/health");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var health = await response.Content.ReadFromJsonAsync<HealthJson>(JsonOptions);
+        Assert.NotNull(health);
+        Assert.Equal("healthy", health.Status);
+        Assert.Equal("ok", health.Database);
+    }
+
+    public sealed record HealthJson(string Status, string Database, string Environment, DateTimeOffset Time);
     public sealed record ProductJson(Guid Id, string Name, string Category, decimal Price, int Stock, DateTimeOffset CreatedAt);
     public sealed record OrderLineJson(Guid ProductId, string ProductName, decimal Price, int Quantity);
     public sealed record OrderJson(Guid Id, string CustomerName, string Status, decimal Total, DateTimeOffset CreatedAt, List<OrderLineJson> Lines);
