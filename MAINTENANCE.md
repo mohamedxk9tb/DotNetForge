@@ -17,7 +17,7 @@ I write the date of the review down when I finish it. The review is not done unt
 Every level has a "Last verified" stamp in its own `README.md`, and the root `README.md` has one for the whole repo. The stamp is one line:
 
 ```markdown
-Last verified: 2 December 2026 — build passed with 0 warnings and 0 errors, 9/9 tests passed through the xUnit console runner, links open, structure matches the folders.
+Last verified: 3 December 2026 — build passed with 0 warnings and 0 errors, 33/33 tests passed through the xUnit console runner, links open, structure matches the folders.
 ```
 
 I update the stamp with every review. I write the date, and I write what I actually checked in that review — links, structure, versions, or a build. I never write "verified" for a check I did not run. If I did not build the code in that review, I say so in the same line — the root `README.md` states what it checked, including the build, instead of saying "code not built here".

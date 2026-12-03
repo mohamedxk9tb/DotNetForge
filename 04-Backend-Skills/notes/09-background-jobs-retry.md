@@ -74,16 +74,46 @@ public sealed record FailedJob(EmailJob Job, string Reason, int Attempts);
 
 public sealed class DeadLetterQueue
 {
-    // Unbounded on purpose: it holds only jobs that failed 3 times, so it grows slowly. I read it and clear it by hand.
-    private readonly Channel<FailedJob> _channel =
-        Channel.CreateUnbounded<FailedJob>();
+    // One list, guarded by a lock: the worker adds, the admin
+    // endpoint peeks and acknowledges. A list (not a channel) is what
+    // makes a non-destructive peek possible — a channel read always
+    // takes the entry out. Bounded at 1,000 entries: past that I drop
+    // the oldest entry, so a flood of poison jobs cannot grow memory
+    // forever.
+    private const int MaxEntries = 1000;
+    private readonly List<FailedJob> _entries = new();
+    private readonly Lock _lock = new();
 
-    public async Task AddAsync(FailedJob job)
-        => await _channel.Writer.WriteAsync(job);
+    public Task AddAsync(FailedJob job)
+    {
+        lock (_lock)
+        {
+            if (_entries.Count >= MaxEntries) _entries.RemoveAt(0);
+            _entries.Add(job);
+        }
+        return Task.CompletedTask;
+    }
 
-    // I read the dead letters and clear them by hand: each read takes
-    // one entry out, so what I read is what I still have to fix.
-    public bool TryRead(out FailedJob? job) => _channel.Reader.TryRead(out job);
+    // Peek: a snapshot of every entry, without removing any of them.
+    public List<FailedJob> PeekAll()
+    {
+        lock (_lock)
+        {
+            return new List<FailedJob>(_entries);
+        }
+    }
+
+    // Acknowledge one entry: remove the first entry for this order id.
+    public bool TryAcknowledge(int orderId)
+    {
+        lock (_lock)
+        {
+            var index = _entries.FindIndex(f => f.Job.OrderId == orderId);
+            if (index < 0) return false;
+            _entries.RemoveAt(index);
+            return true;
+        }
+    }
 }
 ```
 
@@ -102,19 +132,24 @@ public EmailWorker(JobQueue queue, DeadLetterQueue deadLetters,
 }
 ```
 
-I read the dead letters through an endpoint — reading clears the queue, so what I read is what I still have to fix:
+I read the dead letters through an endpoint — reading only peeks, so what I read stays until I acknowledge it:
 
 ```csharp
-// Admin only: read the dead-letter queue. Reading clears it: each entry
-// is a job that failed 3 times, and each one is a bug I still have to fix.
+// Admin only: peek at the dead-letter queue. Reading never clears
+// it: each entry is a job that failed 3 times, and each one is a bug
+// I still have to fix.
 app.MapGet("/admin/dead-letters", (DeadLetterQueue deadLetters) =>
 {
-    var found = new List<FailedJob>();
-    while (deadLetters.TryRead(out var failed) && failed is not null)
-    {
-        found.Add(failed);
-    }
-    return Results.Ok(found);
+    return Results.Ok(deadLetters.PeekAll());
+}).RequireAuthorization("AdminOnly");
+
+// Admin only: acknowledge one dead letter, by order id. Only this
+// removes the entry — a second GET after this shows it gone.
+app.MapPost("/admin/dead-letters/{id:int}/acknowledge", (int id, DeadLetterQueue deadLetters) =>
+{
+    if (!deadLetters.TryAcknowledge(id))
+        return Results.NotFound(new { Error = $"No dead letter for order {id}." });
+    return Results.Ok(new { Acknowledged = id });
 }).RequireAuthorization("AdminOnly");
 ```
 
@@ -138,7 +173,7 @@ app.MapGet("/admin/dead-letters", (DeadLetterQueue deadLetters) =>
 ## Try it
 
 1. I post order 999 (it fails on try 1 only) and check it succeeds on try 2 after one retry, then the next good job still runs.
-2. I post order 998 (it always fails) and check it lands in the dead-letter queue — I read it at `GET /admin/dead-letters`. Reading clears the queue, so I read it once and check the entry is there.
+2. I post order 998 (it always fails) and check it lands in the dead-letter queue — I read it at `GET /admin/dead-letters`. Reading only peeks, so I read it twice and check the entry is still there both times. Then I acknowledge it with `POST /admin/dead-letters/998/acknowledge` and check a third read shows it gone.
 3. I shut the app down mid-retry and check that no fake failure is logged.
 
 > 📌 **Remember:** a failed job should be loud: retried, then parked where I can see it.
@@ -148,7 +183,7 @@ app.MapGet("/admin/dead-letters", (DeadLetterQueue deadLetters) =>
 - [ ] A failing job retries 3 times with backoff, then lands in the dead-letter queue.
 - [ ] My job is safe to run twice and carries only an id.
 - [ ] `OperationCanceledException` is rethrown, never swallowed as a failure.
-- [ ] I check the dead-letter queue every day. Each entry is a bug.
+- [ ] I check the dead-letter queue every day. Each entry is a bug, and I acknowledge it only after I fixed its cause.
 
 ---
 

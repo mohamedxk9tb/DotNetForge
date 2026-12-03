@@ -37,9 +37,16 @@ public sealed class EcommerceService
         var size = Math.Clamp(pageSize, 1, 50);
         var number = Math.Max(page, 1);
         var total = await _db.Products.CountAsync(ct);
+        // The offset is a long: (page - 1) * size in int wraps past
+        // int.MaxValue, and a wrapped (negative) offset would Skip
+        // backwards into the middle of the list. Past the end there
+        // is simply an empty page — never a wrapped one.
+        var offset = (long)(number - 1) * size;
+        if (offset >= total)
+            return new PagedResult<ProductDto>([], total, number, size);
         var items = await _db.Products.AsNoTracking()
             .OrderBy(p => p.Name)
-            .Skip((number - 1) * size).Take(size)
+            .Skip((int)offset).Take(size)
             .ToListAsync(ct);
         return new PagedResult<ProductDto>(items.Select(ToDto).ToList(), total, number, size);
     }
@@ -100,9 +107,11 @@ public sealed class EcommerceService
         return true;
     }
 
-    public async Task<OrderDto> CreateOrderAsync(CreateOrderRequest request, CancellationToken ct = default)
+    public async Task<OrderDto> CreateOrderAsync(CreateOrderRequest request, string userId, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (string.IsNullOrWhiteSpace(userId))
+            throw new ArgumentException("User id is required.", nameof(userId));
         if (string.IsNullOrWhiteSpace(request.CustomerName))
             throw new ArgumentException("Customer name is required.", nameof(request));
         if (request.Items is null || request.Items.Count == 0)
@@ -171,7 +180,7 @@ public sealed class EcommerceService
                 })
                 .ToList();
 
-            var order = Order.Create(request.CustomerName, lines);
+            var order = Order.Create(request.CustomerName, userId, lines);
             _db.Orders.Add(order);
             await _db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
@@ -188,54 +197,109 @@ public sealed class EcommerceService
         }
     }
 
-    public async Task<PagedResult<OrderDto>> ListOrdersAsync(int page, int pageSize, CancellationToken ct = default)
+    // A customer sees only their own orders; an Admin sees all of them.
+    // The total counts only the orders this caller can see, so a
+    // customer can never learn how many orders other people placed.
+    public async Task<PagedResult<OrderDto>> ListOrdersAsync(int page, int pageSize, string? callerUserId, bool isAdmin, CancellationToken ct = default)
     {
         var size = Math.Clamp(pageSize, 1, 50);
         var number = Math.Max(page, 1);
-        var total = await _db.Orders.CountAsync(ct);
-        var items = await _db.Orders.AsNoTracking()
+        var visible = isAdmin
+            ? _db.Orders.AsNoTracking()
+            : _db.Orders.AsNoTracking().Where(o => o.UserId == callerUserId);
+        var total = await visible.CountAsync(ct);
+        // Long offset, same as GetProductsAsync: an int offset wraps
+        // past int.MaxValue, and a page past the end is empty.
+        var offset = (long)(number - 1) * size;
+        if (offset >= total)
+            return new PagedResult<OrderDto>([], total, number, size);
+        // Newest first — sorted here, in memory, not in the query:
+        // SQLite cannot ORDER BY a DateTimeOffset column at all, and
+        // no translatable form of the sort holds on every query shape
+        // (UtcTicks translates on the filtered query but not on the
+        // unfiltered one). Sorting in memory is also the exact sort:
+        // a text sort of the stored values would mis-order orders
+        // whose offsets differ. The page still comes from the ordered
+        // list, so the response shape is unchanged.
+        var all = await visible
             .Include(o => o.Lines)
-            .OrderByDescending(o => o.CreatedAt)
-            .Skip((number - 1) * size).Take(size)
             .ToListAsync(ct);
+        var items = all
+            .OrderByDescending(o => o.CreatedAt)
+            .Skip((int)offset).Take(size)
+            .ToList();
         return new PagedResult<OrderDto>(items.Select(ToDto).ToList(), total, number, size);
     }
 
-    public async Task<OrderDto?> GetOrderAsync(Guid id, CancellationToken ct = default)
+    // Owner or Admin only. A non-owner gets null — the same 404 as a
+    // missing order — so nobody can probe whether an order id exists.
+    public async Task<OrderDto?> GetOrderAsync(Guid id, string? callerUserId, bool isAdmin, CancellationToken ct = default)
     {
         var order = await _db.Orders.AsNoTracking()
             .Include(o => o.Lines)
             .FirstOrDefaultAsync(o => o.Id == id, ct);
-        return order is null ? null : ToDto(order);
+        if (order is null)
+            return null;
+        if (!isAdmin && order.UserId != callerUserId)
+            return null;
+        return ToDto(order);
     }
 
-    public async Task<OrderDto?> CancelOrderAsync(Guid id, CancellationToken ct = default)
+    // Owner or Admin only (same 404-as-missing rule as GetOrderAsync).
+    // The cancel is one transaction: first a conditional transition —
+    // the UPDATE only matches a Created order, so two cancels racing
+    // each other cannot both succeed — then the stock goes back, then
+    // the commit. If the transition matches zero rows the order is
+    // gone or already non-Created, and I throw: the endpoint turns
+    // that into a 409 with its fixed message.
+    public async Task<OrderDto?> CancelOrderAsync(Guid id, string? callerUserId, bool isAdmin, CancellationToken ct = default)
     {
         var order = await _db.Orders
             .Include(o => o.Lines)
             .FirstOrDefaultAsync(o => o.Id == id, ct);
         if (order is null)
             return null;
-        if (order.Status != "Created")
-            throw new InvalidOperationException($"Only a Created order can be cancelled (status is {order.Status}).");
+        if (!isAdmin && order.UserId != callerUserId)
+            return null;
 
-        // Cancelling returns the stock, so a cancelled order never holds items hostage.
-        // The return is one atomic UPDATE per line: two cancels racing for the
-        // same product add their quantities instead of overwriting each other.
-        // A product deleted since the order is simply skipped (zero rows match).
-        foreach (var line in order.Lines)
+        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+        try
         {
-            await _db.Products
-                .Where(p => p.Id == line.ProductId)
+            var transitioned = await _db.Orders
+                .Where(o => o.Id == id && o.Status == "Created")
                 .ExecuteUpdateAsync(setters => setters
-                    .SetProperty(p => p.Stock, p => p.Stock + line.Quantity), ct);
+                    .SetProperty(o => o.Status, "Cancelled"), ct);
+            if (transitioned == 0)
+                throw new InvalidOperationException("Only a Created order can be cancelled.");
+
+            // Cancelling returns the stock, so a cancelled order never holds items hostage.
+            // The return is one atomic UPDATE per line: two cancels racing for the
+            // same product add their quantities instead of overwriting each other.
+            // A product deleted since the order is simply skipped (zero rows match).
+            // This runs inside the transaction above, so a failed cancel
+            // can never leave the stock half-restored.
+            foreach (var line in order.Lines)
+            {
+                await _db.Products
+                    .Where(p => p.Id == line.ProductId)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(p => p.Stock, p => p.Stock + line.Quantity), ct);
+            }
+
+            // ExecuteUpdateAsync writes straight to the database and
+            // leaves this tracked order untouched, so I set its status
+            // in memory too: the DTO I return must say Cancelled.
+            order.Status = "Cancelled";
+            await transaction.CommitAsync(ct);
+
+            _logger.LogInformation("Order cancelled: {OrderId}", order.Id);
+            return ToDto(order);
         }
-
-        order.Status = "Cancelled";
-        await _db.SaveChangesAsync(ct);
-
-        _logger.LogInformation("Order cancelled: {OrderId}", order.Id);
-        return ToDto(order);
+        catch
+        {
+            await transaction.RollbackAsync(ct);
+            throw;
+        }
     }
 
     private static void ValidateProduct(string name, string category, decimal price, int stock)

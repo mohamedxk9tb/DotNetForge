@@ -81,10 +81,14 @@ public sealed class StoreDbContext : DbContext
             .Property(o => o.UnitPrice)
             .HasPrecision(18, 2);
 
-        // The search endpoint filters by name. This index makes that
-        // search fast, and NOCASE makes it case-insensitive, so the
-        // query must not call ToLower() on the column: ToLower()
-        // would stop the database from using this index.
+        // The search endpoint filters by name. This NOCASE index
+        // helps only a prefix search (term%): the endpoint searches
+        // %term%, so it scans the table anyway — I keep the % on
+        // both sides so "phone" still matches "iPhone", and at real
+        // size I need full-text search instead (see note 06). The
+        // index still pays off for a prefix search, so the query
+        // must not call ToLower() on the column: ToLower() would
+        // stop the database from using this index even there.
         modelBuilder.Entity<Product>()
             .HasIndex(p => p.Name)
             .HasDatabaseName("IX_Products_Name");

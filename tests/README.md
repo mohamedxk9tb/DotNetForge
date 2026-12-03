@@ -19,3 +19,14 @@ from the repo root, or from this folder. Last run here on 2 December 2026: `dotn
 - `PricingTests` — unit tests for the pure price math in
   `03-EF-Core-Data/projects/store-api/Pricing.cs` (line total and
   the 10% discount at 200 or more).
+- `EcommerceApiTests` — integration tests on the Level 5
+  ecommerce-api capstone, run in memory with
+  `WebApplicationFactory` against a throwaway SQLite file, with
+  test JWTs minted from a known test signing key set in the
+  factory (the real login is only used by the password tests):
+  a non-owner gets `404` on another caller's order (read, list,
+  and cancel) while an Admin lists all orders; eight concurrent
+  cancels restore the stock exactly once; a wrong password —
+  short, long, or empty — gets `401` and the right one logs in;
+  and a page far past the end returns an empty page, never a
+  wrapped offset, for both products and orders.

@@ -102,7 +102,7 @@ I do not need a server database to finish this level. The capstone uses a local 
         EcommerceService.cs
 ```
 
-The capstone keeps one project with four folders (`Api/`, `Data/`, `Models/`, `Services/`) instead of the four projects note 01 teaches. That is a simplified shape on purpose: the folders map to the same four layers (Models is the Domain, Services is the Application, Data is the Infrastructure, Api is the API), so I can read the layers without managing four projects. The four-project solution is taught in note 01 and built in task 1.
+The capstone keeps one project with four folders (`Api/`, `Data/`, `Models/`, `Services/`) instead of the four projects note 01 teaches. That is a simplified shape on purpose: the folders map to the same four layers (Models is the Domain, Services is the Application, Data is the Infrastructure, Api is the API), so I can read the layers without managing four projects. The four-project solution is taught in note 01 and built in task 1. I also keep two shortcuts here: no repository interface (the service calls `ShopDbContext` directly, so swapping the database touches `Services`, not just `Data`), and `Models/Order` doubles as the EF entity with no separate `OrderEntity` — task 1 builds the full four-project form.
 
 ## Capstone: Ecommerce API
 
@@ -118,4 +118,4 @@ Next: [Level 6 — Beyond the Roadmap](../06-Beyond-the-Roadmap/README.md)
 
 ## Last verified
 
-Last verified: 2 December 2026 — build passed with 0 warnings and 0 errors, 9/9 tests passed through the xUnit console runner, links open, structure matches the folders (.NET 10.0.404).
+Last verified: 3 December 2026 — build passed with 0 warnings and 0 errors, 33/33 tests passed through the xUnit console runner, links open, structure matches the folders (.NET 10.0.404).

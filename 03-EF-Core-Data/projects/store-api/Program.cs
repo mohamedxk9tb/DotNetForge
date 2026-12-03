@@ -35,11 +35,17 @@ app.MapGet("/products", async (StoreDbContext db, string? search, int? categoryI
     if (!string.IsNullOrWhiteSpace(search))
     {
         // EF.Functions.Like becomes SQL LIKE. On SQLite, LIKE is
-        // case-insensitive for plain letters, and the NOCASE index on
-        // Product.Name makes the search use that index. I never call
+        // case-insensitive for plain letters. But my term starts
+        // with %, so this search scans the table: the NOCASE index
+        // on Product.Name only helps a prefix search (term%), not
+        // a %term% search. I keep the % on both sides on purpose:
+        // "phone" must still match "iPhone". At real size I need
+        // full-text search instead (see note 06). I never call
         // ToLower() on the column: it would stop the index from
-        // being used and force a full table scan.
-        var term = $"%{search.Trim()}%";
+        // being used where it could help.
+        var clean = search.Trim();
+        if (clean.Length > 100) clean = clean[..100];
+        var term = $"%{clean}%";
         query = query.Where(p => EF.Functions.Like(p.Name, term));
     }
 
@@ -50,12 +56,21 @@ app.MapGet("/products", async (StoreDbContext db, string? search, int? categoryI
 
     var totalCount = await query.CountAsync();
 
-    var items = await query
-        .OrderBy(p => p.Id)
-        .Skip((page - 1) * pageSize)
-        .Take(pageSize)
-        .Select(p => new ProductDto(p.Id, p.Name, p.Price, p.Stock, p.Category!.Name))
-        .ToListAsync();
+    // I compute the offset in long: (page - 1) * pageSize passes
+    // int.MaxValue for a huge page, and a wrapped-around negative
+    // offset would silently return page 1's rows again. Past the
+    // last row, I return an empty page with the requested page
+    // number, not page 1's rows.
+    var offset = (long)(page - 1) * pageSize;
+
+    var items = offset >= totalCount
+        ? new List<ProductDto>()
+        : await query
+            .OrderBy(p => p.Id)
+            .Skip((int)offset)
+            .Take(pageSize)
+            .Select(p => new ProductDto(p.Id, p.Name, p.Price, p.Stock, p.Category!.Name))
+            .ToListAsync();
 
     return Results.Ok(new PagedResult<ProductDto>(items, totalCount, page, pageSize));
 });

@@ -55,6 +55,8 @@ Demo users: `alice` / `alice-dev-only` (owns `order-1`), `bob` / `bob-dev-only` 
 
 The JWT signing key (`Jwt:Key`) comes from the environment or user secrets, never from a committed file. In Development only, a missing key means the app generates a random one for the run.
 
+I check the demo passwords with `PasswordHasher`, not with a SHA-256 hash comparison. A plain SHA-256 hash is fast, so an attacker can guess many passwords quickly, and it has no salt, so two users with the same password get the same hash. `PasswordHasher` is slow on purpose and salts each password, so a stolen hash is much harder to use. I learned this rule in Level 4, and I keep it here: a plain-text password check is never acceptable, not even in a demo.
+
 ## Endpoints
 
 | Method | Path | Auth | What it does |

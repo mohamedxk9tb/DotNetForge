@@ -6,15 +6,15 @@ I ship the same image everywhere, without "it works on my machine": one image, o
 
 ## The problem I hit
 
-My API worked on my laptop. On the server it crashed: ".NET 10 runtime not found". The server had .NET 6. I fixed that, then the config path was wrong, then the database connection failed: the connection string lived only in my local settings. A new developer needed a full day to run it.
+My API worked on my laptop. On the server it crashed: ".NET 10 runtime not found". The server had .NET 6. I fixed that, then the config path was wrong, then the database connection failed: the connection string lived only in my local settings. A new developer needed a day to run it.
 
-Then a deploy went wrong, and rollback took an hour: the server was updated in place, the old files gone. The app is not just code: code plus runtime, config, database, and ports. Docker packs it all into one image.
+Then a deploy went wrong, and rollback took an hour: the server was updated in place, the old files gone. The app is not just code: runtime, config, database, and ports. Docker packs it all into one image.
 
 > ⚠️ **Watch out:** a container that stores data inside itself loses it on restart. I store data in a database or a volume, never in the container.
 
 ## How it works
 
-I use a multi-stage build: the first stage builds with the SDK, the second copies only the published files into a small runtime image, no SDK, no source code.
+I use a multi-stage build: the first stage builds with the SDK, the second copies only the published files into a small runtime image, no SDK, no source.
 
 ```dockerfile
 # Stage 1: build with the full SDK
@@ -39,7 +39,7 @@ HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
 ENTRYPOINT ["dotnet", "EcommerceApi.dll"]
 ```
 
-Build and run, from the capstone folder, where the `Dockerfile` lives:
+Build and run, from the capstone folder where the `Dockerfile` lives:
 
 ```bash
 cd ../projects/ecommerce-api
@@ -52,12 +52,12 @@ curl http://localhost:8080/health
 The walkthrough:
 
 - `COPY *.csproj` then `dotnet restore` caches restore: code-only changes skip it.
-- `COPY --from=build` copies only published files, no source code.
+- `COPY --from=build` copies only published files, no source.
 - `USER app` runs as a non-root user: root is a risk.
-- `HEALTHCHECK` calls `/health` with `curl` (installed above). Docker restarts the container on failure — in Azure, the platform does it. Without it, a stuck app looks alive.
+- `HEALTHCHECK` calls `/health` with `curl` (installed above). Docker restarts the container on failure — in Azure the platform does it. Without it, a stuck app looks alive.
 - `ENTRYPOINT` runs when the container starts: one image, different variables per environment.
 
-The database is often not ready yet when the app starts, so I retry the first connection instead of crashing. Five tries, two seconds apart:
+The database is often not ready when the app starts, so I retry the first connection instead of crashing. Five tries, two seconds apart:
 
 ```csharp
 // db is the ShopDbContext, resolved from a scope, as in the capstone's Program.cs.
@@ -77,9 +77,9 @@ for (var attempt = 1; attempt <= 5; attempt++)
 
 ![From code to Docker deployment](../../assets/docker-deploy.svg)
 
-Read the diagram: my code builds into an image, the image goes to a registry, and `docker compose up` runs it. Below, the running stack has three boxes: the API on port 8080, SQL Server on 1433, and Redis on 6379. One warning: this picture shows the full local stack from `tools/docker/docker-compose.yml`, with SQL Server and Redis. The capstone's own `projects/ecommerce-api/docker-compose.yml` has only the API and SQL Server — no Redis, and no registry step. I read the right compose file before copying a command from it.
+Read the diagram: my code builds into an image, the image goes to a registry, and `docker compose up` runs it. Below, the running stack has three boxes: the API on port 8080, SQL Server on 1433, and Redis on 6379. One warning: this picture shows the full local stack from `tools/docker/docker-compose.yml`, with SQL Server and Redis. The capstone's own `projects/ecommerce-api/docker-compose.yml` has only the API and SQL Server — no Redis, no registry step. I read the right compose file before copying a command from it.
 
-For local dev with a database, I use `docker-compose.yml`: API plus SQL Server, with the connection string as an environment variable. The full file lives in `projects/ecommerce-api/docker-compose.yml`.
+For local dev with a database, I use `docker-compose.yml`: API plus SQL Server, with the connection string as an environment variable. The file lives in `projects/ecommerce-api/docker-compose.yml`.
 
 > 💡 **Why this matters:** the image is the contract: version 1.0.0 means the same code, runtime, and config everywhere. Rollback is `docker run` with the old image tag.
 
@@ -107,7 +107,7 @@ For local dev with a database, I use `docker-compose.yml`: API plus SQL Server, 
 3. I run it, then run the same image again with a different environment variable: same image, different config.
 4. I stop it and check the size with `docker images ecommerce-api`.
 
-> 📌 **Remember:** `depends_on` alone does not mean the database is ready. My app retries the database on startup, or gate startup as the capstone does (`depends_on: condition: service_healthy`) — otherwise it crashes in a loop.
+> 📌 **Remember:** `depends_on` alone does not mean the database is ready. My app retries the database on startup, or gates startup as the capstone does (`depends_on: condition: service_healthy`) — otherwise it crashes in a loop.
 
 ## Exit checklist
 

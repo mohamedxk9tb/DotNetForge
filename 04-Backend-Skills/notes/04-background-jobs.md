@@ -119,6 +119,7 @@ When the app shuts down, the token is cancelled, and the worker rethrows `Operat
 ## What can go wrong
 
 - A restart loses in-memory jobs. If the app restarts after enqueue but before the email is sent, the email never goes out. I never use an in-memory queue for money-critical work — for that I use Hangfire or a queue that saves jobs first.
+- A durable queue alone is not enough: my orders live in memory too, so a restart loses the order even if the queue survives — durability is a property of the whole store, not just the queue.
 - A double-submit still creates two orders: backgrounding only makes it faster. I fix it with an idempotency key: the client sends one unique key per buy (an `Idempotency-Key` header), I store it with the order, and a second create with the same key returns the first order instead of a second one.
 - A slow worker falls behind. I watch the queue size — I log each enqueue, and `_channel.Reader.Count` tells me how many jobs wait — then I add a second worker, or make the job faster.
 

@@ -66,13 +66,16 @@ public sealed class CacheService
     // (`SemaphoreSlim` is a small lock: only one request holds it at a time.)
     private readonly SemaphoreSlim _rebuildLock = new(1, 1);
 
-    // Cache version, bumped on every write (note 08): old page keys die at once.
-    private int _version;
+    // Cache version, kept in the shared store (note 08) and read on
+    // every call: a field would belong to one instance only, so a
+    // write on another server would never clear my pages.
+    private const string VersionKey = "products:version";
 
     public async Task<(List<Product> Items, bool FromCache)> GetPagedProductsAsync(
         int page, int pageSize, Func<Task<List<Product>>> loadFromSource)
     {
-        var key = $"products:v{_version}:page:{page}:{pageSize}";
+        var version = await GetVersionAsync();
+        var key = $"products:v{version}:page:{page}:{pageSize}";
 
         try
         {
@@ -156,6 +159,22 @@ public sealed class CacheService
             return null;
         }
     }
+
+    // The version lives in the shared store, read on every paged call.
+    // A missing or unreadable version means 0, never a 500.
+    private async Task<int> GetVersionAsync()
+    {
+        try
+        {
+            var raw = await _cache.GetStringAsync(VersionKey);
+            return raw is not null && int.TryParse(raw, out var version) ? version : 0;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Cache version read failed. Using version 0.");
+            return 0;
+        }
+    }
 }
 ```
 
@@ -167,19 +186,28 @@ app.MapGet("/products", async (HttpContext http, CacheService cache,
     page = Math.Max(page, 1);
     pageSize = Math.Clamp(pageSize, 1, 50);
 
+    // I compute the offset in long: (page - 1) * pageSize passes
+    // int.MaxValue for a huge page, and a wrapped-around negative
+    // offset would silently return page 1's rows again. Past the
+    // last row, the factory returns an empty page with the requested
+    // page number, not page 1's rows.
+    var offset = (long)(page - 1) * pageSize;
+
     var (items, fromCache) = await cache.GetPagedProductsAsync(page, pageSize, () =>
-        Task.FromResult(products.Values
-            .OrderBy(p => p.Id)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToList()));
+        Task.FromResult(offset >= products.Count
+            ? new List<Product>()
+            : products.Values
+                .OrderBy(p => p.Id)
+                .Skip((int)offset)
+                .Take(pageSize)
+                .ToList()));
 
     http.Response.Headers["X-Cache"] = fromCache ? "HIT" : "MISS";
     return Results.Ok(new { items, totalCount = products.Count, page, pageSize });
 });
 ```
 
-I use `IDistributedCache` in my code. Locally I use in-memory cache, in production I use Redis, and the code stays the same — only the setup changes. The simple key is `products:all` — one key for the whole list. The paged keys carry the version: `products:v1:page:2:20` — the version comes from note 08, so a write kills every old page at once. I cache a page of plain product records, never tracked entities and never the whole table. The lock stops a stampede: after the wait I read the cache again before I rebuild, and a waiter whose wait timed out reads once more instead of loading at once. A failed cache write never becomes a 500 — the `Set` is wrapped in `try/catch` and I return the loaded items. The write path clears the cache — the rules live in note 08. The project's `ClearProductsAsync` does both: it bumps the version and removes `products:all`.
+I use `IDistributedCache` in my code. Locally I use in-memory cache, in production I use Redis, and the cache API code stays the same — only the setup changes. But the version counter must live in the shared store (Redis) before invalidation works across instances: a counter in a field belongs to one server, so a write on another server would never clear my pages. Cross-instance staleness is capped only by the 60s TTL. The simple key is `products:all` — one key for the whole list. The paged keys carry the version: `products:v1:page:2:20` — the version comes from note 08, so a write kills every old page at once. I cache a page of plain product records, never tracked entities and never the whole table. The lock stops a stampede: after the wait I read the cache again before I rebuild, and a waiter whose wait timed out reads once more instead of loading at once. A failed cache write never becomes a 500 — the `Set` is wrapped in `try/catch` and I return the loaded items. The write path clears the cache — the rules live in note 08. The project's `ClearProductsAsync` does both: it bumps the version in the shared store and removes `products:all`.
 
 > 💡 **Why this matters:** `IDistributedCache` is the trick: my code never says Redis or memory. I swap the setup, not the code.
 
@@ -203,7 +231,7 @@ builder.Services.AddStackExchangeRedisCache(options =>
 });
 ```
 
-I set `Redis:Connection` in config. The endpoint code does not change.
+I set `Redis:Connection` in config. The endpoint code does not change — the cache API code stays the same, and the version counter already lives in the shared store, so invalidation works across instances.
 
 ## What can go wrong
 

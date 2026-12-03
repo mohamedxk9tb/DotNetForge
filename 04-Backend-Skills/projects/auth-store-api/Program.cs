@@ -9,6 +9,7 @@
 using System.Collections.Concurrent;
 using System.Security.Claims;
 using System.Text;
+using System.Text.Json;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
@@ -17,6 +18,18 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Image upload limits: the file itself may be at most 2 MiB — the
+// file.Length check in the upload endpoint is the authoritative file
+// limit. The request limit is 2 MiB + 64 KiB: a multipart request
+// carries the file plus headers and boundaries, so a request limit
+// set exactly equal to the file limit rejects a legal exactly-2 MiB
+// file. The two numbers must never be set equal again.
+const long MaxImageFileBytes = 2 * 1024 * 1024;
+const long MaxImageRequestBytes = MaxImageFileBytes + 64 * 1024;
+
+// Quota for the whole uploads folder (note 10): 100 MB.
+const long MaxUploadsFolderBytes = 100 * 1024 * 1024;
 
 // Fail fast: the JWT secret must come from User Secrets or env vars.
 // I never ship a default secret, and I never commit one.
@@ -60,7 +73,10 @@ var users = new List<DemoUser>
 // Cache: in-memory locally. Swap to Redis in production (see README):
 //   dotnet add package Microsoft.Extensions.Caching.StackExchangeRedis
 //   then set "Redis:Connection" in config and replace the line below
-//   with AddStackExchangeRedisCache. No other code changes.
+//   with AddStackExchangeRedisCache. The cache API code stays the
+//   same; the version counter must live in the shared store (Redis)
+//   before invalidation works across instances — see CacheService.cs.
+// Cross-instance staleness is capped only by the 60s TTL.
 builder.Services.AddDistributedMemoryCache();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<CacheService>();
@@ -86,6 +102,25 @@ var orders = new ConcurrentDictionary<int, Order>(new[]
 });
 builder.Services.AddSingleton(orders);
 builder.Services.AddHostedService<EmailWorker>();
+
+// ProductId -> saved image file name (GUID name, never the user name).
+// The mapping lives in a JSON sidecar file under uploads/ (see
+// ProductImageMap below) and I load it at startup, so a file on disk
+// still has an owner after a restart. The products themselves are
+// demo data in memory; the mapping outlives them on purpose, so a
+// download still works after a restart. Registered as a singleton so
+// UploadCleanupWorker can drop mappings for files it deletes.
+var uploadsFolder = Path.Combine(Directory.GetCurrentDirectory(), "uploads");
+var productImages = new ConcurrentDictionary<int, string>();
+ProductImageMap.Load(uploadsFolder, productImages);
+builder.Services.AddSingleton(productImages);
+
+// Cleanup for old uploads (note 10): once an hour, files older than
+// 30 days go, and their mappings go with them.
+builder.Services.AddHostedService(sp => new UploadCleanupWorker(
+    uploadsFolder,
+    sp.GetRequiredService<ConcurrentDictionary<int, string>>(),
+    sp.GetRequiredService<ILogger<UploadCleanupWorker>>()));
 
 // Rate limiting: login is the first target for bots, so it gets a
 // strict limit. Over the limit the API returns 429 with a Retry-After
@@ -169,9 +204,8 @@ var products = new ConcurrentDictionary<int, Product>(new[]
 
 // The orders store is created and registered above, before
 // builder.Build(), so EmailWorker can read it through DI.
-
-// ProductId -> saved image file name (GUID name, never the user name).
-var productImages = new ConcurrentDictionary<int, string>();
+// The product image mapping is created and registered above too,
+// so UploadCleanupWorker can read it through DI.
 
 // Public login. Returns a JWT on success, 401 on failure.
 // I check the typed password against the stored hash. I never compare
@@ -206,12 +240,21 @@ app.MapGet("/products", async (HttpContext http, CacheService cache, int page = 
     page = Math.Max(page, 1);
     pageSize = Math.Clamp(pageSize, 1, 50);
 
+    // I compute the offset in long: (page - 1) * pageSize passes
+    // int.MaxValue for a huge page, and a wrapped-around negative
+    // offset would silently return page 1's rows again. Past the
+    // last row, the factory returns an empty page with the requested
+    // page number, not page 1's rows.
+    var offset = (long)(page - 1) * pageSize;
+
     var (items, fromCache) = await cache.GetPagedProductsAsync(page, pageSize, () =>
-        Task.FromResult(products.Values
-            .OrderBy(p => p.Id)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToList()));
+        Task.FromResult(offset >= products.Count
+            ? new List<Product>()
+            : products.Values
+                .OrderBy(p => p.Id)
+                .Skip((int)offset)
+                .Take(pageSize)
+                .ToList()));
 
     http.Response.Headers["X-Cache"] = fromCache ? "HIT" : "MISS";
     return Results.Ok(new { items, totalCount = products.Count, page, pageSize });
@@ -245,20 +288,29 @@ app.MapPut("/products/{id:int}", async (int id, Product updated, CacheService ca
     return Results.Ok(product);
 }).RequireAuthorization("AdminOnly");
 
-// Admin only: delete a product, then clear the cache.
+// Admin only: delete a product, then clear the cache. The image
+// file goes with it, and the mapping is saved, so no orphan file
+// is left on disk.
 app.MapDelete("/products/{id:int}", async (int id, CacheService cache) =>
 {
     if (!products.TryRemove(id, out _)) return Results.NotFound(new { Error = "Product not found." });
-    productImages.TryRemove(id, out _);
+    if (productImages.TryRemove(id, out var fileName))
+    {
+        ProductImageMap.DeleteQuietly(Path.Combine(uploadsFolder, fileName));
+        ProductImageMap.Save(uploadsFolder, productImages);
+    }
     await cache.ClearProductsAsync();
     return Results.NoContent();
 }).RequireAuthorization("AdminOnly");
 
 // Admin only: upload a product image. Only JPG/PNG, max 2 MB.
-// No DisableAntiforgery() here: validation only starts when an
-// endpoint opts in with .ValidateAntiforgery() (in MVC it is
-// automatic). Adding AddAntiforgery alone does not turn it on for
-// a Minimal API endpoint, so there is nothing to disable here.
+// .DisableAntiforgery() is required here, not optional: .NET adds
+// antiforgery metadata to a form endpoint by default, and without
+// this call the endpoint throws a 500 for every upload, because no
+// antiforgery middleware is registered. I disable it on purpose:
+// this API authenticates with a Bearer token, not a cookie, so a
+// cross-site form post cannot carry my callers' credentials and the
+// CSRF token buys nothing. A cookie-auth app must not do this.
 // The request-size limit below rejects an oversized upload before
 // my code runs. The Length check after it runs only after Kestrel
 // has already buffered the file, so it is a second check, not the
@@ -270,7 +322,11 @@ app.MapPost("/products/{id:int}/image", async (int id, IFormFile file) =>
     if (file is null || file.Length == 0)
         return Results.BadRequest(new { Error = "No file was uploaded." });
 
-    if (file.Length > 2 * 1024 * 1024)
+    // The file limit is 2 MiB, and this Length check is the
+    // authoritative file limit. The request limit below is larger
+    // (2 MiB + 64 KiB multipart overhead), so a legal exactly-2 MiB
+    // file is never rejected by the request limit first.
+    if (file.Length > MaxImageFileBytes)
         return Results.BadRequest(new { Error = "File is too large. Max size is 2 MB." });
 
     var allowed = new[] { ".jpg", ".jpeg", ".png" };
@@ -278,26 +334,57 @@ app.MapPost("/products/{id:int}/image", async (int id, IFormFile file) =>
     if (!allowed.Contains(extension))
         return Results.BadRequest(new { Error = "Only .jpg and .png files are allowed." });
 
+    // I check the real bytes, not only the name — and the bytes must
+    // match the extension: PNG bytes with a .jpg name fail, and JPEG
+    // bytes with a .png name fail. This is a prefix/signature check,
+    // not a full decode: it proves the file starts like a real image,
+    // not that every byte inside is valid. I read up to 8 bytes in a
+    // loop, because one ReadAsync call may return fewer bytes.
     await using var stream = file.OpenReadStream();
     var header = new byte[8];
-    var read = await stream.ReadAsync(header);
-    if (read < 4 || !IsImageHeader(header))
-        return Results.BadRequest(new { Error = "File content is not a valid image." });
+    var read = 0;
+    while (read < header.Length)
+    {
+        var n = await stream.ReadAsync(header.AsMemory(read));
+        if (n == 0) break;
+        read += n;
+    }
+    if (!IsImageHeader(header, read, extension))
+        return Results.BadRequest(new { Error = "File content does not match a valid image of the stated type." });
+
+    // Quota (note 10): 100 MB for the whole uploads folder. I refuse
+    // the upload when the folder is already full, before I save.
+    Directory.CreateDirectory(uploadsFolder);
+    var folderSize = new DirectoryInfo(uploadsFolder).EnumerateFiles().Sum(f => f.Length);
+    if (folderSize + file.Length > MaxUploadsFolderBytes)
+        return Results.BadRequest(new { Error = "Upload quota reached." });
 
     var safeName = $"{Guid.NewGuid()}{extension}";
-    var folder = Path.Combine(Directory.GetCurrentDirectory(), "uploads");
-    Directory.CreateDirectory(folder);
-    var path = Path.Combine(folder, safeName);
+    var path = Path.Combine(uploadsFolder, safeName);
 
     stream.Position = 0;
     await using var target = File.Create(path);
     await stream.CopyToAsync(target);
 
+    // The new file is saved: only now do I swap the mapping and delete
+    // the old file. A failed save keeps the old image, never a broken
+    // one. The mapping is saved to the sidecar at once, so a restart
+    // never loses it.
+    var hadOld = productImages.TryGetValue(id, out var oldName);
     productImages[id] = safeName;
+    if (!ProductImageMap.Save(uploadsFolder, productImages))
+    {
+        app.Logger.LogWarning("Could not save the product image mapping for product {ProductId}.", id);
+    }
+    if (hadOld && oldName is not null)
+    {
+        ProductImageMap.DeleteQuietly(Path.Combine(uploadsFolder, oldName));
+    }
     return Results.Ok(new { ProductId = id, FileName = safeName });
 })
 .RequireAuthorization("AdminOnly")
-.WithMetadata(new RequestSizeLimitAttribute(2 * 1024 * 1024));
+.DisableAntiforgery()
+.WithMetadata(new RequestSizeLimitAttribute(MaxImageRequestBytes));
 
 // Anyone logged in: download a product image, served with the right
 // content type. I never serve the uploads folder directly.
@@ -314,13 +401,23 @@ app.MapGet("/products/{id:int}/image", (int id) =>
     return Results.File(path, contentType);
 }).RequireAuthorization();
 
-static bool IsImageHeader(byte[] header)
+static bool IsImageHeader(byte[] header, int read, string extension)
 {
-    // JPEG starts with FF D8 FF. PNG starts with 89 50 4E 47.
-    var isJpeg = header[0] == 0xFF && header[1] == 0xD8 && header[2] == 0xFF;
-    var isPng = header[0] == 0x89 && header[1] == 0x50
-        && header[2] == 0x4E && header[3] == 0x47;
-    return isJpeg || isPng;
+    // PNG: the full 8-byte signature, 89 50 4E 47 0D 0A 1A 0A.
+    // A 4-byte prefix is not enough: a file can start with the PNG
+    // magic and still not be a PNG. JPEG starts with FF D8 FF.
+    // The bytes must match the extension: PNG bytes with a .jpg name
+    // fail, and JPEG bytes with a .png name fail.
+    var isPng = read >= 8 && header[0] == 0x89 && header[1] == 0x50
+        && header[2] == 0x4E && header[3] == 0x47 && header[4] == 0x0D
+        && header[5] == 0x0A && header[6] == 0x1A && header[7] == 0x0A;
+    var isJpeg = read >= 3 && header[0] == 0xFF && header[1] == 0xD8 && header[2] == 0xFF;
+    return extension switch
+    {
+        ".png" => isPng,
+        ".jpg" or ".jpeg" => isJpeg,
+        _ => false,
+    };
 }
 
 // Owner or Admin. No one else can read an order.
@@ -369,17 +466,22 @@ app.MapPost("/orders", async (CreateOrderRequest request, JobQueue queue, Claims
     return Results.Created($"/orders/{order.Id}", order);
 }).RequireAuthorization();
 
-// Admin only: read the dead-letter queue. Reading clears it: each entry
-// is a job that failed 3 times, and each one is a bug I still have to
-// fix (note 09). I check it every day.
+// Admin only: peek at the dead-letter queue. Reading never clears
+// it: each entry is a job that failed 3 times, and each one is a bug
+// I still have to fix (note 09). I inspect first, then acknowledge
+// each entry once I fixed its cause. I check it every day.
 app.MapGet("/admin/dead-letters", (DeadLetterQueue deadLetters) =>
 {
-    var found = new List<FailedJob>();
-    while (deadLetters.TryRead(out var failed) && failed is not null)
-    {
-        found.Add(failed);
-    }
-    return Results.Ok(found);
+    return Results.Ok(deadLetters.PeekAll());
+}).RequireAuthorization("AdminOnly");
+
+// Admin only: acknowledge one dead letter, by order id. Only this
+// removes the entry — a second GET after this shows it gone.
+app.MapPost("/admin/dead-letters/{id:int}/acknowledge", (int id, DeadLetterQueue deadLetters) =>
+{
+    if (!deadLetters.TryAcknowledge(id))
+        return Results.NotFound(new { Error = $"No dead letter for order {id}." });
+    return Results.Ok(new { Acknowledged = id });
 }).RequireAuthorization("AdminOnly");
 
 app.Run();
@@ -406,3 +508,142 @@ public static class Roles
     public const string Admin = "Admin";
     public const string User = "User";
 }
+
+// The product image mapping on disk: uploads/product-images.json,
+// one product id -> GUID file name. I save it after every upload,
+// replace, and delete, and load it at startup, so a restart never
+// loses the link between a product and its file. The write goes to a
+// temp file first, then moves over the old file, so a crash mid-write
+// never leaves half a JSON file behind. A corrupt sidecar loads as
+// empty: the files stay on disk, and the next upload re-links them.
+public static class ProductImageMap
+{
+    public const string SidecarFileName = "product-images.json";
+
+    public static void Load(string folder, ConcurrentDictionary<int, string> map)
+    {
+        try
+        {
+            var path = Path.Combine(folder, SidecarFileName);
+            if (!File.Exists(path)) return;
+            var saved = JsonSerializer.Deserialize<Dictionary<int, string>>(File.ReadAllText(path));
+            if (saved is null) return;
+            foreach (var pair in saved)
+            {
+                map[pair.Key] = pair.Value;
+            }
+        }
+        catch
+        {
+            // A corrupt sidecar must never stop startup.
+        }
+    }
+
+    // Returns false when the save failed; the caller logs it.
+    public static bool Save(string folder, ConcurrentDictionary<int, string> map)
+    {
+        try
+        {
+            Directory.CreateDirectory(folder);
+            var path = Path.Combine(folder, SidecarFileName);
+            var temp = Path.Combine(folder, SidecarFileName + ".tmp");
+            File.WriteAllText(temp, JsonSerializer.Serialize(map));
+            File.Move(temp, path, overwrite: true);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    // Best effort: a missing file, or one already gone, is not an error.
+    public static void DeleteQuietly(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch
+        {
+        }
+    }
+}
+
+// Upload cleanup (note 10): once an hour, I delete image files older
+// than 30 days and drop their mappings, then save the sidecar. The
+// sidecar itself and temp files are never deleted. A file that still
+// has a mapping is only deleted when it is old — the mapping goes
+// with it, so the download returns 404 instead of serving a deleted
+// file. One failed file never stops the rest.
+public sealed class UploadCleanupWorker : BackgroundService
+{
+    private readonly string _folder;
+    private readonly ConcurrentDictionary<int, string> _productImages;
+    private readonly ILogger<UploadCleanupWorker> _logger;
+
+    public UploadCleanupWorker(
+        string folder,
+        ConcurrentDictionary<int, string> productImages,
+        ILogger<UploadCleanupWorker> logger)
+    {
+        _folder = folder;
+        _productImages = productImages;
+        _logger = logger;
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken token)
+    {
+        while (!token.IsCancellationRequested)
+        {
+            try
+            {
+                CleanupOnce();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Upload cleanup failed.");
+            }
+            await Task.Delay(TimeSpan.FromHours(1), token);
+        }
+    }
+
+    private void CleanupOnce()
+    {
+        var folder = new DirectoryInfo(_folder);
+        if (!folder.Exists) return;
+        var cutoff = DateTime.UtcNow.AddDays(-30);
+        var removedAny = false;
+        foreach (var file in folder.EnumerateFiles())
+        {
+            if (file.Name == ProductImageMap.SidecarFileName
+                || file.Name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+            if (file.CreationTimeUtc >= cutoff) continue;
+            try
+            {
+                file.Delete();
+                foreach (var pair in _productImages)
+                {
+                    if (pair.Value == file.Name)
+                    {
+                        _productImages.TryRemove(pair.Key, out _);
+                        removedAny = true;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not delete old upload {FileName}.", file.Name);
+            }
+        }
+        if (removedAny)
+        {
+            ProductImageMap.Save(_folder, _productImages);
+        }
+    }
+}
+
+public partial class Program { }

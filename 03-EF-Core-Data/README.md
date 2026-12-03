@@ -108,4 +108,4 @@ Next: [Level 4 — Real Backend Skills](../04-Backend-Skills/README.md)
 
 ## Last verified
 
-Last verified: 2 December 2026 — build passed with 0 warnings and 0 errors, 9/9 tests passed through the xUnit console runner, links open, structure matches the folders (.NET 10.0.404).
+Last verified: 3 December 2026 — build passed with 0 warnings and 0 errors, 33/33 tests passed through the xUnit console runner, links open, structure matches the folders (.NET 10.0.404).

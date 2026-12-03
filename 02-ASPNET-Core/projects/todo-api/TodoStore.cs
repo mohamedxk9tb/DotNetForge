@@ -39,24 +39,54 @@ public sealed class TodoStore
         return todo;
     }
 
-    public Todo? Update(Guid id, string title, bool isDone)
+    // What an update can end in. A failed compare-and-swap alone
+    // cannot tell me which: the todo may have changed (retry, then
+    // it may still succeed) or may have been deleted (a 404). I only
+    // call it a conflict after retries, when the todo is still there.
+    public enum TodoUpdateOutcome
+    {
+        Updated,
+        NotFound,
+        Conflict
+    }
+
+    public (TodoUpdateOutcome Outcome, Todo? Todo) Update(Guid id, string title, bool isDone)
     {
         if (string.IsNullOrWhiteSpace(title))
         {
             throw new ArgumentException("Title cannot be empty.", nameof(title));
         }
 
-        if (!_todos.TryGetValue(id, out var existing))
+        // Read, then compare-and-swap, up to 3 tries. A failed swap
+        // means another request changed or deleted the todo after my
+        // read. I retry the whole read-and-swap: a concurrent update
+        // usually lands on the next try, and only a todo that keeps
+        // changing under me reaches the end of the loop.
+        for (var attempt = 0; attempt < 3; attempt++)
         {
-            return null;
+            if (!_todos.TryGetValue(id, out var existing))
+            {
+                return (TodoUpdateOutcome.NotFound, null);
+            }
+
+            var updated = existing with { Title = title, IsDone = isDone };
+
+            // Compare-and-swap: if another request deleted the todo
+            // after my read, TryUpdate fails and I never bring the
+            // deleted todo back to life with a plain assignment.
+            if (_todos.TryUpdate(id, updated, existing))
+            {
+                return (TodoUpdateOutcome.Updated, updated);
+            }
         }
 
-        var updated = existing with { Title = title, IsDone = isDone };
-
-        // Compare-and-swap: if another request deleted the todo after my
-        // read, TryUpdate fails and I return null instead of bringing
-        // the deleted todo back to life.
-        return _todos.TryUpdate(id, updated, existing) ? updated : null;
+        // Three swaps failed. I re-check existence once, so I can tell
+        // the two outcomes apart: still there means the update kept
+        // colliding with other updates (a conflict), gone means the
+        // todo was deleted while I worked (a 404).
+        return _todos.ContainsKey(id)
+            ? (TodoUpdateOutcome.Conflict, null)
+            : (TodoUpdateOutcome.NotFound, null);
     }
 
     public bool Delete(Guid id)

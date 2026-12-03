@@ -31,28 +31,49 @@ app.Use(async (context, next) =>
             context.Request.Method, context.Request.Path);
 
         // If the endpoint already started the response, I cannot change
-        // its status or body anymore. I log and let the started response
-        // finish instead of throwing a second exception.
-        if (!context.Response.HasStarted)
+        // its status or body anymore. I log that, then rethrow: the
+        // rethrow aborts the partial response instead of letting it
+        // finish as if it succeeded, and it keeps the original stack.
+        // No endpoint streams here today, so this never fires yet —
+        // but the day one does, a half-sent 200 must never look like
+        // a good answer.
+        if (context.Response.HasStarted)
         {
-            context.Response.StatusCode = StatusCodes.Status500InternalServerError;
-            await context.Response.WriteAsJsonAsync(new { Error = "Something went wrong." });
+            app.Logger.LogWarning(
+                "Response already started on {Method} {Path}. Rethrowing to abort it.",
+                context.Request.Method, context.Request.Path);
+            throw;
         }
+
+        context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+        await context.Response.WriteAsJsonAsync(new { Error = "Something went wrong." });
     }
 });
 
 // Simple request log: one line per request, with method, path, and status.
-// try/finally, so a request that fails is still logged.
+// try/finally, so a request that fails is still logged. The failed flag
+// matters: when next() throws, the error handler above turns it into a
+// 500, but Response.StatusCode here is still the default 200 — so I
+// log 500 myself instead of recording a 200 for a failed request.
+// (The same failed-flag shape lives in the ecommerce-api timing
+// middleware in Level 5.)
 app.Use(async (context, next) =>
 {
+    var failed = false;
     try
     {
         await next(context);
     }
+    catch
+    {
+        failed = true;
+        throw;
+    }
     finally
     {
         app.Logger.LogInformation("{Method} {Path} -> {StatusCode}",
-            context.Request.Method, context.Request.Path, context.Response.StatusCode);
+            context.Request.Method, context.Request.Path,
+            failed ? StatusCodes.Status500InternalServerError : context.Response.StatusCode);
     }
 });
 
@@ -66,7 +87,16 @@ todos.MapGet("/", (TodoStore store, int page = 1, int pageSize = 10) =>
     page = Math.Max(page, 1);
     pageSize = Math.Clamp(pageSize, 1, 50);
     var all = store.GetAll();
-    var items = all.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+
+    // I compute the offset in long: (page - 1) * pageSize passes
+    // int.MaxValue for a huge page, and a wrapped-around negative
+    // offset would silently return page 1's rows again. Past the
+    // last row, I return an empty page with the requested page
+    // number, not page 1's rows.
+    var offset = (long)(page - 1) * pageSize;
+    var items = offset >= all.Count
+        ? new List<Todo>()
+        : all.Skip((int)offset).Take(pageSize).ToList();
     return Results.Ok(new { Items = items, Total = all.Count, Page = page, PageSize = pageSize });
 });
 
@@ -94,6 +124,8 @@ todos.MapPost("/", (CreateTodoRequest request, TodoStore store) =>
 });
 
 // PUT /api/v1/todos/{id} — full update. Missing todo returns 404.
+// A todo that is still there but kept colliding with other updates
+// returns 409: the client retries with fresh data.
 todos.MapPut("/{id:guid}", (Guid id, UpdateTodoRequest request, TodoStore store) =>
 {
     var errors = Validate(request);
@@ -102,10 +134,13 @@ todos.MapPut("/{id:guid}", (Guid id, UpdateTodoRequest request, TodoStore store)
         return Results.BadRequest(new { Error = "Validation failed.", Errors = errors });
     }
 
-    var updated = store.Update(id, request.Title, request.IsDone);
-    return updated is null
-        ? Results.NotFound(new { Error = $"Todo {id} was not found." })
-        : Results.Ok(updated);
+    var (outcome, updated) = store.Update(id, request.Title, request.IsDone);
+    return outcome switch
+    {
+        TodoStore.TodoUpdateOutcome.Updated => Results.Ok(updated),
+        TodoStore.TodoUpdateOutcome.Conflict => Results.Conflict(new { Error = $"Todo {id} changed while I updated it. Read it again and retry." }),
+        _ => Results.NotFound(new { Error = $"Todo {id} was not found." }),
+    };
 });
 
 // DELETE /api/v1/todos/{id} — delete. Missing todo returns 404, success returns 204.
@@ -142,3 +177,5 @@ static List<object>? Validate(object request)
         })
         .ToList();
 }
+
+public partial class Program { }

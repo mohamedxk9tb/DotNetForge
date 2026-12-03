@@ -51,7 +51,7 @@ dotnet run
 
 User Secrets override `appsettings.json`. The demo passwords are hashed in memory at startup with `PasswordHasher` and checked with `VerifyHashedPassword` — I never compare a password with `==`, and no plain-text password lives in code or config. I use `admin123` and `sara123` here because they are the demo passwords the `.http` file in `tools/api-testing/auth-api.http` sends. They are learning-only demo values — never use them in a real app.
 
-For Redis in production, first add the package, then replace `AddDistributedMemoryCache()` in `Program.cs` with `AddStackExchangeRedisCache()` and set `Redis:Connection` in config. No other code changes.
+For Redis in production, first add the package, then replace `AddDistributedMemoryCache()` in `Program.cs` with `AddStackExchangeRedisCache()` and set `Redis:Connection` in config. The cache API code stays the same; the version counter must live in the shared store (Redis) before invalidation works across instances — cross-instance staleness is capped only by the 60s TTL.
 
 ```bash
 dotnet add package Microsoft.Extensions.Caching.StackExchangeRedis
@@ -112,7 +112,8 @@ curl -X POST http://localhost:5000/orders \
   -d '{"id":999,"total":10.00,"email":"sara@example.com"}'
 
 # Order 998 always fails: after 3 tries it lands in the dead-letter queue.
-# Wait about 10 seconds, then read it back as admin (reading clears it).
+# Wait about 10 seconds, then read it back as admin (reading only peeks —
+# acknowledge it with POST /admin/dead-letters/998/acknowledge after you fix the cause).
 curl -X POST http://localhost:5000/orders \
   -H "Authorization: Bearer <TOKEN>" \
   -H "Content-Type: application/json" \
@@ -159,7 +160,7 @@ In Visual Studio Code, the REST Client extension can run this file. In Visual St
 - **Short token life.** Tokens live for 15 minutes. There are no refresh tokens here. A real app needs refresh tokens with rotation and a revoke plan — see note 01. I never store a token in `localStorage`.
 - **Never log a token.** Do not log the full token, and do not put a token in a URL.
 - **Cache is not a database.** The product list in memory is demo data. The cache is only a fast copy. The real data source must be a database in production.
-- **Login is rate-limited (5 tries per minute per IP).** Background jobs run in this project: `POST /orders` saves the order and enqueues an `EmailJob`; `EmailWorker` sends it with up to 3 tries (2 seconds, then 4 seconds), logs each try, and after the third failure the job lands in the dead-letter queue, which I read at `GET /admin/dead-letters` (admin only, reading clears it). Order 999 fails the first try on purpose, so I can watch a retry in the logs; order 998 always fails, so I can watch a job land in the dead-letter queue. Jobs live only in memory: a restart loses queued jobs, so I never use this for money-critical work — for that I use Hangfire or a message queue.
+- **Login is rate-limited (5 tries per minute per IP).** Background jobs run in this project: `POST /orders` saves the order and enqueues an `EmailJob`; `EmailWorker` sends it with up to 3 tries (2 seconds, then 4 seconds), logs each try, and after the third failure the job lands in the dead-letter queue, which I peek at with `GET /admin/dead-letters` (admin only; reading never clears it — I acknowledge an entry with `POST /admin/dead-letters/{id}/acknowledge` after I fixed its cause). Order 999 fails the first try on purpose, so I can watch a retry in the logs; order 998 always fails, so I can watch a job land in the dead-letter queue. Jobs live only in memory: a restart loses queued jobs, so I never use this for money-critical work — for that I use Hangfire or a message queue.
 
 ## 5 Decisions I Made
 
@@ -167,8 +168,8 @@ In Visual Studio Code, the REST Client extension can run this file. In Visual St
 
 2. **Role check on the server, plus ownership check for orders.** `RequireAuthorization("AdminOnly")` runs before the handler, so a forgotten check inside the handler cannot open an admin endpoint. For orders, the role alone is not enough: a User can read only their own order, checked against the user id from the signed token, never from client input.
 
-3. **Cache with `IDistributedCache` and invalidation on every write.** The code uses an interface, so local work uses in-memory cache and production uses Redis with no code change. Every write clears the `products:all` key, so a price change shows at once. A 60-second expiry is a safety net: even if a clear is missed, stale data lasts at most one minute. The list endpoint caches one page of DTOs at a time, answers `X-Cache: HIT` / `MISS` so I can see the cache working, and falls back to the source when the cache is down. A short lock stops a stampede: only one request rebuilds a page.
+3. **Cache with `IDistributedCache` and invalidation on every write.** The code uses an interface, so local work uses in-memory cache and production uses Redis with the cache API code unchanged — the version counter lives in the shared store, so invalidation works across instances. Every write clears the `products:all` key, so a price change shows at once. A 60-second expiry is a safety net: even if a clear is missed, stale data lasts at most one minute. The list endpoint caches one page of DTOs at a time, answers `X-Cache: HIT` / `MISS` so I can see the cache working, and falls back to the source when the cache is down. A short lock stops a stampede: only one request rebuilds a page.
 
 4. **Thread-safe demo store, and uploads that check first.** Products and orders live in a `ConcurrentDictionary`, not a shared `List`, because many requests read and write them at the same time. A `PUT` with a different id in the body than in the URL is rejected instead of silently saving the wrong product. An image upload checks that the product exists before it accepts any file, and the file is served back only through a controlled download endpoint with the right content type.
 
-5. **Order emails run in a background worker, not in the request.** `POST /orders` saves the order and enqueues an `EmailJob` in a bounded `Channel` (100 jobs, the writer waits when it is full), then returns `201` at once. `EmailWorker` sends each email with up to 3 tries, waits 2 seconds then 4 seconds, and logs every try; after the third failure the job lands in the dead-letter queue, which I read at `GET /admin/dead-letters` (admin only). A shutdown cancels the token, and the worker rethrows `OperationCanceledException` instead of logging a fake retry. The queue is in memory, so a restart loses queued jobs — that is fine for learning, and it is why I never use this shape for money-critical work.
+5. **Order emails run in a background worker, not in the request.** `POST /orders` saves the order and enqueues an `EmailJob` in a bounded `Channel` (100 jobs, the writer waits when it is full), then returns `201` at once. `EmailWorker` sends each email with up to 3 tries, waits 2 seconds then 4 seconds, and logs every try; after the third failure the job lands in the dead-letter queue, which I peek at with `GET /admin/dead-letters` (admin only; reading never clears it — I acknowledge an entry with `POST /admin/dead-letters/{id}/acknowledge` after I fixed its cause). A shutdown cancels the token, and the worker rethrows `OperationCanceledException` instead of logging a fake retry. The queue is in memory, so a restart loses queued jobs — that is fine for learning, and it is why I never use this shape for money-critical work.

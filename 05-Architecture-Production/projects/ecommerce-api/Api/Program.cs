@@ -13,11 +13,14 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading.RateLimiting;
 using EcommerceApi.Data;
 using EcommerceApi.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -96,6 +99,60 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy("Admin", policy => policy.RequireRole("Admin"));
 
+// --- Demo login passwords: I hash each configured demo password once
+// here, at startup, with PasswordHasher, and keep only the hash in
+// memory. The plain password never lives past this point, and login
+// verifies against the hash. I never compare a password with ==, and
+// I never store a plain-text password. A missing password means that
+// demo user cannot log in, and I say so loudly.
+var passwordHasher = new PasswordHasher<DemoUser>();
+
+DemoUser? LoadDemoUser(string username, string configKey, string role)
+{
+    var password = builder.Configuration[$"DemoAuth:{configKey}"];
+    if (string.IsNullOrWhiteSpace(password))
+    {
+        Console.WriteLine($"WARNING: DemoAuth:{configKey} is not set. Demo login for '{username}' is off. Set it with the DemoAuth__{configKey} environment variable, user secrets, or the local appsettings.Development.json (never committed).");
+        return null;
+    }
+
+    var user = new DemoUser(username, string.Empty, role);
+    return user with { Password = passwordHasher.HashPassword(user, password) };
+}
+
+var adminUser = LoadDemoUser("admin", "AdminPassword", "Admin");
+var customerUser = LoadDemoUser("customer", "CustomerPassword", "Customer");
+
+// Rate limiting: login is the first target for bots, so it gets a
+// strict limit. Over the limit the API returns 429 with a Retry-After
+// header, so a good client knows when to try again.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, token) =>
+    {
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+        {
+            context.HttpContext.Response.Headers.RetryAfter =
+                ((int)retryAfter.TotalSeconds).ToString();
+        }
+        context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        context.HttpContext.Response.ContentType = "application/json";
+        await context.HttpContext.Response.WriteAsync(
+            "{\"Error\":\"Too many requests. Try again later.\"}", token);
+    };
+
+    options.AddPolicy("login", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+});
+
 var app = builder.Build();
 
 // --- Persistence: in Development I create the local database file if it is
@@ -163,6 +220,7 @@ if (!app.Environment.IsDevelopment())
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 app.Map("/error", () => Results.Problem("Something went wrong. Please try again."));
 
@@ -178,19 +236,27 @@ app.MapGet("/health", () => Results.Ok(new
 // DemoAuth:CustomerPassword): user secrets, env vars
 // (DemoAuth__AdminPassword / DemoAuth__CustomerPassword), or the local
 // appsettings.Development.json, which holds dev-only defaults and is
-// never committed. No password lives in this code. A missing password
-// means login is off, and I say so loudly. In Production that is the
-// only behavior; in Development the local file supplies the defaults.
+// never committed. No password lives in this code: each password was
+// hashed once at startup (see LoadDemoUser above) and login verifies
+// against the hash. A missing password means that demo user cannot
+// log in. In Production that is the only behavior; in Development
+// the local file supplies the defaults.
 app.MapPost("/auth/login", (LoginRequest request, TimeProvider time) =>
 {
-    var (adminPassword, customerPassword) = GetDemoPasswords(app);
-    var role = request.Username switch
+    // VerifyHashedPassword throws on a null password, and an empty
+    // password is never a match anyway: both are a plain 401.
+    if (string.IsNullOrEmpty(request.Password))
+        return Results.Json(new { Error = "Invalid login." }, statusCode: 401);
+
+    var user = request.Username switch
     {
-        "admin" when PasswordMatches(request.Password, adminPassword) => "Admin",
-        "customer" when PasswordMatches(request.Password, customerPassword) => "Customer",
+        "admin" when adminUser is not null
+            && passwordHasher.VerifyHashedPassword(adminUser, adminUser.Password, request.Password) != PasswordVerificationResult.Failed => adminUser,
+        "customer" when customerUser is not null
+            && passwordHasher.VerifyHashedPassword(customerUser, customerUser.Password, request.Password) != PasswordVerificationResult.Failed => customerUser,
         _ => null
     };
-    if (role is null)
+    if (user is null)
         return Results.Json(new { Error = "Invalid login." }, statusCode: 401);
 
     // The token carries the short names "sub" (the user name here) and
@@ -198,8 +264,8 @@ app.MapPost("/auth/login", (LoginRequest request, TimeProvider time) =>
     // RoleClaimType = "role", so RequireRole below reads the "role" claim.
     var claims = new[]
     {
-        new Claim(JwtRegisteredClaimNames.Sub, request.Username),
-        new Claim("role", role)
+        new Claim(JwtRegisteredClaimNames.Sub, user.UserName),
+        new Claim("role", user.Role)
     };
     var token = new JwtSecurityToken(
         issuer: jwtIssuer,
@@ -209,8 +275,8 @@ app.MapPost("/auth/login", (LoginRequest request, TimeProvider time) =>
         signingCredentials: new SigningCredentials(
             new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)), SecurityAlgorithms.HmacSha256));
     var tokenText = new JwtSecurityTokenHandler().WriteToken(token);
-    return Results.Ok(new { accessToken = tokenText, expiresInMinutes = 15, role });
-});
+    return Results.Ok(new { accessToken = tokenText, expiresInMinutes = 15, role = user.Role });
+}).RequireRateLimiting("login");
 
 app.MapGet("/products", async (EcommerceService service, int page = 1, int pageSize = 20) =>
     Results.Ok(await service.GetProductsAsync(page, pageSize)));
@@ -248,11 +314,21 @@ app.MapDelete("/products/{id:guid}", async (EcommerceService service, Guid id) =
     await service.DeleteProductAsync(id) ? Results.NoContent() : Results.NotFound(new { Error = "Product was not found." }))
     .RequireAuthorization("Admin");
 
-app.MapPost("/orders", async (EcommerceService service, CreateOrderRequest request) =>
+app.MapPost("/orders", async (EcommerceService service, CreateOrderRequest request, ClaimsPrincipal user) =>
 {
+    // The owner's id is the short "sub" claim from the token.
+    // Nominal ownership: the demo login has one shared "customer"
+    // account, so every customer order carries sub "customer" today.
+    // The shape is still right — one caller, one owner per order —
+    // and a real user store gives each caller their own sub without
+    // changing this code.
+    var userId = user.FindFirstValue("sub");
+    if (string.IsNullOrEmpty(userId))
+        return Results.Json(new { Error = "User id not found in token." }, statusCode: 401);
+
     try
     {
-        var order = await service.CreateOrderAsync(request);
+        var order = await service.CreateOrderAsync(request, userId);
         return Results.Created($"/orders/{order.Id}", order);
     }
     catch (ArgumentException)
@@ -269,17 +345,19 @@ app.MapPost("/orders", async (EcommerceService service, CreateOrderRequest reque
     }
 }).RequireAuthorization();
 
-app.MapGet("/orders", async (EcommerceService service, int page = 1, int pageSize = 20) =>
-    Results.Ok(await service.ListOrdersAsync(page, pageSize)));
+app.MapGet("/orders", async (EcommerceService service, ClaimsPrincipal user, int page = 1, int pageSize = 20) =>
+    Results.Ok(await service.ListOrdersAsync(page, pageSize, user.FindFirstValue("sub"), user.IsInRole("Admin"))))
+    .RequireAuthorization();
 
-app.MapGet("/orders/{id:guid}", async (EcommerceService service, Guid id) =>
-    await service.GetOrderAsync(id) is { } order ? Results.Ok(order) : Results.NotFound(new { Error = "Order was not found." }));
+app.MapGet("/orders/{id:guid}", async (EcommerceService service, ClaimsPrincipal user, Guid id) =>
+    await service.GetOrderAsync(id, user.FindFirstValue("sub"), user.IsInRole("Admin")) is { } order ? Results.Ok(order) : Results.NotFound(new { Error = "Order was not found." }))
+    .RequireAuthorization();
 
-app.MapPost("/orders/{id:guid}/cancel", async (EcommerceService service, Guid id) =>
+app.MapPost("/orders/{id:guid}/cancel", async (EcommerceService service, ClaimsPrincipal user, Guid id) =>
 {
     try
     {
-        var order = await service.CancelOrderAsync(id);
+        var order = await service.CancelOrderAsync(id, user.FindFirstValue("sub"), user.IsInRole("Admin"));
         return order is null ? Results.NotFound(new { Error = "Order was not found." }) : Results.Ok(order);
     }
     catch (InvalidOperationException)
@@ -290,35 +368,12 @@ app.MapPost("/orders/{id:guid}/cancel", async (EcommerceService service, Guid id
 
 app.Run();
 
-(string Admin, string Customer) GetDemoPasswords(WebApplication application)
-{
-    string GetPassword(string key)
-    {
-        var value = application.Configuration[$"DemoAuth:{key}"];
-        if (!string.IsNullOrWhiteSpace(value))
-            return value;
-        Console.WriteLine($"WARNING: DemoAuth:{key} is not set. Demo login is off. Set it with the DemoAuth__{key} environment variable, user secrets, or the local appsettings.Development.json (never committed).");
-        return string.Empty; // No configured password: login stays off.
-    }
-
-    return (GetPassword("AdminPassword"), GetPassword("CustomerPassword"));
-}
-
-static bool PasswordMatches(string given, string expected)
-{
-    if (string.IsNullOrEmpty(expected) || string.IsNullOrEmpty(given))
-        return false;
-    // FixedTimeEquals throws when the two arrays have different lengths,
-    // so I compare SHA-256 hashes instead: two hashes are always 32 bytes,
-    // and a wrong password of any length returns 401, never a 500.
-    return CryptographicOperations.FixedTimeEquals(
-        SHA256.HashData(Encoding.UTF8.GetBytes(given)),
-        SHA256.HashData(Encoding.UTF8.GetBytes(expected)));
-}
-
 // This class makes Program testable from a test project.
 public partial class Program
 {
 }
 
 public sealed record LoginRequest(string Username, string Password);
+
+// DemoUser.Password holds the PasswordHasher hash, never a plain password.
+public sealed record DemoUser(string UserName, string Password, string Role);

@@ -69,3 +69,6 @@ desktop.ini
 # Logs
 *.log
 logs/
+
+# Uploaded files (local dev only, never commit real uploads)
+uploads/

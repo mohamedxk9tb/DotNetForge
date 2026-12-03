@@ -3,12 +3,15 @@
 #   .\scripts\run-examples.ps1 -Help
 #   .\scripts\run-examples.ps1 -List
 #   .\scripts\run-examples.ps1 -Level 3 -Example 04-good-queries-n-plus-1
-#   .\scripts\run-examples.ps1 -Level 2 -Example 01-minimal-api-vs-controller
+#   .\scripts\run-examples.ps1 -Level 1 -Example 01-types-and-nullable
 #
 # NOTE: the examples are short code snippets, not runnable projects.
 # A single .cs file runs with dotnet-script (install once:
 # dotnet tool install -g dotnet-script). A snippet that has no '#r nuget'
 # line needs no packages. A folder example runs with plain 'dotnet run'.
+# Level 2 examples are the exception: they are Program.cs excerpts that
+# only build inside a project created with `dotnet new web`, so this
+# script refuses them — create the project and replace Program.cs instead.
 #
 # The script finds the example under the level's examples/
 # directory and runs it with `dotnet run`.
@@ -39,7 +42,7 @@ Parameters:
 
 Examples:
   .\scripts\run-examples.ps1 -Level 3 -Example 04-good-queries-n-plus-1
-  .\scripts\run-examples.ps1 -Level 2 -Example 01-minimal-api-vs-controller
+  .\scripts\run-examples.ps1 -Level 1 -Example 01-types-and-nullable
   .\scripts\run-examples.ps1 -List
 "@
 }
@@ -93,6 +96,19 @@ if ($null -eq $levelDir) {
     exit 1
 }
 
+# Level 2 examples are Program.cs excerpts, not standalone files: they only
+# build inside a project created with `dotnet new web`, so neither
+# `dotnet run` nor dotnet-script can run them from the examples folder.
+if ($Level -eq 2) {
+    Write-Error "Level 2 examples are Program.cs excerpts, not standalone files."
+    Write-Error "Run one like this instead:"
+    Write-Error "  dotnet new web -n MyExample"
+    Write-Error "  cd MyExample"
+    Write-Error "  # replace Program.cs with $($levelDir.FullName)\examples\$Example.cs, then:"
+    Write-Error "  dotnet run"
+    exit 1
+}
+
 $targetFile = Join-Path $levelDir.FullName "examples\$Example.cs"
 $targetDir = Join-Path $levelDir.FullName "examples\$Example"
 
@@ -119,6 +135,7 @@ if (Test-Path $targetDir -PathType Container) {
         Write-Host "  dotnet tool install -g dotnet-script"
         Write-Host "Then run:"
         Write-Host "  dotnet-script `"$targetFile`""
+        exit 1
     }
 } else {
     Write-Error "Example '$Example' not found in $($levelDir.FullName)\examples\. Try: .\scripts\run-examples.ps1 -List"

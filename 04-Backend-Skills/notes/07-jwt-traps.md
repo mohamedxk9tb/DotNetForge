@@ -2,11 +2,11 @@
 
 ## TL;DR
 
-Three small defaults broke my auth: an expired token still worked for 5 minutes, I read the wrong claim name for my user id, and I could not test expiry at all. I set `ClockSkew` to zero, mint short claim names and read them back by those names, and read time from `TimeProvider`.
+Three small defaults broke my auth: an expired token still worked for 5 minutes, I read the wrong claim name for my user id, and I could not test expiry at all. I set `ClockSkew` to zero, mint short claim names, and read time from `TimeProvider`.
 
 ## The problem I hit
 
-I logged a user out, then called an endpoint with their old token. It worked — the token had expired 3 minutes earlier. Then `User.FindFirst("sub")` gave null: my token never carried `sub` at all, because I had minted it with `ClaimTypes.NameIdentifier`, so it carried the long name instead. Then I wrote an expiry test and could not make time pass without a real wait. Three traps, one note.
+I logged a user out, then called an endpoint with their old token. It worked — the token had expired 3 minutes earlier. Then `User.FindFirst("sub")` gave null: my token never carried `sub` at all, because I had minted it with `ClaimTypes.NameIdentifier` — it carried the long name instead. Then I wrote an expiry test and could not make time pass without a real wait. Three traps, one note.
 
 ## How it works
 
@@ -16,11 +16,11 @@ I logged a user out, then called an endpoint with their old token. It worked —
 
 ### Claim mapping: claims arrive as I wrote them
 
-`MapInboundClaims` is true by default, so the handler replaces JWT claims on the way in: `sub` is replaced by `ClaimTypes.NameIdentifier` and `role` by `ClaimTypes.Role` — each claim is kept under one name only, the long one, never under two names. Then `User.FindFirst("sub")` returns null. I set `options.MapInboundClaims = false`, so claims arrive exactly as I wrote them in the token — no renaming. But that alone does not fix a wrong name: my token must actually carry `sub` and `role`. I mint them with `JwtRegisteredClaimNames.Sub` and `"role"`, and read them back with `FindFirstValue("sub")` and `FindFirstValue("role")`. I also set `NameClaimType = "sub"` and `RoleClaimType = "role"`, so `IsInRole`, `RequireRole`, and SignalR's `Context.UserIdentifier` all work from the same short names. If a token from outside carries the long names instead, I read those long names — or point `NameClaimType` and `RoleClaimType` at them.
+`MapInboundClaims` is true by default, so the handler replaces JWT claims on the way in: `sub` is replaced by `ClaimTypes.NameIdentifier` and `role` by `ClaimTypes.Role` — each claim kept under one name only, the long one, never under two. Then `User.FindFirst("sub")` returns null. I set `options.MapInboundClaims = false`, so claims arrive exactly as I wrote them in the token — no renaming. But that alone does not fix a wrong name: my token must carry `sub` and `role`. I mint them with `JwtRegisteredClaimNames.Sub` and `"role"`, and read them back with `FindFirstValue("sub")` and `FindFirstValue("role")`. I also set `NameClaimType = "sub"` and `RoleClaimType = "role"`, so `IsInRole`, `RequireRole`, and SignalR's `Context.UserIdentifier` all work from the same names. If a token from outside carries the long names instead, I read those long names — or point `NameClaimType` and `RoleClaimType` at them.
 
 ### The clock: I inject it, I freeze it in tests
 
-`DateTime.UtcNow` cannot be frozen in a test, so an expiry test needs a real wait or a hack. I inject `TimeProvider` (`TimeProvider.System`) and read `_time.GetUtcNow()` when I sign a token. In tests I swap in a `FakeTimeProvider` and move time forward — no waiting.
+`DateTime.UtcNow` cannot be frozen in a test, so an expiry test needs a real wait or a hack. I inject `TimeProvider` (`TimeProvider.System`) and read `_time.GetUtcNow()` when I sign a token. In tests I swap in `FakeTimeProvider` and move time forward — no waiting.
 
 ```csharp
 // The secret comes from config (User Secrets in dev), never from code.
@@ -54,7 +54,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 ## What can go wrong
 
 - I set `ClockSkew` to zero but my servers drift by minutes. Good tokens fail. I sync clocks instead of adding skew back.
-- I turn mapping off but my token still carries the long `ClaimTypes.*` names, so `sub` finds nothing. I mint `sub` and `role` and read them by those names — one rule, everywhere.
+- I turn mapping off but my token still carries the long `ClaimTypes.*` names, so `sub` finds nothing. I mint `sub` and `role` and read them by those names — one rule.
 - I inject `TimeProvider` in the service but call `DateTime.UtcNow` in one handler. That handler is untestable — I search for `DateTime.UtcNow` and replace every use.
 
 > ⚠️ **Watch out:** `ClockSkew = TimeSpan.Zero` does not fix a broken clock: if my server clock is 10 minutes behind, good tokens fail and expired tokens pass. I fix the clock, not the setting.
@@ -70,8 +70,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 ## Try it
 
-1. I log in, move fake time forward 16 minutes in a test, and call `/me` at once. With zero skew it fails at once, not 5 minutes later. I never wait 15 real minutes.
-2. I decode the token, check it carries `sub` and `role`, then read `User.FindFirst("sub")` in a test endpoint. With mapping off and the token minted with `sub`, it finds the claim.
+1. I log in, move fake time forward 16 minutes in a test, and call `/me` at once. With zero skew it fails at once, not 5 minutes later. I never wait 15 minutes.
+2. I decode the token, check it carries `sub` and `role`, then read `User.FindFirst("sub")` in a test endpoint. With mapping off and `sub` minted, it finds the claim.
 3. I write a test with `FakeTimeProvider`, move time forward 16 minutes, and check validation rejects the token.
 
 The test endpoint for Try-it 2:

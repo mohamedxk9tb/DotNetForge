@@ -52,6 +52,11 @@ public sealed class StoreApiFactory : WebApplicationFactory<Program>
     {
         using var scope = Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<StoreDbContext>();
+        // Fresh database for every test: I delete it, rebuild it from
+        // migrations, and seed it again, so no test ever sees rows
+        // another test created. Without this, a test that creates a
+        // product changes the total the next test counts.
+        await db.Database.EnsureDeletedAsync();
         await db.Database.MigrateAsync();
         await SeedData.SeedAsync(db);
     }
@@ -126,14 +131,32 @@ public sealed class StoreApiTests : IClassFixture<StoreApiFactory>, IAsyncLifeti
     [Fact]
     public async Task GetProducts_ReturnsPagedResultWithTotalCount()
     {
-        // TotalCount is "at least 8": another test in this class may
-        // have created a product already. The page size is exact.
+        // The database is reset before every test (see
+        // StoreApiFactory.SeedAsync), so the total is exactly the
+        // 8 seeded products — no test can leak rows into this one.
         var page = await _client.GetFromJsonAsync<PagedJson>("/products?page=1&pageSize=5", JsonOptions);
 
         Assert.NotNull(page);
-        Assert.True(page.TotalCount >= 8);
+        Assert.Equal(8, page.TotalCount);
         Assert.Equal(5, page.Items.Count);
         Assert.Equal(1, page.Page);
+    }
+
+    [Fact]
+    public async Task GetProducts_HugePage_ReturnsEmptyPage_NotPageOneRows()
+    {
+        // page=42949674 makes (page - 1) * pageSize wrap to a
+        // negative offset (-2147483646), and a wrapped offset used
+        // to return page 1's rows again. Past the last row I get an
+        // empty page with the page I asked for. The API seeds exactly
+        // 8 demo products, so the old code would return all 8 here.
+        var page = await _client.GetFromJsonAsync<PagedJson>("/products?page=42949674&pageSize=50", JsonOptions);
+
+        Assert.NotNull(page);
+        Assert.Empty(page.Items);
+        Assert.Equal(8, page.TotalCount);
+        Assert.Equal(42949674, page.Page);
+        Assert.Equal(50, page.PageSize);
     }
 
     [Fact]

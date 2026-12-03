@@ -83,6 +83,7 @@ I add it to [`resources.md`](resources.md) or to `tools/resources/books.md` / `t
 - [ ] My note is 300–600 words, and never over 800.
 - [ ] My note has exactly 3 callouts, in the right places.
 - [ ] My code runs, my `.http` file matches real endpoints, and my test checks a real behavior.
+- [ ] I ran the full local check before I sent this change, and it passed: `dotnet build DotNetForge.sln`, then `dotnet test`, then a separate `dotnet build` of `06-Beyond-the-Roadmap/projects/signalr-order-status/` (that project is outside the solution, so the solution build never builds it — I build it on its own so a break there cannot hide).
 - [ ] I opened every link I added, and it works.
 - [ ] I added no secret, no meta file, and no GitHub Actions workflow.
 - [ ] If I fixed a technical flaw, I logged it in `tools/what-i-got-wrong.md` first.

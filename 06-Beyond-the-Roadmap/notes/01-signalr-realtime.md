@@ -28,7 +28,7 @@ public sealed class OrdersHub(IOrderStore store) : Hub
         // I check ownership on the server. A client can call any hub method
         // with any Id, so I never trust the orderId it sends me.
         // Context.UserIdentifier is the "sub" claim: my token carries the
-        // user id as "sub", and validation sets NameClaimType = "sub".
+        // user id as "sub", and my provider in Program.cs reads "sub".
         var userId = Context.UserIdentifier
             ?? throw new HubException("Unknown user.");
         if (!await OrderBelongsToUserAsync(orderId, userId))
@@ -54,7 +54,17 @@ public sealed class OrdersHub(IOrderStore store) : Hub
 // In Program.cs:
 builder.Services.AddSingleton<IOrderStore, InMemoryOrderStore>();
 builder.Services.AddSignalR();
+builder.Services.AddSingleton<IUserIdProvider, SubUserIdProvider>();
 app.MapHub<OrdersHub>("/hubs/orders");
+
+// SignalR's own provider reads only the NameIdentifier claim, which my
+// tokens never carry. Mine reads "sub" instead, so Context.UserIdentifier
+// is the user id from the token.
+public sealed class SubUserIdProvider : IUserIdProvider
+{
+    public string? GetUserId(HubConnectionContext connection)
+        => connection.User?.FindFirstValue("sub");
+}
 
 // Send from anywhere (for example, an order service):
 public sealed class OrderNotifier(IHubContext<OrdersHub> hub)
@@ -78,7 +88,7 @@ sequenceDiagram
     Note over C: Reconnect: reload state, missed messages are lost
 ```
 
-Read the diagram: the client joins the group only after the hub checks ownership, and the notifier sends `OrderStatusChanged` to that group alone. Remember the ownership check and the state reload after a reconnect — missed messages are lost.
+Read the diagram: the client joins the group only after the hub checks ownership, and the notifier sends `OrderStatusChanged` to that group alone. Remember to reload state after a reconnect — missed messages are lost.
 
 The client reconnects and reloads the order state. The `signalR` object below comes from the SignalR JavaScript library — I load it from a CDN, or install it with `npm i @microsoft/signalr` and bundle it:
 
@@ -122,8 +132,8 @@ The walkthrough:
 
 - `OrdersHub : Hub` is the SignalR hub. Clients connect to it.
 - `[Authorize]` on the hub means no anonymous client can call a hub method.
-- `JoinOrderGroup` checks ownership, then puts one connection into a group named after the order, so only that buyer gets it. The check reads the order from `IOrderStore` — the demo keeps two orders, order-1 owned by alice and order-2 owned by bob — and an admin may join any order's group.
-- `Context.UserIdentifier` is the `sub` claim: validation sets `NameClaimType = "sub"`, so it matches the order owner id.
+- `JoinOrderGroup` checks ownership, then puts one connection into a group named after the order, so only that buyer gets it. The check reads the order from `IOrderStore` (order-1 is alice's, order-2 is bob's), and an admin may join any order's group.
+- `Context.UserIdentifier` is `sub`: my provider reads it, so it matches the order owner id.
 - The connection sends the token with `accessTokenFactory`: the hub has `[Authorize]`, and a snippet without it gets 401.
 - `AddSignalR()` registers SignalR. `MapHub<OrdersHub>("/hubs/orders")` sets the URL.
 - `.withAutomaticReconnect()` retries the connection. `onreconnected` reloads the state — missed messages are lost.
@@ -146,6 +156,7 @@ builder.Services.AddSignalR()
 - **No backplane on many servers.** A client on server 2 never gets server 1's messages. Users see missing updates. Ten servers need a backplane, like Redis.
 - **Sending to everyone.** `Clients.All` on every small event floods 10,000 clients. I use groups.
 - **No auth on the hub.** Anyone can join any group and read other people's orders. I check the user in the group method and add `[Authorize]`.
+- **One ship must win.** This in-memory store is single-process, so the check and the change must be atomic: `TrySetStatus` ships only a Created order.
 
 ## When to use it
 

@@ -22,9 +22,14 @@ public async Task<PagedResult<ProductDto>> GetProductsAsync(
 
     if (!string.IsNullOrWhiteSpace(search))
     {
-        // LIKE is case-insensitive on SQLite, and the NOCASE index on
-        // Product.Name makes the search use it. I never call ToLower() on
-        // the column: it would stop the index and force a full table scan.
+        // LIKE is case-insensitive on SQLite. But my term starts
+        // with %, so this search scans the table: the NOCASE index
+        // on Product.Name only helps a prefix search (term%), not
+        // a %term% search. I keep the % on both sides on purpose:
+        // "phone" must still match "iPhone". At real size I need
+        // full-text search (see below). I never call ToLower() on
+        // the column: it would stop the index from being used
+        // where it could help.
         var clean = search.Trim();
         if (clean.Length > 100) clean = clean[..100];
         var term = $"%{clean}%";
@@ -38,12 +43,21 @@ public async Task<PagedResult<ProductDto>> GetProductsAsync(
 
     var totalCount = await query.CountAsync();
 
-    var items = await query
-        .OrderBy(p => p.Id)
-        .Skip((page - 1) * pageSize)
-        .Take(pageSize)
-        .Select(p => new ProductDto(p.Id, p.Name, p.Price, p.Category!.Name))
-        .ToListAsync();
+    // I compute the offset in long: (page - 1) * pageSize passes
+    // int.MaxValue for a huge page, and a wrapped-around negative
+    // offset would silently return page 1's rows again. Past the
+    // last row, I return an empty page with the requested page
+    // number, not page 1's rows.
+    var offset = (long)(page - 1) * pageSize;
+
+    var items = offset >= totalCount
+        ? new List<ProductDto>()
+        : await query
+            .OrderBy(p => p.Id)
+            .Skip((int)offset)
+            .Take(pageSize)
+            .Select(p => new ProductDto(p.Id, p.Name, p.Price, p.Category!.Name))
+            .ToListAsync();
 
     return new PagedResult<ProductDto>(items, totalCount, page, pageSize);
 }
@@ -51,7 +65,7 @@ public async Task<PagedResult<ProductDto>> GetProductsAsync(
 public record PagedResult<T>(List<T> Items, int TotalCount, int Page, int PageSize);
 ```
 
-`Math.Clamp(pageSize, 1, 50)` stops a client from asking for 100,000 rows. `OrderBy(p => p.Id)` gives a stable order: without it, pages overlap and rows repeat. `Skip` and `Take` become `LIMIT` and `OFFSET` in SQLite, and `OFFSET` / `FETCH` in SQL Server. Nothing materializes the page until `ToListAsync` — but `CountAsync` runs its own query first, so the page costs two queries: the count, then the rows. The response carries the total count, so the client can show pages and know when to stop.
+`Math.Clamp(pageSize, 1, 50)` stops a client from asking for 100,000 rows. `OrderBy(p => p.Id)` gives a stable order: without it, pages overlap and rows repeat. `Skip` and `Take` become `LIMIT` and `OFFSET` in SQLite, and `OFFSET` / `FETCH` in SQL Server. Nothing materializes the page until `ToListAsync` — but `CountAsync` runs its own query first, so the page costs two queries: the count, then the rows. The response carries the total count, so the client can show pages and know when to stop. I compute the offset in `long`: for a huge page, `(page - 1) * pageSize` passes `int.MaxValue` and wraps around, so past the last row I return an empty page instead of page 1's rows.
 
 > 💡 **Why this matters:** the filter must run before `Skip` / `Take` and before `ToListAsync` — filtering after loads the whole table first, the same bug as returning everything.
 
@@ -73,6 +87,27 @@ public async Task<List<ProductDto>> GetNextPageAsync(
         .ToListAsync();
 }
 ```
+
+### At real size, I switch `%term%` to full-text search
+
+The `%term%` search above scans the whole table: no plain index can help a term that starts with `%`. On SQLite I reach for FTS5 — a virtual table that indexes the words in `Name`, not the rows. This is a sketch, not the full setup: I fill the table once from `Products`, and I rebuild it when products change.
+
+```csharp
+// One-time setup: a virtual table that indexes the words in Name.
+db.Database.ExecuteSqlRaw("CREATE VIRTUAL TABLE ProductSearch USING fts5(Name)");
+db.Database.ExecuteSqlRaw("INSERT INTO ProductSearch(Name) SELECT Name FROM Products");
+
+// Search: MATCH uses the word index instead of scanning the table.
+// I clean the term first: MATCH has its own special characters,
+// and a raw user term can break the query.
+var names = await db.Database
+    .SqlQueryRaw<string>(
+        "SELECT Name FROM ProductSearch WHERE ProductSearch MATCH {0}", clean)
+    .ToListAsync();
+query = query.Where(p => names.Contains(p.Name));
+```
+
+I keep the `%term%` LIKE search while the table is small, and I move to FTS5 when the scan starts to hurt.
 
 ## What can go wrong
 

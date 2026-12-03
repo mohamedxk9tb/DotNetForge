@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.15" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.15" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.15" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.2" />
     <PackageReference Include="xunit" Version="2.9.2" />
@@ -33,6 +34,25 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\03-EF-Core-Data\projects\store-api\StoreApi.csproj" />
+    <!-- Aliases="SignalRDemo": the signalr-order-status project also
+         defines a global `Program` class, just like store-api, so the
+         two would be ambiguous in this test project. The alias keeps
+         the SignalR Program reachable only as SignalRDemo::Program
+         (see SignalRApiTests.cs). The project is NOT in
+         DotNetForge.sln, so it is referenced directly, never added
+         to the solution. -->
+    <ProjectReference Include="..\..\06-Beyond-the-Roadmap\projects\signalr-order-status\SignalR.csproj" Aliases="SignalRDemo" />
+    <ProjectReference Include="..\..\05-Architecture-Production\projects\ecommerce-api\EcommerceApi.csproj" Aliases="EcommerceApi" />
+    <!-- TodoApi and AuthStoreApi are referenced with an extern alias each:
+         all three APIs define their entry point as `Program` in the global
+         namespace, so without the alias the name is ambiguous and the
+         Todo/Auth factories would bind to the wrong Program. The test
+         files use `extern alias TodoApi;` / `extern alias AuthStoreApi;`
+         and `TodoApi::Program` / `AuthStoreApi::Program`. Added 2026-12-03
+         for the pagination-overflow tests in TodoApiTests.cs and
+         AuthStoreApiTests.cs (DF-012). -->
+    <ProjectReference Include="..\..\02-ASPNET-Core\projects\todo-api\TodoApi.csproj" Aliases="TodoApi" />
+    <ProjectReference Include="..\..\04-Backend-Skills\projects\auth-store-api\AuthStoreApi.csproj" Aliases="AuthStoreApi" />
   </ItemGroup>
 
 </Project>

@@ -14,15 +14,30 @@ public static class FileUpload
     private static readonly string[] AllowedExtensions = [".jpg", ".jpeg", ".png"];
     private const long MaxSizeBytes = 2 * 1024 * 1024;
 
-    public static bool IsImageHeader(byte[] header)
+    // The request limit is the file limit plus 64 KB of multipart
+    // overhead (headers and boundaries): a request limit set exactly
+    // equal to the file limit rejects a legal exactly-2 MB file.
+    // The Length check below stays the authoritative file limit.
+    private const long MaxRequestBytes = MaxSizeBytes + 64 * 1024;
+
+    // A prefix/signature check, not a full decode: PNG needs its full
+    // 8-byte signature, and the bytes must match the extension — PNG
+    // bytes with a .jpg name fail, and JPEG bytes with a .png name fail.
+    public static bool IsImageHeader(byte[] header, int read, string extension)
     {
-        // JPEG starts with FF D8 FF. PNG starts with 89 50 4E 47.
-        var isJpeg = header.Length >= 3
+        // JPEG starts with FF D8 FF. PNG starts with 89 50 4E 47 0D 0A 1A 0A.
+        var isJpeg = read >= 3
             && header[0] == 0xFF && header[1] == 0xD8 && header[2] == 0xFF;
-        var isPng = header.Length >= 4
+        var isPng = read >= 8
             && header[0] == 0x89 && header[1] == 0x50
-            && header[2] == 0x4E && header[3] == 0x47;
-        return isJpeg || isPng;
+            && header[2] == 0x4E && header[3] == 0x47 && header[4] == 0x0D
+            && header[5] == 0x0A && header[6] == 0x1A && header[7] == 0x0A;
+        return extension switch
+        {
+            ".png" => isPng,
+            ".jpg" or ".jpeg" => isJpeg,
+            _ => false,
+        };
     }
 
     // Call this from Program.cs: FileUpload.Map(app, products, productImages);
@@ -52,9 +67,15 @@ public static class FileUpload
 
             await using var stream = file.OpenReadStream();
             var header = new byte[8];
-            var read = await stream.ReadAsync(header);
-            if (read < 4 || !IsImageHeader(header))
-                return Results.BadRequest("File content is not a valid image.");
+            var read = 0;
+            while (read < header.Length)
+            {
+                var n = await stream.ReadAsync(header.AsMemory(read));
+                if (n == 0) break;
+                read += n;
+            }
+            if (!IsImageHeader(header, read, extension))
+                return Results.BadRequest("File content does not match a valid image of the stated type.");
 
             // Safe name: a new GUID. The user name is never used in the path.
             var safeName = $"{Guid.NewGuid()}{extension}";
@@ -72,10 +93,14 @@ public static class FileUpload
         .RequireAuthorization("AdminOnly")
         // [RequestSizeLimit] on a controller action; on a Minimal API
         // endpoint I set the same metadata with WithMetadata.
-        // No DisableAntiforgery() here: without antiforgery middleware
-        // that call changes nothing. If I add AddAntiforgery later,
-        // curl must send the token instead.
-        .WithMetadata(new RequestSizeLimitAttribute(MaxSizeBytes));
+        // MaxRequestBytes is the 2 MB file limit plus 64 KB of multipart
+        // overhead — never set the two numbers equal.
+        // .NET adds antiforgery metadata to a form endpoint by default:
+        // without DisableAntiforgery the upload throws a 500, because
+        // no antiforgery middleware is registered. I disable it on
+        // purpose — this API uses a Bearer token, not a cookie.
+        .DisableAntiforgery()
+        .WithMetadata(new RequestSizeLimitAttribute(MaxRequestBytes));
 
         // Download: I serve the file with the right content type.
         // I never serve the uploads folder directly.

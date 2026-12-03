@@ -152,12 +152,13 @@ elif [ -f "$TARGET_FILE" ]; then
   if command -v dotnet-script >/dev/null 2>&1; then
     dotnet-script "$TARGET_FILE"
   else
-    echo ""
-    echo "This example is a single .cs file."
-    echo "To run it, install dotnet-script once:"
-    echo "  dotnet tool install -g dotnet-script"
-    echo "Then run:"
-    echo "  dotnet-script \"$TARGET_FILE\""
+    echo "" >&2
+    echo "This example is a single .cs file." >&2
+    echo "To run it, install dotnet-script once:" >&2
+    echo "  dotnet tool install -g dotnet-script" >&2
+    echo "Then run:" >&2
+    echo "  dotnet-script \"$TARGET_FILE\"" >&2
+    exit 1
   fi
 else
   echo "Error: example '$EXAMPLE' not found in $LEVEL_DIR/examples/." >&2

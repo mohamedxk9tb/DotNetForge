@@ -15,6 +15,9 @@ var app = builder.Build();
 // Error handling runs FIRST, so it catches errors from every step below,
 // including the timing middleware. Without the HasStarted check, writing
 // a 500 after the endpoint already started the response would throw.
+// When the response has started, I log and rethrow instead: the rethrow
+// aborts the partial response instead of letting it finish as if it
+// succeeded, and it keeps the original stack.
 // This pipeline is a teaching example with no login: in a real app I add
 // UseAuthentication() before UseAuthorization(), both before the Map calls.
 app.Use(async (context, next) =>
@@ -28,11 +31,15 @@ app.Use(async (context, next) =>
         var logger = context.RequestServices.GetRequiredService<ILogger<Program>>();
         logger.LogError(ex, "Unhandled error on {Method} {Path}",
             context.Request.Method, context.Request.Path);
-        if (!context.Response.HasStarted)
+        if (context.Response.HasStarted)
         {
-            context.Response.StatusCode = StatusCodes.Status500InternalServerError;
-            await context.Response.WriteAsJsonAsync(new { Error = "Something went wrong." });
+            logger.LogWarning(
+                "Response already started on {Method} {Path}. Rethrowing to abort it.",
+                context.Request.Method, context.Request.Path);
+            throw;
         }
+        context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+        await context.Response.WriteAsJsonAsync(new { Error = "Something went wrong." });
     }
 });
 
@@ -50,12 +57,23 @@ app.Use(async (context, next) =>
 // Middleware 3 (runs third): log how long the request took.
 // try/finally, so the timing is logged even when the endpoint throws:
 // without it, a request to /boom would log nothing at all.
+// The failed flag matters: when next() throws, the error handler above
+// turns it into a 500, but Response.StatusCode here is still the
+// default 200 — so I log 500 myself instead of recording a 200 for a
+// failed request. (The same failed-flag shape lives in the
+// ecommerce-api timing middleware in Level 5.)
 app.Use(async (context, next) =>
 {
     var timer = Stopwatch.StartNew();
+    var failed = false;
     try
     {
         await next(context);
+    }
+    catch
+    {
+        failed = true;
+        throw;
     }
     finally
     {
@@ -66,7 +84,7 @@ app.Use(async (context, next) =>
             "{Method} {Path} -> {StatusCode} in {ElapsedMs} ms",
             context.Request.Method,
             context.Request.Path,
-            context.Response.StatusCode,
+            failed ? StatusCodes.Status500InternalServerError : context.Response.StatusCode,
             timer.ElapsedMilliseconds);
     }
 });

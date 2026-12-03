@@ -17,7 +17,7 @@ A small e-commerce API, production-shaped: products, orders, validation, JWT aut
 
 ## What it does NOT do (yet)
 
-- **No real migrations.** In Development the app uses `EnsureCreated` to make the local database file. The real migration (`dotnet ef migrations add ...`) is the next step, and I do not claim one exists — see "Swapping the database" below for the two install commands the migration needs first. In Production the database must already exist and be migrated by the deploy pipeline.
+- **No real migrations.** In Development the app uses `EnsureCreated` to make the local database file. The real migration (`dotnet ef migrations add ...`) is the next step, and I do not claim one exists — see "Swapping the database" below for the two install commands the migration needs first. In Production the database must already exist and be migrated by the deploy pipeline. So a first deploy against an empty SQL Server fails on first database access — there is no schema bootstrap of any kind: the Dockerfile sets no `ASPNETCORE_ENVIRONMENT` and contains no migration step.
 - **No tests in this folder.** The test project (`tests/DotNetForge.Tests`) is added separately. See `tools/code-review-checklist.md`.
 - **No payments.** A payment provider goes behind an interface later. I never store card numbers.
 - **Demo login only.** The `/auth/login` users (`admin` / `customer`) are for learning. Their passwords live in the local `appsettings.Development.json` (dev-only defaults, never committed) or in `DemoAuth__*` environment variables / user secrets, which win over the file. No password lives in the code. I never ship these defaults to production.
@@ -48,6 +48,8 @@ Layers in one project, in real folders with real namespaces:
 - `Api` — `Program.cs`. It only maps HTTP to the service. No business rules live here.
 
 This is the Clean Architecture idea from note 01, in small form. The service does not know it is a web API. The API does not know how orders are stored.
+
+I keep two shortcuts in this capstone, and I name them so I do not mistake this shape for the full form. First, there is no repository interface: the service calls `ShopDbContext` directly, so swapping the database touches `Services`, not just `Data`. Second, `Models/Order` doubles as the EF entity: there is no separate `OrderEntity`. Task 1 builds the four-project version with the full split, and its stretch task is the full form I grow toward.
 
 ## How to run
 
@@ -96,6 +98,8 @@ dotnet user-secrets set "DemoAuth:CustomerPassword" "another-password-you-pick"
 If no password is set anywhere, demo login stays off and the app says so loudly at startup. In Production a missing password always means login stays off.
 
 The JWT signing key (`Jwt:Key`) also comes from the environment or user secrets, never from a committed file. In Development only, a missing key means the app generates a random one for the run — dev tokens will not survive a restart.
+
+I check the demo passwords with `PasswordHasher`, not with a SHA-256 hash comparison. A plain SHA-256 hash is fast, so an attacker can guess many passwords quickly, and it has no salt, so two users with the same password get the same hash. `PasswordHasher` is slow on purpose and salts each password, so a stolen hash is much harder to use. I learned this rule in Level 4, and I keep it here: a plain-text password check is never acceptable, not even in a demo.
 
 Create an order. Use a real product Id from the `GET /products` response. Any logged-in user can order; `customer` works here:
 

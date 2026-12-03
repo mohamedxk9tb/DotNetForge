@@ -49,6 +49,11 @@ Use this before you open a pull request, and when you review someone else's code
 - [ ] No huge objects in memory for no reason (stream files, page lists).
 - [ ] `HttpClient` comes from `IHttpClientFactory`, not `new HttpClient()` each time.
 
+## Build
+
+- [ ] `dotnet build DotNetForge.sln` passes at the repo root, with 0 warnings and 0 errors.
+- [ ] A separate `dotnet build` of `06-Beyond-the-Roadmap/projects/signalr-order-status/` passes. That project is outside the solution, so the solution build never builds it — a break there hides until someone builds it on its own.
+
 ## Tests
 
 - [ ] The happy path has a test. The main error path has a test.

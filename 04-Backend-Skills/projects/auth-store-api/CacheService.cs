@@ -1,7 +1,13 @@
 // CacheService.cs - Cached product list for auth-store-api.
 // .NET 10, C# 14, nullable enabled.
 // Uses IDistributedCache. Locally this is in-memory cache (see Program.cs).
-// In production, switch to Redis. This code does not change.
+// In production, switch to Redis. The cache API code stays the same —
+// but the version counter must live in the shared store (this
+// IDistributedCache), not in a field on this object: a field belongs
+// to one instance, so a write on one server would never clear the
+// cache on the others. With AddDistributedMemoryCache in dev the
+// store is process-local; with Redis it is shared, and invalidation
+// works across instances.
 // Product is defined in Program.cs. Do not define it again here.
 // Rule: cache invalidation on write. I clear the cache on every
 // product create, update, and delete. (The old name for this,
@@ -17,6 +23,13 @@ public sealed class CacheService
     private readonly ILogger<CacheService> _logger;
     private const string ProductsKey = "products:all";
 
+    // Cache version, kept in the shared store under this key and read
+    // on every paged call: every write bumps it, so old page keys are
+    // never served after an update. Old entries expire in 60s anyway,
+    // so cross-instance staleness is capped by that 60s TTL even if a
+    // version bump is missed or lost.
+    private const string VersionKey = "products:version";
+
     // One short lock against a cache stampede: when the cache is
     // empty, only one request rebuilds it. The rest wait briefly,
     // then read the cache again; a waiter whose wait timed out waits
@@ -24,16 +37,14 @@ public sealed class CacheService
     // source itself.
     private readonly SemaphoreSlim _rebuildLock = new(1, 1);
 
-    // Cache version: every write bumps it, so old page keys are
-    // never served after an update. Old entries expire in 60s anyway.
-    private int _version;
-
     public CacheService(IDistributedCache cache, ILogger<CacheService> logger)
     {
         _cache = cache;
         _logger = logger;
     }
 
+    // The unpaged API, kept for the notes and the exam: the live
+    // endpoint uses the paged path below, never this one.
     public async Task<List<Product>?> GetProductsAsync()
     {
         try
@@ -73,7 +84,10 @@ public sealed class CacheService
     public async Task<(List<Product> Items, bool FromCache)> GetPagedProductsAsync(
         int page, int pageSize, Func<Task<List<Product>>> loadFromSource)
     {
-        var key = $"products:v{_version}:page:{page}:{pageSize}";
+        // I read the version from the shared store on every call, so
+        // a write on any instance changes the key I read here.
+        var version = await GetVersionAsync();
+        var key = $"products:v{version}:page:{page}:{pageSize}";
 
         try
         {
@@ -156,10 +170,56 @@ public sealed class CacheService
         }
     }
 
-    // Call this on every product create, update, and delete.
-    public Task ClearProductsAsync()
+    // The version lives in the shared store, read on every paged
+    // call. A missing or unreadable version means 0: the first page
+    // key, and a cache failure never becomes a 500.
+    private async Task<int> GetVersionAsync()
     {
-        Interlocked.Increment(ref _version);
-        return _cache.RemoveAsync(ProductsKey);
+        try
+        {
+            var raw = await _cache.GetStringAsync(VersionKey);
+            return raw is not null && int.TryParse(raw, out var version) ? version : 0;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Cache version read failed. Using version 0.");
+            return 0;
+        }
+    }
+
+    // Call this on every product create, update, and delete.
+    // The bump is a plain GET then SET, not an atomic increment:
+    // two writes at the same instant can read the same version and
+    // both write the same next value, losing one bump. I accept that
+    // here on purpose: the 60s TTL bounds the damage — a lost bump
+    // goes stale for at most 60 seconds, never forever — and it keeps
+    // the code free of a Redis-only Lua script, so it still runs
+    // unchanged on AddDistributedMemoryCache in dev. The Remove below
+    // clears the one unpaged key; the version bump kills every paged
+    // key at once, on every instance that shares this store.
+    public async Task ClearProductsAsync()
+    {
+        try
+        {
+            var version = await GetVersionAsync();
+            await _cache.SetStringAsync(VersionKey, (version + 1).ToString(),
+                new DistributedCacheEntryOptions
+                {
+                    AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(60)
+                });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Cache version bump failed. Stale pages expire in 60s.");
+        }
+
+        try
+        {
+            await _cache.RemoveAsync(ProductsKey);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Cache clear failed. The stale copy expires in 60s.");
+        }
     }
 }

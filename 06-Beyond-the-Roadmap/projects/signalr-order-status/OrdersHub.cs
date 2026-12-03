@@ -14,11 +14,13 @@ public sealed class OrdersHub(IOrderStore store) : Hub
 {
     public async Task JoinOrderGroup(string orderId)
     {
-        // Context.UserIdentifier is the "sub" claim: validation sets
-        // NameClaimType = "sub", and the demo token carries the user name
-        // as "sub", so this matches the order's OwnerUserId. IsInRole
-        // below works the same way, from the "role" claim, because
-        // validation sets RoleClaimType = "role".
+        // Context.UserIdentifier is the "sub" claim: my SubUserIdProvider
+        // reads "sub" straight from the token, so this matches the order's
+        // OwnerUserId. The default provider reads only NameIdentifier,
+        // which this token never carries, so without the provider
+        // UserIdentifier is always null. IsInRole below works the same
+        // way, from the "role" claim, because validation sets
+        // RoleClaimType = "role".
         var userId = Context.UserIdentifier
             ?? throw new HubException("Unknown user.");
 

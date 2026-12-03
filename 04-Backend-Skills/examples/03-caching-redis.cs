@@ -3,7 +3,10 @@
 // a Minimal API project to run them.
 // .NET 10, C# 14, nullable enabled.
 // Redis is optional locally. Use AddDistributedMemoryCache for learning.
-// In production, switch to AddStackExchangeRedisCache. This code does not change.
+// In production, switch to AddStackExchangeRedisCache. The cache API
+// code stays the same — but the version counter must live in the shared
+// store, not in a field: a field belongs to one instance, so a write on
+// another server would never clear the cache on this one.
 // Needs package for Redis: dotnet add package Microsoft.Extensions.Caching.StackExchangeRedis
 // Then set "Redis:Connection" in config.
 
@@ -17,6 +20,12 @@ public sealed class CacheService
     private readonly IDistributedCache _cache;
     private readonly ILogger<CacheService> _logger;
     private const string ProductsKey = "products:all";
+
+    // Cache version, kept in the shared store and read on every call:
+    // every write bumps it, so old page keys are never served after an
+    // update. Old entries expire in 60s anyway, so cross-instance
+    // staleness is capped by that 60s TTL.
+    private const string VersionKey = "products:version";
 
     // One short lock against a cache stampede: when the cache is
     // empty, only one request rebuilds it.
@@ -67,7 +76,8 @@ public sealed class CacheService
     public async Task<(List<Product> Items, bool FromCache)> GetPagedProductsAsync(
         int page, int pageSize, Func<Task<List<Product>>> loadFromSource)
     {
-        var key = $"products:page:{page}:{pageSize}";
+        var version = await GetVersionAsync();
+        var key = $"products:v{version}:page:{page}:{pageSize}";
 
         try
         {
@@ -110,11 +120,37 @@ public sealed class CacheService
         }
     }
 
+    // The version lives in the shared store, read on every paged call.
+    // A missing or unreadable version means 0, never a 500.
+    private async Task<int> GetVersionAsync()
+    {
+        try
+        {
+            var raw = await _cache.GetStringAsync(VersionKey);
+            return raw is not null && int.TryParse(raw, out var version) ? version : 0;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Cache version read failed. Using version 0.");
+            return 0;
+        }
+    }
+
     // Call this on every product create, update, and delete.
     // This is cache invalidation on write: the write path clears,
     // and the 60-second expiry is only a safety net.
+    // The bump is a plain GET then SET, not an atomic increment:
+    // two writes at once can lose one bump. I accept that here: the
+    // 60s TTL bounds the damage, and it keeps the code free of a
+    // Redis-only Lua script, so it still runs on in-memory cache.
     public async Task ClearProductsAsync()
     {
+        var version = await GetVersionAsync();
+        await _cache.SetStringAsync(VersionKey, (version + 1).ToString(),
+            new DistributedCacheEntryOptions
+            {
+                AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(60)
+            });
         await _cache.RemoveAsync(ProductsKey);
     }
 }
