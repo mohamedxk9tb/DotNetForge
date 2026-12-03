@@ -50,7 +50,7 @@ The store-api ships one hand-written migration: `20260102000000_AddOrderPriceSna
 - Works on SQLite, fails on SQL Server: the two handle types and defaults differently.
 - Old migrations are history: I never edit one that already ran.
 
-> ⚠️ **Watch out:** `EnsureCreated()` builds the database from my models with no history. I never use it in a real project: with real data, there is no way back. The one exception is a learning demo that owns its database: the Level 5 capstone uses `EnsureCreatedAsync()` in Development only, and its README says so — a throwaway database, never shared data.
+> ⚠️ **Watch out:** `EnsureCreated()` builds the database from my models with no history. I never use it in a real project: with real data, there is no way back. The Level 5 capstone used to be the one exception — a throwaway database in Development only — and I have since replaced it with a real migration (`Migrations/InitialCreate`, applied with `MigrateAsync()` in Development and `dotnet ef database update` on deploy).
 
 ## When to use it
 
