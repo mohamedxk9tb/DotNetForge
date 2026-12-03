@@ -87,7 +87,7 @@ I build real backend APIs with ASP.NET Core here. This level takes me from "I ca
 - Every endpoint returns the right status code: 201 for create, 400 for bad input, 404 for not found.
 - Every API returns one error shape, `{ Error, Errors? }`. I never leak a stack trace to a client.
 - I keep `Program.cs` thin. I move logic into services.
-- I verified the build on 2 December 2026: `dotnet build DotNetForge.sln` passed with 0 warnings and 0 errors in 10.74s, and the 9 xUnit tests passed 9/9 through the xUnit console runner (in-process). `dotnet test` (VSTest) does not run in the assistant sandbox, so I verify `dotnet test` on a normal machine too.
+- I verified the build on 3 December 2026: `dotnet build DotNetForge.sln` passed with 0 warnings and 0 errors in 7.26s, and the 34 xUnit tests passed 34/34 through the xUnit console runner (in-process, 7.159s). `dotnet test` (VSTest) does not run in the assistant sandbox, so I verify `dotnet test` on a normal machine too.
 
 ## How to run an example
 
@@ -109,4 +109,4 @@ Next: [Level 3 — Data with EF Core](../03-EF-Core-Data/README.md)
 
 ## Last verified
 
-Last verified: 3 December 2026 — build passed with 0 warnings and 0 errors, 33/33 tests passed through the xUnit console runner, links open, structure matches the folders (.NET 10.0.404).
+Last verified: 3 December 2026 — build passed with 0 warnings and 0 errors, 34/34 tests passed through the xUnit console runner, links open, structure matches the folders (.NET 10.0.404).
