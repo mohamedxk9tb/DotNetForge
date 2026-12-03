@@ -155,16 +155,21 @@ builder.Services.AddRateLimiter(options =>
 
 var app = builder.Build();
 
-// --- Persistence: in Development I create the local database file if it is
-// missing and seed it once. This is EnsureCreated, not a migration:
-// the real migration (dotnet ef migrations add ...) is the next step,
-// and I do not claim one exists. In Production the database must already
-// exist and be migrated by the deploy pipeline.
+// --- Persistence: in Development I apply my migrations at startup,
+// then seed the demo products once. MigrateAsync runs the migrations
+// in Migrations/ (created with `dotnet ef migrations add`) and records
+// each one in the __EFMigrationsHistory table, so the next model
+// change gets its own migration instead of a rebuild. EnsureCreated
+// is gone: it builds a schema with no history, so a later model
+// change would have nowhere to go. In Production I do NOT migrate
+// at startup: the deploy pipeline runs `dotnet ef database update`
+// against the production database first, so the schema is already
+// there when the app starts.
 if (app.Environment.IsDevelopment())
 {
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<ShopDbContext>();
-    await db.Database.EnsureCreatedAsync();
+    await db.Database.MigrateAsync();
     if (!await db.Products.AnyAsync())
     {
         db.Products.AddRange(
@@ -224,12 +229,32 @@ app.UseRateLimiter();
 
 app.Map("/error", () => Results.Problem("Something went wrong. Please try again."));
 
-app.MapGet("/health", () => Results.Ok(new
+// A real probe, not a static answer: I ask the database if it can
+// connect, and I only say "healthy" when it says yes. A load balancer
+// or Docker HEALTHCHECK trusts this answer, so a "healthy" that never
+// checks the database would keep a broken app in rotation.
+// 200 = healthy, 503 = unhealthy (database unreachable).
+app.MapGet("/health", async (ShopDbContext db) =>
 {
-    status = "healthy",
-    environment = app.Environment.EnvironmentName,
-    time = DateTimeOffset.UtcNow
-}));
+    var databaseOk = false;
+    try
+    {
+        databaseOk = await db.Database.CanConnectAsync();
+    }
+    catch
+    {
+        databaseOk = false;
+    }
+
+    var body = new
+    {
+        status = databaseOk ? "healthy" : "unhealthy",
+        database = databaseOk ? "ok" : "unavailable",
+        environment = app.Environment.EnvironmentName,
+        time = DateTimeOffset.UtcNow
+    };
+    return databaseOk ? Results.Ok(body) : Results.Json(body, statusCode: 503);
+});
 
 // --- Demo login (learning only). Two demo users, admin and customer.
 // Passwords come from configuration only (DemoAuth:AdminPassword /
