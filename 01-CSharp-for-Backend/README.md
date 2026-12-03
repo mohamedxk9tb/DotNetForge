@@ -100,10 +100,10 @@ For the project, go to `projects/order-processor` and run:
 dotnet run
 ```
 
-Note: the code in this level targets .NET 10 with nullable enabled. I verified the build on 2 December 2026: `dotnet build DotNetForge.sln` from the repo root passed with 0 warnings and 0 errors in 10.74s, and the 9 xUnit tests passed 9/9 through the xUnit console runner (in-process). `dotnet test` (VSTest) does not run in the assistant sandbox, so I verify `dotnet test` on a normal machine too. The SDK version is 10.0.115, pinned in `global.json`.
+Note: the code in this level targets .NET 10 with nullable enabled. I verified the build on 3 December 2026: `dotnet build DotNetForge.sln` from the repo root passed with 0 warnings and 0 errors in 7.26s, and the 34 xUnit tests passed 34/34 through the xUnit console runner (in-process, 7.159s). `dotnet test` (VSTest) does not run in the assistant sandbox, so I verify `dotnet test` on a normal machine too. The SDK version is 10.0.115, pinned in `global.json`.
 
 Next: [Level 2 — ASP.NET Core](../02-ASPNET-Core/README.md)
 
 ## Last verified
 
-Last verified: 2 December 2026 — build passed with 0 warnings and 0 errors, 9/9 tests passed through the xUnit console runner, links open, structure matches the folders (.NET 10.0.404).
+Last verified: 3 December 2026 — build passed with 0 warnings and 0 errors, 34/34 tests passed through the xUnit console runner, links open, structure matches the folders (.NET 10.0.404).
