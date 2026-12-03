@@ -108,7 +108,7 @@ The capstone keeps one project with four folders (`Api/`, `Data/`, `Models/`, `S
 
 The capstone is a full e-commerce API, production-shaped — not production-ready. It has products and orders, validation, JWT auth with an admin role, a persistent database (SQLite by default, SQL Server in compose), DTOs instead of entities, paging with totals, update/delete/cancel endpoints, logging with a request Id, a health check, and a Dockerfile with a health check. It runs with a local database file, so I can run it at once with `dotnet run`.
 
-Endpoints: `GET /health`, `POST /auth/login`, `GET /products`, `POST /products` (Admin), `PUT /products/{id}` (Admin), `DELETE /products/{id}` (Admin), `GET /products/{id}`, `GET /orders`, `POST /orders`, `GET /orders/{id}`, `POST /orders/{id}/cancel`. Full details, including how to run it, the folder layout (which mirrors the diagram in note 01), deployment notes, and what is still missing (real migrations, tests, payments), are in `projects/ecommerce-api/README.md`.
+Endpoints: `GET /health`, `POST /auth/login`, `GET /products`, `POST /products` (Admin), `PUT /products/{id}` (Admin), `DELETE /products/{id}` (Admin), `GET /products/{id}`, `GET /orders`, `POST /orders`, `GET /orders/{id}`, `POST /orders/{id}/cancel`. Full details, including how to run it, the folder layout (which mirrors the diagram in note 01), deployment notes, and what is still missing (tests, payments), are in `projects/ecommerce-api/README.md`.
 
 ## After this level
 
@@ -118,4 +118,4 @@ Next: [Level 6 — Beyond the Roadmap](../06-Beyond-the-Roadmap/README.md)
 
 ## Last verified
 
-Last verified: 3 December 2026 — build passed with 0 warnings and 0 errors, 33/33 tests passed through the xUnit console runner, links open, structure matches the folders (.NET 10.0.404).
+Last verified: 3 December 2026 — build passed with 0 warnings and 0 errors, 34/34 tests passed through the xUnit console runner, links open, structure matches the folders (.NET 10.0.404).
